@@ -90,7 +90,7 @@ test("last checked is the readiness state's own timestamp", () => {
   assert.equal(checkedAt("yesterday"), null)
 })
 
-const seatStatus = (over: Partial<SeatStatus> = {}): SeatStatus => ({ adapter: true, ready: true, needsLogin: false, limit: null, busy: false, url: null, ...over })
+const seatStatus = (over: Partial<SeatStatus> = {}): SeatStatus => ({ adapter: true, ready: true, needsLogin: false, limit: null, busy: false, url: null, away: false, ...over })
 
 test("a seat's answer: ready, needs sign-in, closed, or unknown", () => {
   assert.deepEqual(seatCell({ status: seatStatus() }), { kind: "ready", limit: false })

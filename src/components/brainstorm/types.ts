@@ -53,7 +53,11 @@ adapter: boolean, ready: boolean, needsLogin: boolean,
 /**
  * The limit message when the site says the free quota is used up.
  */
-limit: string | null, busy: boolean, url: string | null, };
+limit: string | null, busy: boolean, url: string | null, 
+/**
+ * The page is another site's: a step of the sign-in (Google, Apple, the site's account host).
+ */
+away: boolean, };
 
 /**
  * One home chat's conversation on a seat, saved under `~/.kun/machine/seat-threads/<id>.json`.

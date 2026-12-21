@@ -42,7 +42,7 @@
 //! (`thread.rs`, `thread_run.rs`, `thread_url.rs`). A turn of a thread waits 10 s between asks, not 45 s.
 //!
 //! Commands: `web_seats`, `web_open`, `web_hide`, `web_close`, `web_status`, `web_transcript`,
-//! `web_ask`, `web_signin`, `seat_threads`, `seat_thread`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
+//! `web_ask`, `web_signin`, `web_back`, `web_start_over`, `seat_threads`, `seat_thread`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
 
 // Brand names (ChatGPT, DeepSeek, IndexedDB) are prose here, not code.
 #![allow(clippy::doc_markdown)]
@@ -51,6 +51,7 @@ pub mod seats;
 mod account;
 mod actions;
 mod ask;
+mod back;
 mod backend;
 mod config;
 mod eval;

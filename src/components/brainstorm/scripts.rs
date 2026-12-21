@@ -74,6 +74,7 @@ pub fn status_from(v: &Value) -> SeatStatus {
         limit: text("limit"),
         busy: v["busy"].as_bool().unwrap_or(false),
         url: text("url"),
+        away: false,
     }
 }
 

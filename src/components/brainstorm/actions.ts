@@ -48,6 +48,16 @@ export async function webStatus(id: string): Promise<SeatStatus> {
   return invoke<SeatStatus>(`${P}web_status`, { id })
 }
 
+/** One page back while the seat is inside a sign-in; false when there is none to take, so the caller leaves the seat. */
+export async function webBack(id: string): Promise<boolean> {
+  return isTauri() ? invoke<boolean>(`${P}web_back`, { id }) : false
+}
+
+/** The seat's own first page again, out of a sign-in that is stuck. */
+export async function webStartOver(id: string): Promise<void> {
+  if (isTauri()) await invoke(`${P}web_start_over`, { id })
+}
+
 /** The conversation on the seat's page, oldest turn first. */
 export async function webTranscript(id: string): Promise<Turn[]> {
   return invoke<Turn[]>(`${P}web_transcript`, { id })

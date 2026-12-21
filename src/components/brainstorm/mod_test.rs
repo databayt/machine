@@ -445,7 +445,7 @@ mod cache {
 #[test]
 fn a_seats_page_status_is_its_readiness() {
     use crate::chat::ready::State;
-    let st = |adapter, ready, needs_login, limit: Option<&str>| SeatStatus { adapter, ready, needs_login, limit: limit.map(str::to_owned), busy: false, url: None };
+    let st = |adapter, ready, needs_login, limit: Option<&str>| SeatStatus { adapter, ready, needs_login, limit: limit.map(str::to_owned), busy: false, url: None, away: false };
     assert_eq!(status_state(&st(true, true, false, None)), Some((State::Ready, None)));
     assert_eq!(status_state(&st(true, false, true, None)), Some((State::Login, None)));
     assert_eq!(status_state(&st(true, true, false, Some("try at 9pm"))), Some((State::Limit, Some("try at 9pm".to_owned()))));

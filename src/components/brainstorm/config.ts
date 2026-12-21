@@ -8,6 +8,7 @@ export const copy = {
   signIn: { en: "Sign in here once; it stays signed in.", ar: "سجّل الدخول هنا مرة واحدة، ويبقى الدخول محفوظاً." },
   limit: { en: "Limit reached", ar: "بلغتَ الحد" },
   back: { en: "Back", ar: "رجوع" },
+  startOver: { en: "Start over", ar: "ابدأ من جديد" },
   fullScreen: { en: "Full screen", ar: "ملء الشاشة" },
   failed: { en: "Could not open this site.", ar: "تعذّر فتح هذا الموقع." },
   send: { en: "Send on", ar: "أرسل إلى الخطوة التالية" },

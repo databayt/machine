@@ -7,6 +7,7 @@ use tauri::{
 use super::{
     account::{note_account, note_ready},
     ask::{ask_error, ask_events},
+    back::{seat_away, start_over, step_back},
     backend::{Backend, logical, page_label, webview_err},
     eval::{ensure, eval_value},
     queries::{adapters_dir, load_index, read_adapter, adapter_text},
@@ -91,7 +92,8 @@ async fn web_status<R: Runtime>(app: AppHandle<R>, id: String) -> Result<SeatSta
         return Err(WebError::NotOpen(id));
     }
     let v = eval_value(&app, &id, status_script(&adapter_text(&id))).await?;
-    let status = status_from(&v);
+    let mut status = status_from(&v);
+    status.away = seat_away(&id, status.url.as_deref());
     tracing::debug!("web_status {id}: {status:?}");
     if status.adapter {
         note_account(&id);
@@ -138,6 +140,24 @@ async fn web_ask<R: Runtime>(app: AppHandle<R>, id: String, prompt: String, chan
 #[tauri::command]
 async fn web_signin<R: Runtime>(app: AppHandle<R>, id: String) -> SigninResult {
     signin(&app, &id).await
+}
+
+/// `web_back` — one page back while the seat is inside a sign-in. False when there is none: the page then leaves the seat.
+#[tauri::command]
+async fn web_back<R: Runtime>(app: AppHandle<R>, id: String) -> Result<bool, WebError> {
+    if !valid_seat_id(&id) {
+        return Err(WebError::UnknownSeat(id));
+    }
+    step_back(&app, &id).await
+}
+
+/// `web_start_over` — the seat's own first page again, out of a sign-in that is stuck.
+#[tauri::command]
+async fn web_start_over<R: Runtime>(app: AppHandle<R>, id: String) -> Result<(), WebError> {
+    if !valid_seat_id(&id) {
+        return Err(WebError::UnknownSeat(id));
+    }
+    start_over(&app, &id)
 }
 
 /// `web_page` — shows an in-app page (Help, Mathematics: kun.databayt.org only) over `rect` and hides the seats.
@@ -197,5 +217,5 @@ async fn web_open_external(url: String) -> Result<(), WebError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_signin, web_page, web_open_external, super::thread_cmd::seat_threads, super::thread_cmd::seat_thread, super::voice_cmd::web_voice_start, super::voice_cmd::web_voice_progress, super::voice_cmd::web_voice_state, super::voice_cmd::web_voice_mute, super::voice_cmd::web_voice_end]
+    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_signin, web_back, web_start_over, web_page, web_open_external, super::thread_cmd::seat_threads, super::thread_cmd::seat_thread, super::voice_cmd::web_voice_start, super::voice_cmd::web_voice_progress, super::voice_cmd::web_voice_state, super::voice_cmd::web_voice_mute, super::voice_cmd::web_voice_end]
 }

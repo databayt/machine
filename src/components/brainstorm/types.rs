@@ -56,6 +56,8 @@ pub struct SeatStatus {
     pub limit: Option<String>,
     pub busy: bool,
     pub url: Option<String>,
+    /// The page is another site's: a step of the sign-in (Google, Apple, the site's account host).
+    pub away: bool,
 }
 
 /// One turn of the conversation on the page.

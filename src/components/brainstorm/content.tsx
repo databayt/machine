@@ -6,7 +6,7 @@
 // says "open in Kun", like the Terminal.
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeftIcon, Maximize2Icon } from "lucide-react"
-import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
@@ -17,12 +17,11 @@ import { tr } from "../chat/config"
 import { handOffHome } from "../chat/handoff"
 import { loadTasks } from "../menu/data"
 import { useDepartment } from "../menu/use-department"
-import { BackButton } from "../shell/back"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { SHELL_TOP } from "../shell/grid"
 import { PageShell } from "../shell/page"
 import { terminalLanes, terminalSaveContext } from "../terminal/actions"
-import { webOpen, webSeats, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
+import { webBack, webOpen, webSeats, webStartOver, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
 import { copy } from "./config"
 import { carryHref, handoffPrompt, MAX_CONTEXT_CHARS, seedTargets, transcriptText, type Next, type Target } from "./handoff"
 import { WebLoading } from "./loading"
@@ -104,7 +103,21 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   }, [id])
   useVisibleInterval(() => void pollStatus.current?.(), 5000)
 
-  const note = failed ? t(copy.failed) : status?.limit ? `${t(copy.limit)}: ${status.limit}` : status?.adapter && status.needsLogin ? t(copy.signIn) : ""
+  // Back walks out of a sign-in page by page; from the site's own page it leaves the site.
+  const router = useRouter()
+  const stepping = useRef(false)
+  const back = async () => {
+    if (stepping.current) return
+    stepping.current = true
+    const stepped = await webBack(id).catch(() => false)
+    stepping.current = false
+    if (stepped) void pollStatus.current?.()
+    else if (full) setFull(false)
+    else router.push(`/${lang}/terminal/`)
+  }
+  const signingIn = !!status && (status.away || (status.adapter && status.needsLogin))
+
+  const note = failed ? t(copy.failed) : status?.limit ? `${t(copy.limit)}: ${status.limit}` : signingIn ? t(copy.signIn) : ""
 
   return (
     <section
@@ -117,21 +130,18 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
       )}
     >
       <div className={cn("flex min-h-9 items-center gap-4 pb-3", full && "px-4 pt-2")}>
-        {full ? (
-          <button type="button" onClick={() => setFull(false)} className={cn(quiet, "flex items-center gap-1.5")} aria-label={t(copy.back)} title={`${t(copy.back)} (Esc)`}>
-            <ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
-            {t(copy.back)}
-          </button>
-        ) : (
-          <div className="[&_a]:mb-0">
-            <Suspense fallback={null}>
-              <BackButton />
-            </Suspense>
-          </div>
-        )}
+        <button type="button" onClick={() => void back()} className={cn(quiet, "flex items-center gap-1.5")} title={t(copy.back)}>
+          <ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+          {t(copy.back)}
+        </button>
         <p role="status" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {note}
         </p>
+        {signingIn && (
+          <button type="button" onClick={() => void webStartOver(id).catch(() => {})} className={quiet}>
+            {t(copy.startOver)}
+          </button>
+        )}
         {!full && (
           <button type="button" onClick={() => setFull(true)} className={cn(quiet, "flex items-center gap-1.5")} aria-label={t(copy.fullScreen)} title={t(copy.fullScreen)}>
             <Maximize2Icon className="size-4" aria-hidden />
