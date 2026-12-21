@@ -139,23 +139,6 @@ reachable: number, expectedPaying: number, expectedSar: number,
 assumed: boolean, };
 
 /**
- * Whether a number is linked to the line, and while linking the code to type or the QR to scan.
- */
-export type LinePair = { 
-/**
- * `open` (linked), `close`, `connecting`, `missing` or `unknown`.
- */
-state: string, 
-/**
- * Eight characters typed on the phone, or empty.
- */
-code: string, 
-/**
- * A `data:image/...` URL, or empty.
- */
-qr: string, };
-
-/**
  * The line as it is now: whether it sends, its daily cap and quiet hours, and the waves that are stopped.
  */
 export type LineState = { paused: boolean, dailyCap: number, quietStart: string, quietEnd: string, tz: string, stoppedWaves: Array<string>, 

@@ -31,7 +31,6 @@ mod figures;
 mod funding_local;
 mod line;
 mod line_cmd;
-mod pair;
 mod remote_crm;
 mod remote_line;
 mod metrics;
@@ -46,7 +45,6 @@ mod waves;
 mod watch;
 
 pub use line::{ChatAction, ChatMessage, ChatRow, LineAction, LineState, MAX_CAP, mask_phone, parse_chats, parse_line, parse_messages};
-pub use pair::{LinePair, pair_body, parse_pair};
 pub use figures::{bar_width, conv_line, interval, pct, rate_line, step_rate};
 pub use scorecard::{Scorecard, scorecard, scored};
 pub use config::{IDS_PER_FILTER, KINDS, LOG_KINDS, MAX_NOTE, MAX_TEXT, MAX_TOUCH, OPEN_FILTER};

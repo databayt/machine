@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { MAX_CAP, canGiveBack, canTakeOver, fromSchool, isStopped, parseCap, quietText, sendsMore, sortChats, toggleOf, waitsForPerson, waveChange, codeText, mergePair, pairStep } from "./line-pure.ts"
+import { MAX_CAP, canGiveBack, canTakeOver, fromSchool, isStopped, parseCap, quietText, sendsMore, sortChats, toggleOf, waitsForPerson, waveChange } from "./line-pure.ts"
 import type { ChatRow, LineState } from "./types.ts"
 
 const line = (o: Partial<LineState> = {}): LineState => ({ paused: false, dailyCap: 40, quietStart: "22:00", quietEnd: "07:00", tz: "Africa/Khartoum", stoppedWaves: [], sentToday: 3, ...o })
@@ -69,14 +69,4 @@ test("a message is the school's when it came in", () => {
   assert.equal(fromSchool("inbound"), true)
   assert.equal(fromSchool("out"), false)
   assert.equal(fromSchool(""), false)
-})
-
-test("linking: the code stays on screen until the bridge opens", () => {
-  const asked = { state: "connecting", code: "ABCD1234", qr: "" }
-  const later = mergePair(asked, { state: "connecting", code: "", qr: "" })
-  assert.equal(later.code, "ABCD1234")
-  assert.equal(pairStep(later), "waiting")
-  assert.equal(pairStep(mergePair(later, { state: "open", code: "", qr: "" })), "linked")
-  assert.equal(pairStep({ state: "close", code: "", qr: "" }), "idle")
-  assert.equal(codeText("ABCD1234"), "ABCD-1234")
 })
