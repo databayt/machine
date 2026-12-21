@@ -36,6 +36,7 @@ pub(super) fn front<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Moves the terminal to its own window, or brings that window back from the Dock or taskbar.
+#[cfg_attr(not(target_os = "macos"), allow(clippy::unused_async))] // only a Mac has something to wait for
 pub(super) async fn open<R: Runtime>(app: &AppHandle<R>, state: &Terminals, lang: &str) -> Result<(), TerminalError> {
     if app.get_webview_window(LABEL).is_some() {
         front(app);
