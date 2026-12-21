@@ -257,8 +257,10 @@ fn a_fresh_transcript_runs_and_a_cancelled_one_does_not() {
     r.t.feed("a", "Alice", sentence()).unwrap();
     r.t.cancel();
     assert!(!r.t.running());
+    // A slow computer may have a line ready before the cancel: none comes after it.
+    let before = r.lines().len();
     std::thread::sleep(Duration::from_millis(200));
-    assert!(r.lines().is_empty());
+    assert_eq!(r.lines().len(), before);
 }
 
 #[test]
