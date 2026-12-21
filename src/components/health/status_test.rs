@@ -19,6 +19,8 @@ fn the_last_check_decides_between_current_and_available() {
 #[test]
 fn a_staged_update_wins_and_a_failure_beats_a_check() {
     assert_eq!(derive(Some(true), true, Some(&err("x"))).0, "staged");
+    let exit = LastError { stage: Stage::ExitInstall, ..err("the installer did not complete") };
+    assert_eq!(derive(Some(true), true, Some(&exit)).0, "failed", "downloaded again is not installed");
     assert_eq!(derive(Some(true), false, Some(&err("disk full"))), ("failed", Some("disk full".to_owned())));
 }
 

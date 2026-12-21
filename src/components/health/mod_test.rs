@@ -55,6 +55,15 @@ fn the_next_check_is_due_by_the_clock_on_the_wall() {
 }
 
 #[test]
+fn an_update_held_off_for_two_days_is_said() {
+    use super::staging::waited_long;
+    let since = SystemTime::UNIX_EPOCH + Duration::from_hours(100);
+    assert!(!waited_long(since, since + Duration::from_hours(47)));
+    assert!(waited_long(since, since + Duration::from_hours(48)));
+    assert!(!waited_long(since, since - Duration::from_hours(1)));
+}
+
+#[test]
 fn restart_now_goes_through_the_exit_event_that_installs() {
     let src = include_str!("actions.rs");
     let body = src.split("fn update_restart").nth(1).unwrap();

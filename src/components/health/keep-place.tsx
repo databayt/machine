@@ -10,12 +10,18 @@ import { placeOf } from "./place-pure"
 /** How often a field that was typed in is looked at again: sending or saving empties it without an input event. */
 const LOOK_MS = 30_000
 
+/** A one-line field (a filter, a saved setting) often keeps its text for good: it counts for this long after the last key. */
+const LINE_MS = 60 * 60_000
+const LINE_TYPES = ["text", "email", "url", "tel", "number", "password"]
+
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement
 
+const isLine = (t: Field) => t instanceof HTMLInputElement
 const isField = (t: EventTarget | null): t is Field =>
-  t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type !== "search") || (t instanceof HTMLElement && t.isContentEditable)
+  t instanceof HTMLInputElement ? LINE_TYPES.includes(t.type) : t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
 
-const hasText = (f: Field) => f.isConnected && ("value" in f ? String(f.value) : (f.textContent ?? "")).trim().length > 0
+/** `data-autosave`: what is typed there is already on disk. */
+const hasText = (f: Field) => f.isConnected && f.dataset.autosave === undefined && ("value" in f ? String(f.value) : (f.textContent ?? "")).trim().length > 0
 
 export function KeepPlace() {
   const router = useRouter()
@@ -30,10 +36,10 @@ export function KeepPlace() {
 
   // Words typed on this page and still in their field: a restart would lose them.
   useEffect(() => {
-    const typed = new Set<Field>()
+    const typed = new Map<Field, number>()
     let release: (() => void) | null = null
     const look = () => {
-      for (const f of typed) if (!hasText(f)) typed.delete(f)
+      for (const [f, at] of typed) if (!hasText(f) || (isLine(f) && Date.now() - at > LINE_MS)) typed.delete(f)
       if (typed.size > 0) release ??= holdUpdate()
       else {
         release?.()
@@ -42,7 +48,7 @@ export function KeepPlace() {
     }
     const onInput = (e: Event) => {
       if (!isField(e.target)) return
-      typed.add(e.target)
+      typed.set(e.target, Date.now())
       look()
     }
     document.addEventListener("input", onInput, true)

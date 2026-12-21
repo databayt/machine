@@ -64,6 +64,7 @@ pub async fn start_goal_with<R: Runner>(runner: &R, kun: &Path, ask: &TypedGoal)
 
 /// Runs kun's script with `args` (the script first) and reads the issue it filed.
 async fn file_with<R: Runner>(runner: &R, kun: &Path, args: &[String]) -> Result<LongStarted, LongError> {
+    let _busy = crate::health::brief(); // a silent update waits for the answer
     let call = call_for(kun, &args[1..], START_TIMEOUT)?;
     match runner.run(&call).await {
         Ok(out) if out.code == Some(0) => parse_started(&out.stdout).ok_or_else(|| LongError::Run("kun did not name the new issue".to_owned())),
@@ -74,6 +75,7 @@ async fn file_with<R: Runner>(runner: &R, kun: &Path, args: &[String]) -> Result
 
 /// `stop <n>` or `resume <n>`, only for a run that `status` lists.
 async fn change_with<R: Runner>(runner: &R, kun: &Path, verb: &str, n: u32) -> Result<(), LongError> {
+    let _busy = crate::health::brief(); // a silent update waits for the answer
     let listed = status_with(runner, kun).await;
     if !listed.available {
         return Err(listed.error.map_or(LongError::Older, LongError::Run));

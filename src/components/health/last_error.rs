@@ -88,6 +88,20 @@ pub(super) fn clear() {
     }
 }
 
+/// Whether staging `version` again leaves `e` standing: its installer ran at exit and did not finish, so a new
+/// download proves nothing. It goes when the version lands ([`clear_if_landed`]).
+#[must_use]
+pub(super) fn still_stands(e: &LastError, version: &str) -> bool {
+    e.stage == Stage::ExitInstall && e.version == version
+}
+
+/// `version` was staged: forgets the last failure unless it still stands.
+pub(super) fn clear_staged(version: &str) {
+    if !read().is_some_and(|e| still_stands(&e, version)) {
+        clear();
+    }
+}
+
 /// `1.2.3` parts as numbers; a pre-release or build suffix is ignored, a missing part is 0.
 fn parts(v: &str) -> [u64; 3] {
     let mut out = [0; 3];

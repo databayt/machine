@@ -40,3 +40,11 @@ fn the_update_has_landed_once_the_running_version_reaches_it() {
     assert!(!has_reached("0.3.10", "v0.4.0"));
     assert!(has_reached("1.0.0", "1.0.0-beta.2"));
 }
+
+#[test]
+fn an_installer_that_did_not_finish_stands_until_its_version_lands() {
+    let e = |stage| super::LastError { version: "0.4.0".into(), stage, message: "x".into(), at: 1 };
+    assert!(super::still_stands(&e(super::Stage::ExitInstall), "0.4.0"));
+    assert!(!super::still_stands(&e(super::Stage::ExitInstall), "0.4.1"), "a newer version starts clean");
+    assert!(!super::still_stands(&e(super::Stage::Download), "0.4.0"));
+}

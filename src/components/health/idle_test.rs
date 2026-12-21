@@ -100,4 +100,13 @@ fn the_long_paths_hold_a_guard() {
     ] {
         assert!(src.contains("crate::health::busy()"), "{file} must hold a busy guard");
     }
+    for (file, src) in [
+        ("memory/sleep_run.rs", include_str!("../memory/sleep_run.rs")),
+        ("reports/mod.rs", include_str!("../reports/mod.rs")),
+        ("support/run.rs", include_str!("../support/run.rs")),
+        ("production/produce.rs", include_str!("../production/produce.rs")),
+        ("long/actions.rs", include_str!("../long/actions.rs")),
+    ] {
+        assert!(src.contains("crate::health::brief()"), "{file} must hold a guard while its step runs");
+    }
 }

@@ -4,7 +4,7 @@
 // inbox (notes, jobs and nudges sent to this login; opening the page marks them read) and finished pool
 // jobs, newest first.
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -17,7 +17,7 @@ import { poolJobs } from "../pool/actions"
 import { readinessState } from "../setup/actions"
 import { useInMachine } from "../shell/content"
 import { AppScreen } from "../template/app-screen"
-import { failedVersion } from "../health/state-pure"
+import { updateTrouble } from "../health/state-pure"
 import { useUpdateCheck } from "../health/use-check"
 import { NotificationsSkeleton } from "./loading"
 import { buildFeed, type Note, type Tone } from "./pure"
@@ -34,7 +34,7 @@ export default function Notifications({ lang }: { lang: Locale }) {
   const t = tr(isAr)
   const inApp = useInMachine()
   const { update, status } = useUpdateCheck()
-  const updateFailed = failedVersion(update, status)
+  const trouble = useMemo(() => updateTrouble(update, status), [update, status])
   const [feed, setFeed] = useState<Note[] | null>(null)
   const [inboxOff, setInboxOff] = useState(false)
 
@@ -55,7 +55,7 @@ export default function Notifications({ lang }: { lang: Locale }) {
           messages: inbox?.messages ?? [],
           gate: state?.gate ?? null,
           health,
-          updateFailed,
+          trouble,
           jobs: jobs?.mine ?? [],
         }),
       )
@@ -63,7 +63,7 @@ export default function Notifications({ lang }: { lang: Locale }) {
     return () => {
       live = false
     }
-  }, [inApp, isAr, updateFailed])
+  }, [inApp, isAr, trouble])
 
   return (
     <AppScreen lang={lang} title={t(menuCopy.notifications)} className="max-w-3xl gap-4" inApp={inApp} data={feed} error={null} loading={<NotificationsSkeleton />}>

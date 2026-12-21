@@ -9,6 +9,9 @@ import { chatTranscript } from "./actions";
 import type { Bag } from "./chat-bag";
 import { peekThread, seatHref } from "./seat-thread-pure";
 
+/** A chat that is nowhere on disk (a command's result, another agent's run) is kept on the screen this long, then the update goes first. */
+const UNSAVED_MS = 12 * 3_600_000;
+
 export function useChatPlace({ messages, session, busy, boxHas, lang }: Pick<Bag, "messages" | "session" | "busy" | "boxHas" | "lang">) {
   const [saved, setSaved] = useState<string | null>(null);
   const count = messages.length;
@@ -28,5 +31,6 @@ export function useChatPlace({ messages, session, busy, boxHas, lang }: Pick<Bag
     };
   }, [count, session, busy, lang]);
   useChatAddress(saved);
-  useHoldUpdate(boxHas || (count > 0 && saved === null));
+  useHoldUpdate(boxHas);
+  useHoldUpdate(count > 0 && saved === null, UNSAVED_MS);
 }

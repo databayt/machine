@@ -37,9 +37,17 @@ export function holdUpdate(): () => void {
   }
 }
 
-/** Holds a silent update off while `on` (a call, a voice talk, an unsent message). */
-export function useHoldUpdate(on: boolean): void {
-  useEffect(() => (on ? holdUpdate() : undefined), [on])
+/** Holds a silent update off while `on` (a call, a voice talk, an unsent message), at most `maxMs` when given. */
+export function useHoldUpdate(on: boolean, maxMs?: number): void {
+  useEffect(() => {
+    if (!on) return
+    const release = holdUpdate()
+    const id = maxMs === undefined ? undefined : setTimeout(release, maxMs)
+    return () => {
+      clearTimeout(id)
+      release()
+    }
+  }, [on, maxMs])
 }
 
 /** The open chat's address while it can be drawn again after a restart. */

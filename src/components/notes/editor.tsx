@@ -95,6 +95,7 @@ export function Editor({ lang, path, stamp, onSaved }: { lang: Locale; path: str
       {fail}
       <textarea
         ref={area}
+        data-autosave={error === null ? "" : undefined}
         value={body}
         dir="auto"
         spellCheck

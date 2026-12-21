@@ -39,4 +39,8 @@ checkedAt: number | null,
 /**
  * The newer version, when the last check found one.
  */
-update: UpdateInfo | null, lastError: LastError | null, };
+update: UpdateInfo | null, lastError: LastError | null, 
+/**
+ * True when a ready update has waited two days: something left open holds it off.
+ */
+stuck: boolean, };

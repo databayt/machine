@@ -93,6 +93,8 @@ fn update_page(url: Option<String>, held: bool) {
 /// `update_back` — the page to open again after a silent update; answered once.
 #[tauri::command]
 fn update_back() -> Option<String> {
+    // The page can ask before the window is first shown, which is what reads the marker outside macOS.
+    super::idle::quiet_start();
     place::take_back()
 }
 

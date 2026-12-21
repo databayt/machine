@@ -75,7 +75,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 loop {
                     // Read every round, so switching the judge on or off needs no restart. The service is read each
                     // minute; GitHub's own search keeps to `tick_minutes` inside the tick.
+                    let busy = crate::health::brief(); // a claimed report is finished before a silent update
                     tick::tick().await;
+                    drop(busy);
                     tokio::time::sleep(EVERY).await;
                 }
             });

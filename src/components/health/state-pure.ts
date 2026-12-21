@@ -7,12 +7,20 @@ export type UpdateState = "current" | "waiting" | "failed"
 type Seen = Pick<UpdateInfo, "staged" | "version"> | null
 
 export function updateState(update: Seen, status: Pick<UpdateStatus, "lastError"> | null): UpdateState {
-  if (update?.staged) return "waiting"
+  if (update?.staged && status?.lastError?.stage !== "exit-install") return "waiting"
   if (status?.lastError) return "failed"
   return update ? "waiting" : "current"
 }
 
-/** The version that could not install itself, for the bell. A check that failed (offline) is not one: it names the running version. */
-export function failedVersion(update: Seen, status: Pick<UpdateStatus, "lastError"> | null): string | null {
-  return update && !update.staged && status?.lastError?.version === update.version ? update.version : null
+export type UpdateTrouble = { version: string; why: "failed" | "stuck" }
+
+/**
+ * What the bell says about an update; null while it needs nobody. A check that failed (offline) is no trouble: it names the
+ * running version. `exit-install` (Windows) stands even when the update is downloaded again.
+ */
+export function updateTrouble(update: Seen, status: Pick<UpdateStatus, "lastError" | "stuck"> | null): UpdateTrouble | null {
+  if (!update || !status) return null
+  const e = status.lastError
+  if (e?.version === update.version && (!update.staged || e.stage === "exit-install")) return { version: update.version, why: "failed" }
+  return update.staged && status.stuck ? { version: update.version, why: "stuck" } : null
 }

@@ -88,6 +88,7 @@ pub(super) async fn run_kun_script(name: &str, extra: Vec<String>, timeout: Dura
 
 /// Runs a validated `node <script> …` argv with no shell: stdout on success, the last stderr line when it printed nothing.
 async fn run_checked(checked: &[String], home: &Path, timeout: Duration, label: &str) -> Result<String, ProductionError> {
+    let _busy = crate::health::brief(); // a silent update waits for the script
     let dirs = crate::driver::search_dirs();
     let node = crate::driver::find_node(&dirs)
         .ok_or_else(|| ProductionError::Run("node was not found on this computer".to_owned()))?;

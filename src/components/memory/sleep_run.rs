@@ -88,6 +88,7 @@ pub async fn tick(root: PathBuf) -> bool {
     if !ready {
         return false;
     }
+    let _busy = crate::health::brief(); // both wait for an idle computer: the silent update goes second
     // Stamped before the run: a pass that fails is tried again tomorrow, not every ten minutes.
     stamp(&root, at);
     let report = tauri::async_runtime::spawn_blocking(move || sleep_locked(&root, at, false)).await;

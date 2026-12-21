@@ -29,7 +29,7 @@ mod status;
 mod tried;
 mod types;
 
-pub use busy::{Busy, busy};
+pub use busy::{Busy, brief, busy};
 pub use idle::{Quiet, idle_relaunch, place_quiet, quiet_start};
 pub use staging::{QuitInstall, at_quit, on_run_event};
 pub use status::beat;

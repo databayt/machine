@@ -2,9 +2,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { failedVersion, updateState } from "./state-pure.ts"
+import { updateState, updateTrouble } from "./state-pure.ts"
 
-const error = (version: string) => ({ lastError: { version, stage: "install" as const, message: "no space", at: 1 } })
+const error = (version: string, stage: "install" | "exit-install" = "install") => ({ stuck: false, lastError: { version, stage, message: "no space", at: 1 } })
 const next = (staged: boolean) => ({ staged, version: "0.4.0" })
 
 test("a newer version waits by itself; only a failure asks for a look", () => {
@@ -15,8 +15,18 @@ test("a newer version waits by itself; only a failure asks for a look", () => {
 })
 
 test("the bell names a version that failed to install, never a check that was offline", () => {
-  assert.equal(failedVersion(next(false), error("0.4.0")), "0.4.0")
-  assert.equal(failedVersion(next(false), error("0.3.0")), null)
-  assert.equal(failedVersion(next(true), error("0.4.0")), null)
-  assert.equal(failedVersion(null, error("0.4.0")), null)
+  assert.deepEqual(updateTrouble(next(false), error("0.4.0")), { version: "0.4.0", why: "failed" })
+  assert.equal(updateTrouble(next(false), error("0.3.0")), null)
+  assert.equal(updateTrouble(next(true), error("0.4.0")), null)
+  assert.equal(updateTrouble(null, error("0.4.0")), null)
+})
+
+test("a Windows installer that did not finish stays a failure when the update is downloaded again", () => {
+  assert.equal(updateState(next(true), error("0.4.0", "exit-install")), "failed")
+  assert.equal(updateTrouble(next(true), error("0.4.0", "exit-install"))?.why, "failed")
+})
+
+test("an update held off for days is said", () => {
+  assert.equal(updateTrouble(next(true), { lastError: null, stuck: true })?.why, "stuck")
+  assert.equal(updateTrouble(next(true), { lastError: null, stuck: false }), null)
 })

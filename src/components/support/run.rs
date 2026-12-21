@@ -11,6 +11,7 @@ use super::{
 use crate::pack::{self, health};
 
 pub(super) async fn exec(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<Done, SupportError> {
+    let _busy = crate::health::brief(); // a silent update waits for the script
     let dirs = crate::driver::search_dirs();
     let (program, lead) = crate::driver::command_for_in(&program, &dirs);
     let mut cmd = crate::quiet::hidden(Command::new(program));

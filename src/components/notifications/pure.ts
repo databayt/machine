@@ -1,6 +1,7 @@
 // notifications — the feed, built from what the app already knows. Pure (node --test src/components/notifications/pure.test.ts).
 import type { HealthReport, MachineMessage } from "../network/types.ts"
 import type { GateView } from "../setup/types.ts"
+import type { UpdateTrouble } from "../health/state-pure.ts"
 
 export type Tone = "info" | "warn" | "bad"
 
@@ -23,8 +24,8 @@ export interface FeedInput {
   messages: MachineMessage[]
   gate: GateView | null
   health: HealthReport | null
-  /** The version that could not install itself; null while updates work (they need nobody). */
-  updateFailed: string | null
+  /** An update that failed, or that something left open holds off; null while updates work (they need nobody). */
+  trouble: UpdateTrouble | null
   /** My pool jobs. */
   jobs: { id: string; kind: string; status: string; finishedAt: string | null }[]
 }
@@ -36,8 +37,8 @@ const KIND_WORD = {
   request: { en: "Request", ar: "طلب" },
 } as const
 
-/** The feed, newest first; what needs you (setup, health) leads, then an update that failed, then messages and jobs by time. */
-export function buildFeed({ isAr, messages, gate, health, updateFailed, jobs }: FeedInput): Note[] {
+/** The feed, newest first; what needs you (setup, health) leads, then an update in trouble, then messages and jobs by time. */
+export function buildFeed({ isAr, messages, gate, health, trouble, jobs }: FeedInput): Note[] {
   const w = (en: string, ar: string) => (isAr ? ar : en)
   const top: Note[] = []
   if (gate && (gate.level === "red" || gate.level === "orange")) {
@@ -65,12 +66,16 @@ export function buildFeed({ isAr, messages, gate, health, updateFailed, jobs }: 
         unread: true,
         tone: "warn",
       })
-  if (updateFailed)
+  if (trouble)
     top.push({
-      id: `update:${updateFailed}`,
+      id: `update:${trouble.version}`,
       kind: "update",
-      title: w(`Kun could not update itself to ${updateFailed}`, `تعذّر على كن تحديث نفسه إلى ${updateFailed}`),
-      detail: w("It tries again by itself. Health shows the reason.", "سيحاول مجددًا وحده. السبب في صفحة الصحة."),
+      title: trouble.why === "failed"
+          ? w(`Kun could not update itself to ${trouble.version}`, `تعذّر على كن تحديث نفسه إلى ${trouble.version}`)
+          : w(`Kun ${trouble.version} has waited two days`, `كن ${trouble.version} ينتظر منذ يومين`),
+      detail: trouble.why === "failed"
+          ? w("It tries again by itself. Health shows the reason.", "سيحاول مجددًا وحده. السبب في صفحة الصحة.")
+          : w("An open terminal or unsent text holds it. Close it, or quit Kun and open it again.", "تؤخّره طرفية مفتوحة أو نص لم يُرسل. أغلقه، أو أغلق كن وافتحه من جديد."),
       href: "/health/",
       at: null,
       unread: true,

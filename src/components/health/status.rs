@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{
     check::with_staged,
-    last_error::{self, LastError},
-    staging::has_staged,
+    last_error::{self, LastError, Stage},
+    staging::{has_staged, is_stuck},
     types::UpdateInfo,
 };
 
@@ -47,6 +47,8 @@ pub(super) struct UpdateStatus {
     /// The newer version, when the last check found one.
     pub update: Option<UpdateInfo>,
     pub last_error: Option<LastError>,
+    /// True when a ready update has waited two days: something left open holds it off.
+    pub stuck: bool,
 }
 
 /// `update_status` — read from memory and disk only.
@@ -58,6 +60,7 @@ pub(super) fn current() -> UpdateStatus {
         checked_at: last.as_ref().map(|c| c.at),
         update: last.as_ref().and_then(|c| c.update.clone()).and_then(|u| with_staged(Some(u))),
         last_error: last_error::read(),
+        stuck: is_stuck(),
     }
 }
 
@@ -65,7 +68,7 @@ pub(super) fn current() -> UpdateStatus {
 /// `checked` is `None` before any check finished, `Some(None)` when the last one found nothing.
 #[must_use]
 pub(super) fn derive(checked: Option<bool>, staged: bool, error: Option<&LastError>) -> (&'static str, Option<String>) {
-    if staged {
+    if staged && error.is_none_or(|e| e.stage != Stage::ExitInstall) {
         return ("staged", None);
     }
     if let Some(e) = error {

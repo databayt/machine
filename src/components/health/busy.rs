@@ -32,6 +32,24 @@ pub fn busy() -> Busy {
     Busy(())
 }
 
+/// [`busy`] for a step that repeats on a timer (a tick, a poll): it counts only while it runs. With the cooldown
+/// a job that runs every minute would keep the app from ever looking idle.
+pub fn brief() -> Brief {
+    state().held += 1;
+    Brief(())
+}
+
+/// Held by [`brief`]; dropping it ends the step at once, with no cooldown.
+#[must_use]
+pub struct Brief(());
+
+impl Drop for Brief {
+    fn drop(&mut self) {
+        let mut s = state();
+        s.held = s.held.saturating_sub(1);
+    }
+}
+
 impl Drop for Busy {
     fn drop(&mut self) {
         let mut s = state();

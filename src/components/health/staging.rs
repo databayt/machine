@@ -1,6 +1,9 @@
-use std::sync::{
-    Mutex, PoisonError,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Mutex, OnceLock, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, SystemTime},
 };
 
 use tauri::{AppHandle, RESTART_EXIT_CODE, Runtime};
@@ -25,6 +28,25 @@ pub(super) fn is_staged(version: &str) -> bool {
 /// The version staged this run.
 pub(super) fn staged_version() -> Option<String> {
     STAGED.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+/// How long an update may wait for the person to step away before Kun says so.
+const STUCK_AFTER: Duration = Duration::from_hours(48);
+
+/// When the first update of this run was staged. A newer one that replaces it does not start the wait again.
+fn staged_since() -> SystemTime {
+    static SINCE: OnceLock<SystemTime> = OnceLock::new();
+    *SINCE.get_or_init(SystemTime::now)
+}
+
+/// Whether an update staged at `since` has waited too long: something left open holds it off.
+#[must_use]
+pub(super) fn waited_long(since: SystemTime, now: SystemTime) -> bool {
+    now.duration_since(since).is_ok_and(|d| d >= STUCK_AFTER)
+}
+
+pub(super) fn is_stuck() -> bool {
+    has_staged() && waited_long(staged_since(), SystemTime::now())
 }
 
 /// True once an update is staged this run (waiting for a restart).
@@ -74,7 +96,8 @@ pub(super) async fn stage<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Strin
             .map_err(|e| fail(&version, Stage::Install, e))?;
         *STAGED.lock().unwrap_or_else(PoisonError::into_inner) = Some(version.clone());
     }
-    last_error::clear();
+    last_error::clear_staged(&version);
+    staged_since();
     Ok(Some(version))
 }
 
