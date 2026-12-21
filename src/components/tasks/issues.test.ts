@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { filterIssues, mergeIssues, priorityOf, sortIssues, type GhIssue } from "./issues.ts"
+import { filterIssues, mergeIssues, paintedLabels, priorityOf, sortIssues, type GhIssue } from "./issues.ts"
 import type { Task } from "./types.ts"
 
 const gh = (repo: string, number: number, extra: Partial<GhIssue> = {}): GhIssue => ({
@@ -91,4 +91,10 @@ test("a kun task's createdAt is the API's when it has one, else its updatedAt", 
   const withDate = { ...task("kun", 5), createdAt: "2026-10-01T00:00:00Z" } as unknown as Task
   assert.equal(mergeIssues([], [withDate])[0].createdAt, "2026-10-01T00:00:00Z")
   assert.equal(mergeIssues([], [task("kun", 6)])[0].createdAt, "2026-11-01T00:00:00Z")
+})
+
+test("a label keeps its GitHub colour, and one without a known colour is grey", () => {
+  const p1 = { name: "P1", color: "#d93f0b", light: false }
+  assert.deepEqual(paintedLabels({ labels: ["P1", "auto"], labelColors: [p1] }), [p1, { name: "auto", color: "#ededed", light: true }])
+  assert.deepEqual(paintedLabels({ labels: ["auto"] }), [{ name: "auto", color: "#ededed", light: true }])
 })

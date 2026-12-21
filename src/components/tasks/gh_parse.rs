@@ -1,6 +1,7 @@
 use super::{
     gh_args::{MAX_ISSUES, valid_login, valid_repo},
     gh_types::{Issue, Person, RawIssue, RawRepo},
+    page::painted,
 };
 
 pub(super) fn person(login: String) -> Option<Person> {
@@ -34,7 +35,8 @@ pub fn parse(json: &str) -> Result<Vec<Issue>, String> {
                 number: r.number,
                 title: r.title,
                 url: r.url,
-                labels: r.labels.into_iter().map(|l| l.name).collect(),
+                labels: r.labels.iter().map(|l| l.name.clone()).collect(),
+                label_colors: r.labels.into_iter().map(|l| painted(l.name, &l.color)).collect(),
                 assignees: r
                     .assignees
                     .into_iter()

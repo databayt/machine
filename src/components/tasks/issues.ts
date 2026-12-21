@@ -1,7 +1,7 @@
 // tasks — the GitHub issues the menu's banner cycles through: the shapes `plugin:tasks|issues` returns,
 // and the merge with kun's own tasks. Pure, so it is tested (issues.test.ts).
 import { parseToolkit, type ToolkitItem } from "../menu/toolkit.ts"
-import type { Task } from "./types.ts"
+import type { PageLabel, Task } from "./types.ts"
 
 export interface Person {
   login: string
@@ -15,6 +15,8 @@ export interface GhIssue {
   title: string
   url: string
   labels: string[]
+  /** The same labels with their GitHub colours; missing in an older snapshot and on kun's own tasks. */
+  labelColors?: PageLabel[]
   assignees: Person[]
   updatedAt: string
   body: string
@@ -85,6 +87,12 @@ export function mergeIssues(gh: GhIssue[], tasks: Task[]): BannerIssue[] {
     out.push(fromTask(t))
   }
   return out
+}
+
+/** An issue's labels ready to draw; one whose colour is unknown wears GitHub's grey. */
+export function paintedLabels(issue: Pick<GhIssue, "labels" | "labelColors">): PageLabel[] {
+  const known = new Map((issue.labelColors ?? []).map((l) => [l.name, l]))
+  return issue.labels.map((name) => known.get(name) ?? { name, color: "#ededed", light: true })
 }
 
 /** The priority a label set names, 0 (P0) to 3 (P3): `P1`, `P0-critical`, `priority/p2`, `priority:p3`. Null when none; the most urgent wins. */

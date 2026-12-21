@@ -69,12 +69,15 @@ export function SortingHeadline({
   leaving,
   locale,
   suffix,
+  hug,
 }: {
   pieces: Piece[];
   leaving: boolean;
   locale: string;
   /** Muted text after the sentence, like GitHub's `#123` (not scrambled). */
   suffix?: string;
+  /** As tall as its own lines, for a headline with something right under it; else two lines are kept. */
+  hug?: boolean;
 }) {
   const charset = locale === "en" ? LATIN_CHARSET : ARABIC_CHARSET;
   const plain = pieces.map((p) => p.ch).join("");
@@ -90,7 +93,8 @@ export function SortingHeadline({
       aria-label={plain}
       className={cn(
         "relative overflow-hidden leading-[1.35] text-balance",
-        "min-h-[2.7em] text-xl font-light sm:text-2xl",
+        "text-xl font-light sm:text-2xl",
+        !hug && "min-h-[2.7em]",
         // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
         // transition list naming `transform` animates the blur and snaps the lift.
         "transition-[filter,translate] duration-200 ease-out motion-reduce:transition-none",

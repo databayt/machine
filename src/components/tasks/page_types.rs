@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Who did something on an issue.
@@ -10,14 +10,14 @@ pub(super) struct PageActor {
 }
 
 /// A label with its GitHub colour.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "tasks/types.ts")]
-pub(super) struct PageLabel {
-    pub(super) name: String,
+pub struct PageLabel {
+    pub name: String,
     /// `#rrggbb`.
-    pub(super) color: String,
+    pub color: String,
     /// The text on it is dark (the colour is a light one).
-    pub(super) light: bool,
+    pub light: bool,
 }
 
 /// Another issue or pull request.

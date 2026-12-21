@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
 import { takeIssue } from "../tasks/actions";
-import { type BannerIssue, type Person } from "../tasks/issues";
+import { Label } from "../tasks/issue-parts";
+import { paintedLabels, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../brainstorm/actions";
 import { handOffClick, handOffHome } from "../chat/handoff";
 import { copy, promptHref } from "./config";
@@ -24,7 +25,7 @@ import { SMOKE_MS, SortingHeadline, toPieces } from "./banner-headline";
 /**
  * The menu's banner: one simple card. A bordered box holds ONE sorting headline — the issue's title
  * (department prefix stripped, `repo#number` muted after it; a click fills the home chat box with a
- * prompt to fix it) — under it the issue's labels, then the footer: Open (green) and Take, with the prev/next arrows at
+ * prompt to fix it) — right under it the issue's labels in GitHub's own colours, then the footer: Open (green) and Take, with the prev/next arrows at
  * the far end. Take assigns the issue to me and opens the chat with its prompt. Arrows are manual only:
  * there is no auto-flip timer.
  *
@@ -235,7 +236,8 @@ export function Banner({
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       <div className="overflow-hidden rounded-md border border-[#54aeff66] bg-background">
-        <div dir="auto" className="p-4">
+        {/* The height of a two-line title and one row of labels is kept, so the arrows stay put from issue to issue. */}
+        <div dir="auto" className={cn("p-4", issue && "min-h-[7.5rem]")}>
           {issue ? (
             // The headline is a link: a click hands the chat the finished request to fix this issue (it starts); the address only fills the box.
             <Link
@@ -251,23 +253,20 @@ export function Banner({
                 pieces={pieces}
                 leaving={leaving}
                 locale={lang}
+                hug
               />
             </Link>
           ) : (
             <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
           )}
+          {issue && issue.labels.length > 0 && (
+            <ul dir={isAr ? "rtl" : "ltr"} aria-label={t(copy.labels)} className="mt-2 flex flex-wrap gap-1">
+              {paintedLabels(issue).map((l) => (
+                <li key={l.name} className="flex max-w-full"><Label label={l} /></li>
+              ))}
+            </ul>
+          )}
         </div>
-
-        {issue && issue.labels.length > 0 && (
-          <ul aria-label={t(copy.labels)} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-4 text-xs text-muted-foreground">
-            {issue.labels.map((l, i) => (
-              <li key={l} className="flex items-center gap-2">
-                {i > 0 && <span aria-hidden className="opacity-40">·</span>}
-                <span dir="auto">{l}</span>
-              </li>
-            ))}
-          </ul>
-        )}
 
         {/* The footer: GitHub-style buttons, and at the far end the arrows that step by hand. */}
         <div className="flex items-center justify-between gap-3 px-4 pb-4">

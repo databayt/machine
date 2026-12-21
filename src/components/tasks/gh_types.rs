@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::page_types::PageLabel;
+
 /// One person on an issue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Person {
@@ -17,6 +19,9 @@ pub struct Issue {
     pub title: String,
     pub url: String,
     pub labels: Vec<String>,
+    /// The same labels with their GitHub colours (empty in a snapshot older than the field).
+    #[serde(default)]
+    pub label_colors: Vec<PageLabel>,
     pub assignees: Vec<Person>,
     pub updated_at: String,
     pub body: String,
@@ -58,6 +63,8 @@ pub(super) struct RawRepo {
 #[derive(Deserialize)]
 pub(super) struct RawLabel {
     pub(super) name: String,
+    #[serde(default)]
+    pub(super) color: String,
 }
 
 #[derive(Deserialize)]

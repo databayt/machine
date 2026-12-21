@@ -11,7 +11,7 @@ use crate::tasks::{
 const SAMPLE: &str = r#"[
   {"number": 7, "title": "Fix login", "url": "https://github.com/databayt/hogwarts/issues/7",
    "repository": {"name": "hogwarts", "nameWithOwner": "databayt/hogwarts"},
-   "labels": [{"name": "sales"}, {"name": "P1"}],
+   "labels": [{"name": "sales"}, {"name": "P1", "color": "d93f0b"}],
    "assignees": [{"login": "abdout"}, {"login": "bad login"}],
    "updatedAt": "2026-11-30T10:00:00Z", "body": null,
    "author": {"login": "osman"}, "createdAt": "2026-11-28T09:00:00Z", "authorAssociation": "MEMBER"},
@@ -36,6 +36,8 @@ fn parses_rows_and_drops_bad_ones() {
     assert_eq!(all.len(), 3);
     assert_eq!(all[0].repo, "hogwarts");
     assert_eq!(all[0].labels, ["sales", "P1"]);
+    let colors: Vec<_> = all[0].label_colors.iter().map(|l| (l.name.as_str(), l.color.as_str(), l.light)).collect();
+    assert_eq!(colors, [("sales", "#ededed", true), ("P1", "#d93f0b", false)]);
     assert_eq!(
         all[0].assignees.len(),
         1,

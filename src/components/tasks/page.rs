@@ -43,12 +43,16 @@ fn actor(v: &Value) -> PageActor {
 }
 
 fn label(v: &Value) -> PageLabel {
-    let hex = text(v, "color");
-    let hex = if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) { hex } else { "ededed".to_owned() };
+    painted(text(v, "name"), &text(v, "color"))
+}
+
+/// A label from its name and GitHub's bare hex; a colour that is not one falls back to GitHub's grey.
+pub(super) fn painted(name: String, hex: &str) -> PageLabel {
+    let hex = if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) { hex } else { "ededed" };
     let part = |i: usize| u32::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
     // Primer's rule: the perceived lightness against 0.453, in whole numbers.
     let light = part(0) * 2126 + part(2) * 7152 + part(4) * 722 > 4530 * 255;
-    PageLabel { name: text(v, "name"), color: format!("#{hex}"), light }
+    PageLabel { name, color: format!("#{hex}"), light }
 }
 
 fn reference(v: &Value, repo: &str) -> Option<PageRef> {
