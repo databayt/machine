@@ -27,9 +27,9 @@ pub(crate) fn is_arabic(text: &str) -> bool {
     text.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c))
 }
 
-/// Tells the person, unless a window of Kun is in front. No focus is taken.
+/// Tells the person, unless Kun is in front (the terminal's own window does not show the chat). No focus is taken.
 pub(crate) fn tell<R: Runtime>(app: &tauri::AppHandle<R>, why: Why, arabic: bool) {
-    if app.webview_windows().values().any(|w| w.is_focused().unwrap_or(true)) {
+    if app.webview_windows().iter().any(|(label, w)| label != crate::terminal::WINDOW && w.is_focused().unwrap_or(true)) {
         return;
     }
     if let Some(w) = app.get_webview_window("main") {

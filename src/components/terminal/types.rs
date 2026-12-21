@@ -18,7 +18,7 @@ pub struct TerminalLane {
 #[ts(export, export_to = "terminal/types.ts")]
 pub struct SessionInfo {
     pub id: String,
-    /// What the tab says: the name the person gave, else the default (`Local`, `Local (2)`, a launcher's name).
+    /// What the tab says: the name the person gave, else the default (`Local`, `Local 2`, …), whatever runs in it.
     pub name: String,
     /// `local`, or the launcher's id.
     pub lane: String,
@@ -44,6 +44,8 @@ pub struct SessionInfo {
 pub struct TerminalList {
     pub sessions: Vec<SessionInfo>,
     pub active: Option<String>,
+    /// The terminal is in a window of its own, so the page does not draw it.
+    pub window: bool,
 }
 
 /// What `terminal_attach` replays.

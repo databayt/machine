@@ -1,5 +1,5 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use tauri::{AppHandle, Manager, Runtime, State, ipc::Invoke};
+use tauri::{AppHandle, Runtime, State, Window, ipc::Invoke};
 
 use super::{
     context::{handoff_dir, save_context},
@@ -9,6 +9,7 @@ use super::{
     session::{open_session, size},
     shell::Shell,
     types::{Attached, TerminalError, TerminalLane, TerminalList},
+    window,
 };
 use crate::agents::{LauncherSpec, launcher_specs};
 
@@ -108,6 +109,7 @@ async fn terminal_run_fix<R: Runtime>(
     }
     state.reg().set_active(&sid)?;
     notify(&app);
+    window::front(&app);
     Ok(sid)
 }
 
@@ -153,13 +155,23 @@ async fn terminal_set_active<R: Runtime>(app: AppHandle<R>, state: State<'_, Ter
     Ok(())
 }
 
-/// `terminal_fullscreen` — the main window goes native full screen, or leaves it.
+/// `terminal_fullscreen` — the window that asks goes native full screen, or leaves it.
 #[tauri::command]
-async fn terminal_fullscreen<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), TerminalError> {
-    if let Some(w) = app.get_webview_window("main") {
-        w.set_fullscreen(on).map_err(|e| TerminalError::Pty(e.to_string()))?;
-    }
-    Ok(())
+async fn terminal_fullscreen<R: Runtime>(window: Window<R>, on: bool) -> Result<(), TerminalError> {
+    window.set_fullscreen(on).map_err(|e| TerminalError::Pty(e.to_string()))
+}
+
+/// `terminal_window_open` — the terminal in a window of its own, to move, resize, minimize or fill the
+/// screen with. The sessions run on whatever happens to it.
+#[tauri::command]
+async fn terminal_window_open<R: Runtime>(app: AppHandle<R>, state: State<'_, Terminals>, lang: String) -> Result<(), TerminalError> {
+    window::open(&app, &state, &lang).await
+}
+
+/// `terminal_window_close` — the terminal goes back into the app, which comes forward.
+#[tauri::command]
+async fn terminal_window_close<R: Runtime>(app: AppHandle<R>) -> Result<(), TerminalError> {
+    window::dock(&app)
 }
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
@@ -178,6 +190,8 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         terminal_close_others,
         terminal_rename,
         terminal_set_active,
-        terminal_fullscreen
+        terminal_fullscreen,
+        terminal_window_open,
+        terminal_window_close
     ]
 }

@@ -21,5 +21,8 @@ export const copy = {
   recentChats: { en: "Recent chats", ar: "المحادثات الأخيرة" },
   fromChat: { en: "from a chat", ar: "من محادثة" },
   fullScreen: { en: "Full screen", ar: "ملء الشاشة" },
+  exitFull: { en: "Exit full screen", ar: "إنهاء ملء الشاشة" },
+  ownWindow: { en: "Open in a window", ar: "افتح في نافذة" },
+  backToApp: { en: "Back to Kun", ar: "رجوع إلى كن" },
   ended: { en: "Process ended", ar: "انتهت العملية" },
 } as const

@@ -18,7 +18,7 @@ total: number, };
  */
 export type SessionInfo = { id: string, 
 /**
- * What the tab says: the name the person gave, else the default (`Local`, `Local (2)`, a launcher's name).
+ * What the tab says: the name the person gave, else the default (`Local`, `Local 2`, …), whatever runs in it.
  */
 name: string, 
 /**
@@ -71,4 +71,8 @@ seed: boolean, };
 /**
  * The sessions in tab order, and which one is in front.
  */
-export type TerminalList = { sessions: Array<SessionInfo>, active: string | null, };
+export type TerminalList = { sessions: Array<SessionInfo>, active: string | null, 
+/**
+ * The terminal is in a window of its own, so the page does not draw it.
+ */
+window: boolean, };

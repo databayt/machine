@@ -13,7 +13,7 @@ pub(crate) struct Plan {
     pub cwd: PathBuf,
     /// `local`, or the launcher id.
     pub lane: String,
-    /// The default tab name, before `Local (2)`-style numbering.
+    /// The default tab name, before `Local 2`-style numbering.
     pub base: String,
 }
 
@@ -120,5 +120,5 @@ pub(crate) fn plan(
         }
         args.push(opening_sentence(&crate::files::plain(&file).to_string_lossy()));
     }
-    Ok(Plan { argv: shell.launcher_argv(&spec.bin, &args), cwd, lane: spec.id.clone(), base: spec.name.clone() })
+    Ok(Plan { argv: shell.launcher_argv(&spec.bin, &args), cwd, lane: spec.id.clone(), base: "Local".into() })
 }

@@ -17,6 +17,7 @@ import {
   terminalOpen,
   terminalSetActive,
   terminalFullscreen,
+  terminalWindowOpen,
   type TerminalLane,
 } from "./actions"
 import { copy } from "./config"
@@ -47,7 +48,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   const list = useSessions(inApp === true)
   const [lanes, setLanes] = useState<TerminalLane[] | null>(null)
   const [seats, setSeats] = useState<SeatInfo[] | null>(null)
-  // cards: the launchers; windowed: the terminal inside the page; full: the terminal over the whole window.
+  // cards: the launchers; windowed: the terminal inside the page; full: over the whole app. Its own window is `list.window`.
   const [mode, setMode] = useState<"cards" | "windowed" | "full">("cards")
   const [error, setError] = useState<string | null>(null)
   // Each card's health, by id. No entry (or a failed read) means no dot.
@@ -89,10 +90,18 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     ours.current = false
     void terminalFullscreen(false).catch(() => {})
   }, [])
+  const popOut = useCallback(() => {
+    setError(null)
+    terminalWindowOpen(lang).catch((e) => setError(String(e instanceof Error ? e.message : e)))
+  }, [lang])
+  // The terminal is in its own window: a card or a session goes there, and this page never draws it too.
+  const away = list?.window === true
+  const awayRef = useRef(away)
   const enter = useCallback(() => {
+    if (awayRef.current) return popOut()
     setMode("full")
     void nativeOn()
-  }, [nativeOn])
+  }, [nativeOn, popOut])
   const windowed = useCallback(() => {
     setMode("windowed")
     nativeOff()
@@ -101,6 +110,13 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     setMode("cards")
     nativeOff()
   }, [nativeOff])
+  // It left for its window: the cards stay behind. It came back with sessions open: it is in the page again.
+  useEffect(() => {
+    if (awayRef.current === away) return
+    awayRef.current = away
+    if (away) cardsPage()
+    else if (list && list.sessions.length > 0) windowed()
+  }, [away, list, cardsPage, windowed])
   // Esc leaves full screen, unless it is typed into the terminal: the agents (Claude Code) need their Esc.
   useEffect(() => {
     if (mode !== "full") return
@@ -156,14 +172,14 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
       <Suspense fallback={null}>
         <OpenFromLink lang={lang} onOpen={(lane, context, origin, task) => void openWithContext(lane, context, origin, task)} />
       </Suspense>
-      {mode === "windowed" && (
+      {mode === "windowed" && !away && (
         <div className={cn("flex h-full min-h-0 min-w-0 flex-col", box, SHELL_TOP)}>
           {/* Not BackButton: it climbs the address, and /terminal is a parent page. This one returns to the cards. */}
           <button type="button" onClick={cardsPage} className="mb-4 self-start text-sm text-muted-foreground transition-colors hover:text-foreground">
             {t(copy.back)}
           </button>
           <div className="min-h-0 flex-1 overflow-hidden rounded-xl border">
-            <TerminalTool lang={lang} full={false} onBack={windowed} onFull={enter} onEmpty={cardsPage} />
+            <TerminalTool lang={lang} full={false} onWindow={popOut} onFull={enter} onEmpty={cardsPage} />
           </div>
         </div>
       )}
@@ -260,9 +276,9 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
         </div>
       </div>
 
-      {mode === "full" && (
+      {mode === "full" && !away && (
         <div className="machine-pop fixed inset-0 z-[100] bg-white">
-          <TerminalTool lang={lang} full onBack={windowed} onFull={enter} onEmpty={cardsPage} />
+          <TerminalTool lang={lang} full onWindow={popOut} onBack={windowed} onEmpty={cardsPage} />
         </div>
       )}
     </>

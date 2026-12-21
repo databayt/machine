@@ -20,9 +20,12 @@
 //! A readiness fix that needs a terminal runs here too: `terminal_run_fix` takes the fix's kind and id,
 //! rebuilds the line in Rust and types it into a new local session. No other app's terminal is opened.
 //!
+//! The terminal can leave the page for a window of its own (`window.rs`): one view at a time draws the
+//! sessions, and [`TerminalList::window`] tells the page to let go while that window is open.
+//!
 //! Commands: `terminal_lanes`, `terminal_save_context`, `terminal_list`, `terminal_open`, `terminal_run_fix`, `terminal_attach`,
 //! `terminal_write`, `terminal_resize`, `terminal_close`, `terminal_close_others`,
-//! `terminal_rename`, `terminal_set_active`, `terminal_fullscreen`. Events: `terminal://sessions` (the list, whenever it changes),
+//! `terminal_rename`, `terminal_set_active`, `terminal_fullscreen`, `terminal_window_open`, `terminal_window_close`. Events: `terminal://sessions` (the list, whenever it changes),
 //! `terminal://data/<id>` ([`TerminalChunk`]), `terminal://exit/<id>` (exit code or null).
 //! The pure part (`plan`, `shell_quote`, [`Registry`], [`Ring`]) is tested in `mod_test.rs`.
 
@@ -37,8 +40,10 @@ mod session;
 mod shell;
 mod types;
 mod validation;
+mod window;
 
 pub use registry::Terminals;
+pub(crate) use window::LABEL as WINDOW;
 pub(crate) use shell::{bash_program, git_dirs, ps_quote};
 pub use types::{Attached, SessionInfo, TerminalChunk, TerminalError, TerminalLane, TerminalList};
 
@@ -55,12 +60,14 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             app.manage(Terminals::default());
             Ok(())
         })
-        .on_event(|app, event| {
-            if matches!(event, tauri::RunEvent::Exit)
-                && let Some(t) = app.try_state::<Terminals>()
-            {
-                t.close_all();
+        .on_event(|app, event| match event {
+            tauri::RunEvent::WindowEvent { label, event, .. } => window::on_window_event(app, label, event),
+            tauri::RunEvent::Exit => {
+                if let Some(t) = app.try_state::<Terminals>() {
+                    t.close_all();
+                }
             }
+            _ => {}
         })
         .build()
 }

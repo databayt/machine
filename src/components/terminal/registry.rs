@@ -87,6 +87,7 @@ pub(crate) struct Registry {
     pub(super) by_id: HashMap<String, Session>,
     active: Option<String>,
     next: u64,
+    window: bool,
 }
 
 impl Registry {
@@ -109,13 +110,13 @@ impl Registry {
         }
     }
 
-    /// `base`, else `base (2)`, `base (3)`… the first not used by an open tab.
+    /// `base`, else `base 2`, `base 3`… the first not used by an open tab.
     pub(crate) fn unique_name(&self, base: &str) -> String {
         let taken = |n: &str| self.by_id.values().any(|s| s.info.name == n);
         if !taken(base) {
             return base.to_owned();
         }
-        (2..=10_000).map(|n| format!("{base} ({n})")).find(|n| !taken(n)).unwrap_or_else(|| base.to_owned())
+        (2..=10_000).map(|n| format!("{base} {n}")).find(|n| !taken(n)).unwrap_or_else(|| base.to_owned())
     }
 
     /// Adds a session at the end and makes it the active one. The caller has checked the cap and the id.
@@ -188,7 +189,13 @@ impl Registry {
         TerminalList {
             sessions: self.order.iter().filter_map(|id| self.by_id.get(id)).map(|s| s.info.clone()).collect(),
             active: self.active.clone(),
+            window: self.window,
         }
+    }
+
+    /// Whether the terminal has a window of its own.
+    pub(crate) fn set_window(&mut self, on: bool) {
+        self.window = on;
     }
 
     /// Output arrived: into the ring. Returns the new total, or `None` when the session is gone.

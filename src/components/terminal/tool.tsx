@@ -2,7 +2,7 @@
 
 // terminal — JetBrains' Terminal tool window: header (label, tabs, +, chevron, then Back or Full screen) over the xterms.
 import { useCallback, useEffect, useState } from "react"
-import { ArrowLeftIcon, ChevronDownIcon, Maximize2Icon, PlusIcon, XIcon } from "lucide-react"
+import { AppWindowIcon, ArrowLeftIcon, ChevronDownIcon, Maximize2Icon, Minimize2Icon, PlusIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -14,15 +14,34 @@ import { copy } from "./config"
 import { ACCENT, FONT, HEADER_BG, HEADER_BORDER, MUTED } from "./theme"
 import { Icon, NameField } from "./tabs"
 import { useSessions } from "./use-sessions"
-import { lastGrid, TerminalView } from "./view"
+import { focusTerminal, lastGrid, TerminalView } from "./view"
 
 /**
- * JetBrains' Terminal tool window: header (label, tabs, +, ⌄, then Back or Full screen) over a flush white
- * body. Full, it covers the whole app window and Back drops it into the page (windowed); windowed, Full
- * screen covers the window again. Sessions live in Rust, so switching never touches them: the xterms
- * remount and re-attach, replaying the scrollback.
+ * JetBrains' Terminal tool window: header (label, tabs, +, ⌄, then the ways out) over a flush white body.
+ * `full` covers the whole app window; Back (`onBack`) drops it into the page. `onWindow` moves it to a
+ * window of its own, whose title bar already says Terminal (`titled`). A button shows only when its handler
+ * is given. Sessions live in Rust, so switching never touches them: the xterms remount and re-attach,
+ * replaying the scrollback.
  */
-export function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Locale; full: boolean; onBack: () => void; onFull: () => void; onEmpty: () => void }) {
+export function TerminalTool({
+  lang,
+  full,
+  titled,
+  backLabel,
+  onBack,
+  onFull,
+  onWindow,
+  onEmpty,
+}: {
+  lang: Locale
+  full: boolean
+  titled?: boolean
+  backLabel?: string
+  onBack?: () => void
+  onFull?: () => void
+  onWindow?: () => void
+  onEmpty: () => void
+}) {
   const t = tr(lang === "ar")
   const list = useSessions(true)
   const [lanes, setLanes] = useState<TerminalLane[] | null>(null)
@@ -67,6 +86,7 @@ export function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Lo
   const rename = (id: string, name: string | null) => {
     setEditing(null)
     if (name !== null) void terminalRename(id, name).catch(() => {})
+    requestAnimationFrame(focusTerminal)
   }
 
   const flat = "flex size-7 items-center justify-center rounded-md hover:bg-black/5 data-[state=open]:bg-black/5"
@@ -76,7 +96,7 @@ export function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Lo
         className="flex h-12 shrink-0 items-stretch border-b ps-5 pe-3 text-[15px]"
         style={{ background: HEADER_BG, borderColor: HEADER_BORDER }}
       >
-        <span className="flex items-center pe-5 font-semibold">{t(copy.title)}</span>
+        {!titled && <span className="flex items-center pe-5 font-semibold">{t(copy.title)}</span>}
         <div role="tablist" className="flex min-w-0 items-stretch gap-1 overflow-x-auto">
           {sessions.map((s) => {
             const on = s.id === active
@@ -98,6 +118,7 @@ export function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Lo
                     aria-selected={on}
                     onClick={() => void terminalSetActive(s.id).catch(() => {})}
                     onDoubleClick={() => setEditing(s.id)}
+                    title={lanes?.find((l) => l.id === s.lane)?.name ?? t(copy.local)}
                     className={cn("max-w-48 truncate", !s.alive && "opacity-50")}
                   >
                     {s.name}
@@ -141,17 +162,23 @@ export function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Lo
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="ms-auto flex items-center ps-3">
-          <button
-            type="button"
-            onClick={full ? onBack : onFull}
-            title={full ? `${t(copy.back)} (Esc)` : t(copy.fullScreen)}
-            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[14px] hover:bg-black/5"
-            style={{ color: MUTED }}
-          >
-            {full ? <ArrowLeftIcon className={cn("size-4", lang === "ar" && "rotate-180")} /> : <Maximize2Icon className="size-4" />}
-            {full ? t(copy.back) : t(copy.fullScreen)}
-          </button>
+        <div className="ms-auto flex shrink-0 items-center gap-1 ps-3" style={{ color: MUTED }}>
+          {onWindow && (
+            <Icon label={t(copy.ownWindow)} onClick={onWindow}>
+              <AppWindowIcon className="size-4" />
+            </Icon>
+          )}
+          {onFull && (
+            <Icon label={t(full ? copy.exitFull : copy.fullScreen)} onClick={onFull}>
+              {full ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
+            </Icon>
+          )}
+          {onBack && (
+            <button type="button" onClick={onBack} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[14px] hover:bg-black/5">
+              <ArrowLeftIcon className={cn("size-4", lang === "ar" && "rotate-180")} />
+              {backLabel ?? t(copy.back)}
+            </button>
+          )}
         </div>
       </header>
 

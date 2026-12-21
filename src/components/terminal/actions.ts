@@ -17,7 +17,7 @@ export async function terminalLanes(): Promise<TerminalLane[]> {
 
 /** The sessions in tab order and the active id. */
 export async function terminalList(): Promise<TerminalList> {
-  if (!isTauri()) return { sessions: [], active: null }
+  if (!isTauri()) return { sessions: [], active: null, window: false }
   return invoke<TerminalList>(`${P}terminal_list`)
 }
 
@@ -88,9 +88,19 @@ export async function terminalSetActive(id: string): Promise<void> {
   await invoke(`${P}terminal_set_active`, { id })
 }
 
-/** The app window goes native full screen, or leaves it (a no-op outside the app). */
+/** The window that asks goes native full screen, or leaves it (a no-op outside the app). */
 export async function terminalFullscreen(on: boolean): Promise<void> {
   if (isTauri()) await invoke(`${P}terminal_fullscreen`, { on })
+}
+
+/** The terminal in a window of its own, or that window brought forward. While it is open, `TerminalList.window` is true. */
+export async function terminalWindowOpen(lang: string): Promise<void> {
+  if (isTauri()) await invoke(`${P}terminal_window_open`, { lang })
+}
+
+/** Closes the terminal's window: the sessions go back into the app, which comes forward. */
+export async function terminalWindowClose(): Promise<void> {
+  if (isTauri()) await invoke(`${P}terminal_window_close`)
 }
 
 /** Raw bytes of a base64 chunk. */

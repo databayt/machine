@@ -1,7 +1,7 @@
 "use client"
 
 // terminal — the pieces of the terminal's tab header: a flat icon button and the tab name edited in place.
-import { useRef } from "react"
+import { useRef, useState } from "react"
 
 import { ACCENT, MUTED } from "./theme"
 import type { SessionInfo } from "./actions"
@@ -22,28 +22,33 @@ export function Icon({ label, onClick, children }: { label: string; onClick?: ()
   )
 }
 
-/** The tab's name, edited in place: Enter saves, Esc cancels, leaving the field saves. */
+/** The tab's name, edited in place: Enter saves, Esc cancels, leaving the field saves. The field grows with the name. */
 export function NameField({ session, onDone }: { session: SessionInfo; onDone: (name: string | null) => void }) {
   const done = useRef(false)
-  const finish = (name: string | null) => {
+  const [name, setName] = useState(session.name)
+  const finish = (to: string | null) => {
     if (done.current) return
     done.current = true
-    onDone(name)
+    onDone(to)
   }
   return (
     <input
       autoFocus
-      defaultValue={session.name}
+      value={name}
+      onChange={(e) => setName(e.currentTarget.value)}
       maxLength={40}
       aria-label={session.name}
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") finish(e.currentTarget.value)
+        // The key ends here: the page's own Esc leaves full screen. Enter that picks an IME word is not a save.
+        e.stopPropagation()
+        if (e.nativeEvent.isComposing) return
+        if (e.key === "Enter") finish(name)
         if (e.key === "Escape") finish(null)
       }}
-      onBlur={(e) => finish(e.currentTarget.value)}
-      className="h-7 w-32 rounded border bg-white px-1.5 text-[15px] outline-none"
-      style={{ borderColor: ACCENT }}
+      onBlur={() => finish(name)}
+      className="h-7 rounded border bg-white px-1.5 text-[15px] outline-none"
+      style={{ borderColor: ACCENT, width: `calc(${Math.max(name.length, 5) + 1}ch + 14px)` }}
     />
   )
 }

@@ -49,7 +49,7 @@ fn a_launcher_runs_inside_a_shell_that_survives_it() {
     assert_eq!(p.argv[..4], ["/bin/zsh", "-l", "-i", "-c"]);
     assert_eq!(p.argv[4], "'claude' '--dangerously-skip-permissions'; exec /bin/zsh -l -i");
     assert_eq!(p.argv.len(), 5);
-    assert_eq!((p.lane.as_str(), p.base.as_str()), ("c", "c"));
+    assert_eq!((p.lane.as_str(), p.base.as_str()), ("c", "Local"));
     assert_eq!(plan(&Shell::Zsh, Some("f"), &specs(), None, home.path(), None).unwrap().argv[4], "'kun-free.sh'; exec /bin/zsh -l -i");
 }
 
@@ -153,13 +153,30 @@ fn local_shells_are_numbered_like_jetbrains() {
         let id = r.fresh_id();
         r.add(id, &local("Local", "/tmp"), None);
     }
-    assert_eq!(names(&r), ["Local", "Local (2)", "Local (3)"]);
+    assert_eq!(names(&r), ["Local", "Local 2", "Local 3"]);
     // The first free number is reused.
     r.remove("t2");
     let id = r.fresh_id();
     r.add(id, &local("Local", "/tmp"), None);
-    assert_eq!(names(&r), ["Local", "Local (3)", "Local (2)"]);
+    assert_eq!(names(&r), ["Local", "Local 3", "Local 2"]);
     assert_eq!(r.unique_name("hermes"), "hermes");
+}
+
+#[test]
+fn the_list_says_when_the_terminal_has_its_own_window() {
+    let mut r = Registry::default();
+    assert!(!r.list().window);
+    r.set_window(true);
+    assert!(r.list().window);
+    r.set_window(false);
+    assert!(!r.list().window);
+}
+
+#[test]
+fn the_window_loads_one_of_two_bundled_pages() {
+    assert_eq!(super::window::page("ar"), "window/terminal/?lang=ar");
+    assert_eq!(super::window::page("en"), "window/terminal/?lang=en");
+    assert_eq!(super::window::page("https://x.test/"), "window/terminal/?lang=en");
 }
 
 #[test]
@@ -174,7 +191,7 @@ fn rename_trims_caps_and_falls_back() {
     r.rename("a", "   ").unwrap();
     assert_eq!(r.list().sessions[0].name, "Local");
     r.rename("b", "").unwrap();
-    assert_eq!(r.list().sessions[1].name, "Local (2)");
+    assert_eq!(r.list().sessions[1].name, "Local 2");
     assert!(matches!(r.rename("zz", "x"), Err(TerminalError::Gone)));
 }
 

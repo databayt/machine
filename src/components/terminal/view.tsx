@@ -12,6 +12,12 @@ import { FONT, LIGHT } from "./theme"
 /** The grid the last visible terminal had: a new session starts at that size, not 80x24. */
 export let lastGrid = { cols: 120, rows: 32 }
 
+/** The keyboard goes to the terminal in front, unless something is being typed elsewhere (a tab's name). */
+export function focusTerminal() {
+  if (document.activeElement instanceof HTMLInputElement) return
+  document.querySelector<HTMLElement>(".kun-terminal:not(.hidden) textarea")?.focus()
+}
+
 /** One xterm bound to one session. Stays mounted (hidden) while another tab is in front: attach
  *  replays the scrollback, then the live chunks follow without a gap or a repeat. */
 export function TerminalView({ session, active, ended }: { session: SessionInfo; active: boolean; ended: string }) {
@@ -23,7 +29,11 @@ export function TerminalView({ session, active, ended }: { session: SessionInfo;
 
   useEffect(() => {
     activeRef.current = active
-    if (active) requestAnimationFrame(() => refit.current())
+    if (!active) return
+    requestAnimationFrame(() => {
+      refit.current()
+      focusTerminal()
+    })
   }, [active])
 
   useEffect(() => {
