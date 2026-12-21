@@ -65,6 +65,10 @@ export interface SettingsDoc {
   sentence: L | null
   /** The tab to show first, when kun names one. */
   open: string | null
+  /** True when kun could not answer and the app drew its own copy of the settings (the panel works as normal and says so once). */
+  bundled?: boolean
+  /** Why kun did not answer, when the document says; shown as the hover text of the quiet line. */
+  bundledReason?: string
 }
 
 
@@ -125,7 +129,9 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
     tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups, when: parseWhen(t.when) })
   }
   const jobs = Array.isArray(raw.jobs) ? raw.jobs.map(parseJob).filter((j): j is SettingsJob => j !== null) : []
-  return tabs.length ? { tabs, jobs, sentence: lab(raw.sentence), open: str(raw.open) } : null
+  const reason = str(raw.bundledReason) ?? str(raw.reason) ?? str(raw.why)
+  const bundled = raw.bundled === true ? { bundled: true, ...(reason ? { bundledReason: reason } : {}) } : {}
+  return tabs.length ? { tabs, jobs, sentence: lab(raw.sentence), open: str(raw.open), ...bundled } : null
 }
 
 
@@ -241,6 +247,10 @@ export const GEAR_SOURCES: readonly string[] = [
   "sales-line",
   "sales-chats",
   "sales-doors",
+  // Sales: what goes out today, the leads that arrived, and the messages with suggestions (kun's /api/machine/sales/new, /suggestions, /funnel, /openers).
+  "sales-out",
+  "sales-new",
+  "sales-words",
   // Sales > Mkan: the funnel ladder, today's and tomorrow's viewings, the brokers who have not answered (kun's /api/machine/sales/mkan/*).
   "mkan-funnel",
   "mkan-viewings",

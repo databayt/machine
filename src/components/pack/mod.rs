@@ -15,6 +15,7 @@ mod actions;
 mod config;
 mod folder;
 mod formulas;
+mod gear;
 pub mod guest;
 pub mod health;
 mod knowledge;

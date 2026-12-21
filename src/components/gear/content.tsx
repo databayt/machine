@@ -12,6 +12,7 @@ import type { Locale } from "@/components/local/config"
 import { stationSettingsOrWhy } from "../pack/actions"
 import { type FillInput, type GearEnough, useEnough } from "./use-enough"
 import { FocusRow, FocusSelects } from "./focus-selects"
+import { BundledLine } from "./bundled-line"
 import { GearFailed } from "./failed-view"
 import { GearPanel, SupportPanel } from "./panel"
 import {
@@ -229,7 +230,9 @@ export function useGear(o: GearOptions): Gear {
   const failed = !panel && loaded?.key === key && loaded.error ? (
     <GearFailed reason={loaded.error} lang={lang} busy={reading} onRetry={() => setTries((n) => n + 1)} />
   ) : null
-  const full: React.ReactNode = panel ?? (selects || alone || failed ? (
+  // kun did not answer and the app drew its own copy: the panel is whole, with one quiet line and a way to ask kun again.
+  const bundledLine = panel && doc?.bundled ? <BundledLine reason={doc.bundledReason ?? ""} lang={lang} busy={reading} onRetry={() => setTries((n) => n + 1)} /> : null
+  const full: React.ReactNode = (bundledLine ? <>{panel}{bundledLine}</> : panel) ?? (selects || alone || failed ? (
     <>
       {selects ? <FocusRow isAr={lang === "ar"}>{selects}</FocusRow> : null}
       {failed}

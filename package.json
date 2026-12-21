@@ -18,6 +18,7 @@
     "size": "node scripts/file-size.mjs",
     "test": "node --test \"src/**/*.test.ts\"",
     "kun:sync": "node scripts/kun-sync.mjs",
+    "gear:copy": "node scripts/gear-copy.mjs",
     "exam": "node scripts/exam.mjs"
   },
   "dependencies": {

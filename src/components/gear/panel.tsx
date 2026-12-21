@@ -224,7 +224,7 @@ export function GearPanel({
     const mkan = mkanFeedOfSource(x.source)
     if (mkan) return <MkanView feed={mkan} lang={lang} />
     if (isJobsSource(x.source)) return x.source === "sales-jobs" ? <SalesJobSlides jobs={jobs} lang={lang} /> : <SalesJobs jobs={jobs} lang={lang} />
-    if (view) return <SalesPanel view={view} lang={lang} repo={repo} sub={sel.sub} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
+    if (view) return <SalesPanel view={view} lang={lang} repo={repo} sub={sel.sub} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} jobs={jobs} />
     // The Post tab's brand, platform and type are this panel's own choices: the groups, what is picked, and how a pick is made.
     if (social) return <SocialPanel view={social} lang={lang} picks={{ groups: x.groups, picks, choose }} />
     return (

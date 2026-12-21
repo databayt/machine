@@ -303,3 +303,17 @@ test("panelChoices: the Post picks go with the request; a formula or no pick add
   assert.equal(panelChoices({ ...c, picks: {} }, false), "")
   assert.equal(panelChoices(null, false), "")
 })
+
+test("a document marked bundled keeps its tabs and says why; one that is not carries no mark", () => {
+  const doc = parseSettings({ ...RAW, bundled: true, bundledReason: "kun answered 502" })!
+  assert.equal(doc.bundled, true)
+  assert.equal(doc.bundledReason, "kun answered 502")
+  assert.ok(doc.tabs.length > 0)
+  assert.equal(parseSettings({ ...RAW, bundled: true })!.bundledReason, undefined)
+  assert.equal(parseSettings(RAW)!.bundled, undefined)
+  assert.equal(parseSettings({ ...RAW, bundled: "yes" })!.bundled, undefined)
+})
+
+test("the three new Sales tabs are sources the gear can draw", () => {
+  for (const s of ["sales-out", "sales-new", "sales-words"]) assert.ok(GEAR_SOURCES.includes(s), s)
+})

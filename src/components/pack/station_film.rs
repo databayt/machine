@@ -1,10 +1,14 @@
+use std::path::Path;
+
 use serde_json::Value;
 
 use super::{
     config::{BOARD_TIMEOUT, FILL_TIMEOUT, STAGE_KEYS},
+    gear::{GEAR, settle},
+    paths::kun_dir,
     station_args::{common, valid_formula_id},
     station_parse::json_of,
-    station_run::run_station,
+    station_run::{run_station, run_station_in},
     types::PackError,
 };
 
@@ -96,22 +100,41 @@ pub(super) fn object_of(out: &str) -> Result<Value, PackError> {
     }
 }
 
-/// The department's Video settings menu as the script reads it, passed through.
-///
-/// # Errors
-/// A message when the arguments are bad, the script is old or missing, or it answered an error.
-pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
-    let args = settings_args(dept, repo, project)?;
-    let first = run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station).and_then(|out| object_of(&out));
+/// The department's settings menu as the live script answers it (kun's checkout, Node): the first ask with `--all`, and once more the
+/// old way for a kun that rejects the flag.
+pub(super) async fn live_in(kun: &Path, home: &Path, args: Vec<String>, plain: Vec<String>) -> Result<Value, PackError> {
+    let first = run_station_in(kun, home, args, BOARD_TIMEOUT).await.map_err(PackError::Station).and_then(|out| object_of(&out));
     match first {
         // "no settings" is the department's answer, not the flag's: asking again would say it twice.
         Err(PackError::Station(m)) if m.contains("no settings") => Err(PackError::Station(m)),
         // A kun that rejects `--all` answers an error: ask once more the old way.
-        Err(_) => {
-            let plain = settings_args_plain(dept, repo, project)?;
-            object_of(&run_station(plain, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
-        }
+        Err(_) => object_of(&run_station_in(kun, home, plain, BOARD_TIMEOUT).await.map_err(PackError::Station)?),
         ok => ok,
+    }
+}
+
+/// [`settings`] for a given kun checkout, home folder and bundled copy (`gear.fixture.json`'s text).
+///
+/// # Errors
+/// As [`settings`].
+pub(super) async fn settings_in(kun: &Path, home: &Path, dept: &str, repo: Option<&str>, project: Option<&str>, bundle: &str) -> Result<Value, PackError> {
+    let (args, plain) = (settings_args(dept, repo, project)?, settings_args_plain(dept, repo, project)?);
+    settle(live_in(kun, home, args, plain).await, dept, project, bundle)
+}
+
+/// The department's Video settings menu as the script reads it, passed through. When the live script cannot answer (no Node, an old Node,
+/// no or an old kun folder) and no film was asked, the bundled copy answers with `"bundled": true` and `"why"`: a live answer always wins.
+///
+/// # Errors
+/// A message when the arguments are bad, the department has no settings, a film was asked and the script cannot answer, or there is no
+/// live answer and no bundled copy.
+pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
+    match (kun_dir(), dirs::home_dir()) {
+        (Ok(kun), Some(home)) => settings_in(&kun, &home, dept, repo, project, GEAR).await,
+        (kun, home) => {
+            settings_args(dept, repo, project)?;
+            settle(Err(kun.err().unwrap_or_else(|| home.map_or(PackError::NoHome, |_| PackError::NoHome))), dept, project, GEAR)
+        }
     }
 }
 

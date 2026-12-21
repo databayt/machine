@@ -1,0 +1,5549 @@
+{
+  "business": {
+    "dept": "business",
+    "jobs": [
+      {
+        "confirm": {
+          "ar": "سيُنشئ هذا مسائل من مهام مجموعة الفريق. هل تتابع؟",
+          "en": "This files issues from the tasks in the team group. Go on?"
+        },
+        "key": "team-loop",
+        "label": {
+          "ar": "قراءة مجموعة الفريق",
+          "en": "Read team group"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "team-digest",
+        "label": {
+          "ar": "ملخص مجموعة الفريق",
+          "en": "Team group digest"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيشغّل هذا وكيل كل قسم مفعَّل، وقد يفتح مسائل. هل تتابع؟",
+          "en": "This runs each enabled department's lead agent, which may file issues. Go on?"
+        },
+        "key": "autopilot",
+        "label": {
+          "ar": "تشغيل الطيار الآلي للأقسام",
+          "en": "Run department autopilot"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيغلق هذا المسائل قيد المراجعة التي تثبت أدلتها، مع تعليق عام. هل تتابع؟",
+          "en": "This closes the issues in review whose evidence holds, with a public comment. Go on?"
+        },
+        "key": "accept",
+        "label": {
+          "ar": "قبول المسائل المنجزة",
+          "en": "Accept finished issues"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيفتح هذا المهمة التالية لكل مهمة مقبولة. هل تتابع؟",
+          "en": "This files the next task for each accepted one. Go on?"
+        },
+        "key": "sprint-follow",
+        "label": {
+          "ar": "إضافة مهمة السبرنت التالية",
+          "en": "Add next sprint task"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيكتب هذا السبرنت القادم وينسخه إلى جيت هب. هل تتابع؟",
+          "en": "This writes the next sprint and mirrors it to GitHub. Go on?"
+        },
+        "key": "sprint-plan",
+        "label": {
+          "ar": "تخطيط السبرنت القادم",
+          "en": "Plan next sprint"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيفتح هذا مسألة عامة واحدة بثغرات ترتيب المسائل هذا الأسبوع. هل تتابع؟",
+          "en": "This files one public issue listing the week's hygiene gaps. Go on?"
+        },
+        "key": "issue-hygiene",
+        "label": {
+          "ar": "فحص المسائل الأسبوعي",
+          "en": "Weekly issue check"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيفتح هذا مسائل المراجعة المستحقة: مسألة لكل قسم في الأسبوع أو الشهر. هل تتابع؟",
+          "en": "This opens the review issues that are due: one per department per week or month. Go on?"
+        },
+        "key": "cadence",
+        "label": {
+          "ar": "مسائل المراجعة",
+          "en": "Review issues"
+        },
+        "repos": null,
+        "subs": [
+          "rhythm"
+        ]
+      }
+    ],
+    "lang": null,
+    "open": "issues",
+    "plus": [
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "Briefcase",
+        "id": "business.lane.plan",
+        "kind": "action",
+        "label": {
+          "ar": "مهمة مكتب جديدة",
+          "en": "New desk job"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind}",
+      "en": "{kind}"
+    },
+    "tabs": [
+      {
+        "id": "issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": null
+      },
+      {
+        "id": "funding",
+        "label": {
+          "ar": "التمويل",
+          "en": "Funding"
+        },
+        "source": "sales-funding",
+        "when": {
+          "subs": [
+            "vision"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "week",
+            "default": "week",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [],
+            "q": {
+              "ar": "ماذا تحتاج؟",
+              "en": "What do you need?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": null
+      }
+    ]
+  },
+  "image": {
+    "dept": "image",
+    "jobs": [],
+    "lang": null,
+    "open": "issues",
+    "plus": [
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "Image",
+        "id": "image.lane.plan",
+        "kind": "action",
+        "label": {
+          "ar": "حزمة صور جديدة",
+          "en": "New image pack"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {ratio} · {platform}",
+      "en": "{kind} · {ratio} · {platform}"
+    },
+    "tabs": [
+      {
+        "id": "issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": null
+      },
+      {
+        "groups": [
+          {
+            "current": "hero",
+            "default": "hero",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "صورة رئيسية مولّدة لصفحة هبوط أو منشور.",
+                  "en": "A generated hero for a landing page or a post."
+                },
+                "label": {
+                  "ar": "صورة رئيسية",
+                  "en": "Hero image"
+                },
+                "say": {
+                  "ar": "صورة رئيسية",
+                  "en": "Hero image"
+                },
+                "value": "hero",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "بطاقة معاينة الرابط بعنوان عربي وإنجليزي.",
+                  "en": "The link-preview card with the title in Arabic and English."
+                },
+                "label": {
+                  "ar": "صورة المشاركة",
+                  "en": "OG image"
+                },
+                "say": {
+                  "ar": "صورة المشاركة",
+                  "en": "OG image"
+                },
+                "value": "og",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "شرائح ثنائية اللغة بمقاسات المنصة الدقيقة.",
+                  "en": "A multi-slide bilingual deck at exact platform sizes."
+                },
+                "label": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "say": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "value": "carousel",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "المنتج على جهاز أو داخل مشهد.",
+                  "en": "The product shown on a device or in a scene."
+                },
+                "label": {
+                  "ar": "مجسّم",
+                  "en": "Mockup"
+                },
+                "say": {
+                  "ar": "مجسّم",
+                  "en": "Mockup"
+                },
+                "value": "mockup",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "مشهد مولّد للمنتج أثناء الاستخدام اليومي.",
+                  "en": "A generated scene of the product in daily use."
+                },
+                "label": {
+                  "ar": "مشهد حياتي",
+                  "en": "Lifestyle scene"
+                },
+                "say": {
+                  "ar": "صورة حياتية",
+                  "en": "Lifestyle image"
+                },
+                "value": "lifestyle",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "لقطات نظيفة مؤطّرة لصفحات وتدفقات حقيقية.",
+                  "en": "Clean framed stills of real pages and flows."
+                },
+                "label": {
+                  "ar": "لقطات شاشة",
+                  "en": "Screenshots"
+                },
+                "say": {
+                  "ar": "لقطات شاشة",
+                  "en": "Screenshots"
+                },
+                "value": "screens",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "حزمة الشعار واللون والخط لعلامة.",
+                  "en": "The logo, colour and type pack for a brand."
+                },
+                "label": {
+                  "ar": "طقم الهوية",
+                  "en": "Brand kit"
+                },
+                "say": {
+                  "ar": "طقم الهوية",
+                  "en": "Brand kit"
+                },
+                "value": "brand-kit",
+                "when": "new"
+              }
+            ],
+            "q": {
+              "ar": "ماذا تحتاج؟",
+              "en": "What do you need?"
+            }
+          },
+          {
+            "current": "16:9",
+            "default": "16:9",
+            "key": "ratio",
+            "label": {
+              "ar": "النسبة",
+              "en": "Ratio"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "أفقي للويب.",
+                  "en": "Horizontal, for the web."
+                },
+                "label": {
+                  "ar": "أفقي 16:9",
+                  "en": "16:9"
+                },
+                "say": {
+                  "ar": "أفقي 16:9",
+                  "en": "16:9"
+                },
+                "value": "16:9",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "طولي للخلاصات.",
+                  "en": "Portrait, for feeds."
+                },
+                "label": {
+                  "ar": "طولي 4:5",
+                  "en": "4:5"
+                },
+                "say": {
+                  "ar": "طولي 4:5",
+                  "en": "4:5"
+                },
+                "value": "4:5",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "مربع.",
+                  "en": "Square."
+                },
+                "label": {
+                  "ar": "مربع 1:1",
+                  "en": "1:1"
+                },
+                "say": {
+                  "ar": "مربع 1:1",
+                  "en": "1:1"
+                },
+                "value": "1:1",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "عمودي للقصص.",
+                  "en": "Vertical, for stories."
+                },
+                "label": {
+                  "ar": "عمودي 9:16",
+                  "en": "9:16"
+                },
+                "say": {
+                  "ar": "عمودي 9:16",
+                  "en": "9:16"
+                },
+                "value": "9:16",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "ما الشكل؟",
+              "en": "Which shape?"
+            }
+          },
+          {
+            "current": "Website",
+            "default": "Website",
+            "key": "platform",
+            "label": {
+              "ar": "المنصة",
+              "en": "Platform"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "موقع المنتج.",
+                  "en": "The product site."
+                },
+                "label": {
+                  "ar": "الموقع",
+                  "en": "Website"
+                },
+                "say": {
+                  "ar": "الموقع",
+                  "en": "Website"
+                },
+                "value": "Website",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "say": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "value": "Facebook",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "say": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "value": "Instagram",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "say": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "value": "LinkedIn",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "أين سيُنشر؟",
+              "en": "Where will it be posted?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": null
+      }
+    ]
+  },
+  "marketing": {
+    "dept": "marketing",
+    "jobs": [
+      {
+        "confirm": null,
+        "key": "social-drafts",
+        "label": {
+          "ar": "كتابة المسودات المنتظرة",
+          "en": "Write waiting drafts"
+        },
+        "repos": null,
+        "subs": [
+          "content"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "social-seed",
+        "label": {
+          "ar": "مسودات هذا الأسبوع",
+          "en": "This week's drafts"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "gh:databayt/kun/social-metrics.yml",
+        "label": {
+          "ar": "أرقام المنشورات",
+          "en": "Post numbers"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "gh:databayt/kun/social-canary.yml",
+        "label": {
+          "ar": "فحص التوكنات",
+          "en": "Token canary"
+        },
+        "repos": null,
+        "subs": [
+          "brand"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-sweep",
+        "label": {
+          "ar": "مسح تيك توك",
+          "en": "TikTok sweep"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-stats",
+        "label": {
+          "ar": "أرقام تيك توك",
+          "en": "TikTok numbers"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سينشر هذا منازل اليوم على صفحة تيك توك العامة. هل نتابع؟",
+          "en": "This posts the day's homes to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-post",
+        "label": {
+          "ar": "نشر تيك توك",
+          "en": "TikTok post"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيرفع هذا إلى صفحة تيك توك العامة. هل نتابع؟",
+          "en": "This uploads to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-upload-retry",
+        "label": {
+          "ar": "رفع تيك توك (نهاري)",
+          "en": "TikTok upload (day)"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيرفع هذا إلى صفحة تيك توك العامة. هل نتابع؟",
+          "en": "This uploads to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-upload-evening",
+        "label": {
+          "ar": "رفع تيك توك (مسائي)",
+          "en": "TikTok upload (evening)"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-inbox",
+        "label": {
+          "ar": "رسائل تيك توك",
+          "en": "TikTok inbox"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "tiktok-chrome",
+        "label": {
+          "ar": "متصفح تيك توك",
+          "en": "TikTok browser"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "social-refill",
+        "label": {
+          "ar": "تعبئة طابور المنشورات",
+          "en": "Refill post queue"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيراسل هذا الفريق بشأن المسودات المنتظرة للمراجعة. هل تتابع؟",
+          "en": "This messages the team about drafts waiting for review. Go on?"
+        },
+        "key": "social-nudge",
+        "label": {
+          "ar": "تذكير بالمراجعة",
+          "en": "Nudge for review"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سينشر هذا خطة التواصل الأسبوعية في سلاك. هل تتابع؟",
+          "en": "This posts the week's social plan to Slack. Go on?"
+        },
+        "key": "hermes:databayt-weekly-social-plan",
+        "label": {
+          "ar": "خطة التواصل الأسبوعية",
+          "en": "Weekly social plan"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سينشر هذا ملخص التواصل في سلاك. هل تتابع؟",
+          "en": "This posts the social digest to Slack. Go on?"
+        },
+        "key": "hermes:databayt-daily-social-digest",
+        "label": {
+          "ar": "ملخص التواصل اليومي",
+          "en": "Daily social digest"
+        },
+        "repos": null,
+        "subs": [
+          "social"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سينشر هذا ملخص التواصل الأسبوعي في سلاك. هل تتابع؟",
+          "en": "This posts the weekly social digest to Slack. Go on?"
+        },
+        "key": "social-digest",
+        "label": {
+          "ar": "ملخص التواصل الأسبوعي",
+          "en": "Weekly social digest"
+        },
+        "repos": null,
+        "subs": null
+      }
+    ],
+    "lang": null,
+    "open": "queue",
+    "plus": [
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "video",
+        "kind": "attach"
+      },
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "PenLine",
+        "id": "marketing.draft.write",
+        "kind": "action",
+        "label": {
+          "ar": "اكتب منشوراً",
+          "en": "Draft a post"
+        }
+      },
+      {
+        "icon": "GalleryHorizontal",
+        "id": "marketing.carousel.make",
+        "kind": "action",
+        "label": {
+          "ar": "كاروسيل",
+          "en": "Carousel"
+        }
+      },
+      {
+        "id": "social-calendar",
+        "kind": "source",
+        "label": {
+          "ar": "التقويم",
+          "en": "Calendar"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {brand} · {channel} · {format} · {voice}",
+      "en": "{kind} · {brand} · {channel} · {format} · {voice}"
+    },
+    "tabs": [
+      {
+        "id": "queue",
+        "label": {
+          "ar": "الطابور",
+          "en": "Queue"
+        },
+        "source": "social-queue",
+        "when": {
+          "subs": [
+            "social"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "Balqalam",
+            "default": "Balqalam",
+            "key": "brand",
+            "label": {
+              "ar": "العلامة",
+              "en": "Brand"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "المدارس. الوصول عبر واتساب أولاً.",
+                  "en": "Schools. Reach is WhatsApp forwards first."
+                },
+                "label": {
+                  "ar": "بالقلم",
+                  "en": "Balqalam"
+                },
+                "say": {
+                  "ar": "بالقلم",
+                  "en": "Balqalam"
+                },
+                "value": "Balqalam",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "الإيجار.",
+                  "en": "Rentals."
+                },
+                "label": {
+                  "ar": "مكان",
+                  "en": "Mkan"
+                },
+                "say": {
+                  "ar": "مكان",
+                  "en": "Mkan"
+                },
+                "value": "Mkan",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "الشركة والمصدر المفتوح.",
+                  "en": "The company and open source."
+                },
+                "label": {
+                  "ar": "داتابايت",
+                  "en": "Databayt"
+                },
+                "say": {
+                  "ar": "داتابايت",
+                  "en": "Databayt"
+                },
+                "value": "Databayt",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "أي علامة؟",
+              "en": "Which brand?"
+            }
+          },
+          {
+            "current": "Facebook",
+            "default": "Facebook",
+            "key": "channel",
+            "label": {
+              "ar": "القناة",
+              "en": "Channel"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "say": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "value": "Facebook",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "say": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "value": "Instagram",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "say": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "value": "LinkedIn",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "تيك توك",
+                  "en": "TikTok"
+                },
+                "say": {
+                  "ar": "تيك توك",
+                  "en": "TikTok"
+                },
+                "value": "TikTok",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "واتساب",
+                  "en": "WhatsApp"
+                },
+                "say": {
+                  "ar": "واتساب",
+                  "en": "WhatsApp"
+                },
+                "value": "WhatsApp",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "إكس",
+                  "en": "X"
+                },
+                "say": {
+                  "ar": "إكس",
+                  "en": "X"
+                },
+                "value": "X",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "سناب شات",
+                  "en": "Snapchat"
+                },
+                "say": {
+                  "ar": "سناب شات",
+                  "en": "Snapchat"
+                },
+                "value": "Snapchat",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "أي قناة؟",
+              "en": "Which channel?"
+            }
+          },
+          {
+            "current": "image",
+            "default": "image",
+            "key": "format",
+            "label": {
+              "ar": "الصيغة",
+              "en": "Format"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "كلمات فقط دون وسائط.",
+                  "en": "Words alone, no media."
+                },
+                "label": {
+                  "ar": "نص فقط",
+                  "en": "Text only"
+                },
+                "say": {
+                  "ar": "نص فقط",
+                  "en": "Text only"
+                },
+                "value": "text",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع صورة واحدة.",
+                  "en": "Copy with one still."
+                },
+                "label": {
+                  "ar": "نص وصورة",
+                  "en": "Text + image"
+                },
+                "say": {
+                  "ar": "نص وصورة",
+                  "en": "Text + image"
+                },
+                "value": "image",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع عدة صور.",
+                  "en": "Copy with several stills."
+                },
+                "label": {
+                  "ar": "نص وصور",
+                  "en": "Text + images"
+                },
+                "say": {
+                  "ar": "نص وصور",
+                  "en": "Text + images"
+                },
+                "value": "gallery",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع فيديو واحد.",
+                  "en": "Copy with one video."
+                },
+                "label": {
+                  "ar": "نص وفيديو",
+                  "en": "Text + video"
+                },
+                "say": {
+                  "ar": "نص وفيديو",
+                  "en": "Text + video"
+                },
+                "value": "video",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "صورة واحدة دون نص.",
+                  "en": "One still, no copy."
+                },
+                "label": {
+                  "ar": "صورة فقط",
+                  "en": "Image only"
+                },
+                "say": {
+                  "ar": "صورة فقط",
+                  "en": "Image only"
+                },
+                "value": "imageOnly",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "فيديو واحد دون نص.",
+                  "en": "One video, no copy."
+                },
+                "label": {
+                  "ar": "فيديو فقط",
+                  "en": "Video only"
+                },
+                "say": {
+                  "ar": "فيديو فقط",
+                  "en": "Video only"
+                },
+                "value": "videoOnly",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "شرائح للتمرير.",
+                  "en": "Slides to swipe."
+                },
+                "label": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "say": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "value": "carousel",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "عمودي 9:16 قصير العمر.",
+                  "en": "Tall, 9:16, short-lived."
+                },
+                "label": {
+                  "ar": "ستوري",
+                  "en": "Story"
+                },
+                "say": {
+                  "ar": "ستوري",
+                  "en": "Story"
+                },
+                "value": "story",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "فيديو عمودي 9:16.",
+                  "en": "Tall, 9:16 video."
+                },
+                "label": {
+                  "ar": "ريل",
+                  "en": "Reel"
+                },
+                "say": {
+                  "ar": "ريل",
+                  "en": "Reel"
+                },
+                "value": "reel",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "ما شكله؟",
+              "en": "What shape is it?"
+            }
+          }
+        ],
+        "id": "post",
+        "label": {
+          "ar": "المنشور",
+          "en": "Post"
+        },
+        "source": "social-post",
+        "when": {
+          "subs": [
+            "social"
+          ]
+        }
+      },
+      {
+        "id": "calendar",
+        "label": {
+          "ar": "التقويم",
+          "en": "Calendar"
+        },
+        "source": "social-calendar",
+        "when": {
+          "subs": [
+            "social",
+            "campaigns"
+          ]
+        }
+      },
+      {
+        "id": "media",
+        "label": {
+          "ar": "الوسائط",
+          "en": "Media"
+        },
+        "source": "social-media",
+        "when": {
+          "subs": [
+            "social"
+          ]
+        }
+      },
+      {
+        "id": "draft",
+        "label": {
+          "ar": "المسودات",
+          "en": "Drafts"
+        },
+        "source": "social-draft",
+        "when": {
+          "subs": [
+            "content"
+          ]
+        }
+      },
+      {
+        "id": "measure",
+        "label": {
+          "ar": "القياس",
+          "en": "Measure"
+        },
+        "source": "social-measure",
+        "when": {
+          "subs": [
+            "social"
+          ]
+        }
+      },
+      {
+        "id": "ads",
+        "label": {
+          "ar": "الإعلانات",
+          "en": "Ads"
+        },
+        "source": "social-ads",
+        "when": {
+          "subs": [
+            "social",
+            "campaigns"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "feature-post",
+            "default": "feature-post",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "ميزة واحدة من المنتج بلسان من تفيده.",
+                  "en": "One product feature, told for the person it helps."
+                },
+                "label": {
+                  "ar": "منشور ميزة",
+                  "en": "Feature post"
+                },
+                "say": {
+                  "ar": "منشور عن ميزة",
+                  "en": "Post about a feature"
+                },
+                "value": "feature-post",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "مدرسة تدفع تتحول إلى دليل نجاح للتواصل.",
+                  "en": "A paying school turned into proof for outreach."
+                },
+                "label": {
+                  "ar": "قصة نجاح",
+                  "en": "Case study"
+                },
+                "say": {
+                  "ar": "قصة نجاح",
+                  "en": "Case study"
+                },
+                "value": "case-study",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "ما تنشره كل علامة هذا الأسبوع وفي أي يوم.",
+                  "en": "What each brand publishes this week, and on which day."
+                },
+                "label": {
+                  "ar": "خطة الأسبوع",
+                  "en": "Week plan"
+                },
+                "say": {
+                  "ar": "خطة الأسبوع",
+                  "en": "Plan the week"
+                },
+                "value": "week",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "منشور شرائح مكتوب ومصمم بمقاس المنصة.",
+                  "en": "A swipe post: slides written, rendered and sized for the platform."
+                },
+                "label": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "say": {
+                  "ar": "اعمل كاروسيل",
+                  "en": "Make a carousel"
+                },
+                "value": "carousel",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "رسالة وصورة يعيد الفريق توجيهها من واتساب.",
+                  "en": "One message and image the team forwards from their own WhatsApp."
+                },
+                "label": {
+                  "ar": "حزمة مشاركة",
+                  "en": "Share kit"
+                },
+                "say": {
+                  "ar": "حزمة مشاركة",
+                  "en": "Share kit"
+                },
+                "value": "share-kit",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "منشور واحد يمشي كل الطريق حتى بوابة الاعتماد.",
+                  "en": "One post taken the whole way to the approval gate."
+                },
+                "label": {
+                  "ar": "منشور كامل",
+                  "en": "Social run"
+                },
+                "say": {
+                  "ar": "شغل منشور تواصل",
+                  "en": "Run a social post"
+                },
+                "value": "campaign",
+                "when": "new"
+              }
+            ],
+            "q": {
+              "ar": "ماذا نعمل؟",
+              "en": "What are we doing?"
+            }
+          },
+          {
+            "current": "Balqalam",
+            "default": "Balqalam",
+            "key": "brand",
+            "label": {
+              "ar": "العلامة",
+              "en": "Brand"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "المدارس. الوصول عبر واتساب أولاً.",
+                  "en": "Schools. Reach is WhatsApp forwards first."
+                },
+                "label": {
+                  "ar": "بالقلم",
+                  "en": "Balqalam"
+                },
+                "say": {
+                  "ar": "بالقلم",
+                  "en": "Balqalam"
+                },
+                "value": "Balqalam",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "الإيجار.",
+                  "en": "Rentals."
+                },
+                "label": {
+                  "ar": "مكان",
+                  "en": "Mkan"
+                },
+                "say": {
+                  "ar": "مكان",
+                  "en": "Mkan"
+                },
+                "value": "Mkan",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "الشركة والمصدر المفتوح.",
+                  "en": "The company and open source."
+                },
+                "label": {
+                  "ar": "داتابايت",
+                  "en": "Databayt"
+                },
+                "say": {
+                  "ar": "داتابايت",
+                  "en": "Databayt"
+                },
+                "value": "Databayt",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "أي علامة؟",
+              "en": "Which brand?"
+            }
+          },
+          {
+            "current": "Facebook",
+            "default": "Facebook",
+            "key": "channel",
+            "label": {
+              "ar": "القناة",
+              "en": "Channel"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "say": {
+                  "ar": "فيسبوك",
+                  "en": "Facebook"
+                },
+                "value": "Facebook",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "say": {
+                  "ar": "إنستغرام",
+                  "en": "Instagram"
+                },
+                "value": "Instagram",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "say": {
+                  "ar": "لينكدإن",
+                  "en": "LinkedIn"
+                },
+                "value": "LinkedIn",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "تيك توك",
+                  "en": "TikTok"
+                },
+                "say": {
+                  "ar": "تيك توك",
+                  "en": "TikTok"
+                },
+                "value": "TikTok",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "واتساب",
+                  "en": "WhatsApp"
+                },
+                "say": {
+                  "ar": "واتساب",
+                  "en": "WhatsApp"
+                },
+                "value": "WhatsApp",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "إكس",
+                  "en": "X"
+                },
+                "say": {
+                  "ar": "إكس",
+                  "en": "X"
+                },
+                "value": "X",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لكل قناة صيغتها الخاصة.",
+                  "en": "Each channel gets its own shape."
+                },
+                "label": {
+                  "ar": "سناب شات",
+                  "en": "Snapchat"
+                },
+                "say": {
+                  "ar": "سناب شات",
+                  "en": "Snapchat"
+                },
+                "value": "Snapchat",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "أي قناة؟",
+              "en": "Which channel?"
+            }
+          },
+          {
+            "current": "image",
+            "default": "image",
+            "key": "format",
+            "label": {
+              "ar": "الصيغة",
+              "en": "Format"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "كلمات فقط دون وسائط.",
+                  "en": "Words alone, no media."
+                },
+                "label": {
+                  "ar": "نص فقط",
+                  "en": "Text only"
+                },
+                "say": {
+                  "ar": "نص فقط",
+                  "en": "Text only"
+                },
+                "value": "text",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع صورة واحدة.",
+                  "en": "Copy with one still."
+                },
+                "label": {
+                  "ar": "نص وصورة",
+                  "en": "Text + image"
+                },
+                "say": {
+                  "ar": "نص وصورة",
+                  "en": "Text + image"
+                },
+                "value": "image",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع عدة صور.",
+                  "en": "Copy with several stills."
+                },
+                "label": {
+                  "ar": "نص وصور",
+                  "en": "Text + images"
+                },
+                "say": {
+                  "ar": "نص وصور",
+                  "en": "Text + images"
+                },
+                "value": "gallery",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نص مع فيديو واحد.",
+                  "en": "Copy with one video."
+                },
+                "label": {
+                  "ar": "نص وفيديو",
+                  "en": "Text + video"
+                },
+                "say": {
+                  "ar": "نص وفيديو",
+                  "en": "Text + video"
+                },
+                "value": "video",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "صورة واحدة دون نص.",
+                  "en": "One still, no copy."
+                },
+                "label": {
+                  "ar": "صورة فقط",
+                  "en": "Image only"
+                },
+                "say": {
+                  "ar": "صورة فقط",
+                  "en": "Image only"
+                },
+                "value": "imageOnly",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "فيديو واحد دون نص.",
+                  "en": "One video, no copy."
+                },
+                "label": {
+                  "ar": "فيديو فقط",
+                  "en": "Video only"
+                },
+                "say": {
+                  "ar": "فيديو فقط",
+                  "en": "Video only"
+                },
+                "value": "videoOnly",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "شرائح للتمرير.",
+                  "en": "Slides to swipe."
+                },
+                "label": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "say": {
+                  "ar": "كاروسيل",
+                  "en": "Carousel"
+                },
+                "value": "carousel",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "عمودي 9:16 قصير العمر.",
+                  "en": "Tall, 9:16, short-lived."
+                },
+                "label": {
+                  "ar": "ستوري",
+                  "en": "Story"
+                },
+                "say": {
+                  "ar": "ستوري",
+                  "en": "Story"
+                },
+                "value": "story",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "فيديو عمودي 9:16.",
+                  "en": "Tall, 9:16 video."
+                },
+                "label": {
+                  "ar": "ريل",
+                  "en": "Reel"
+                },
+                "say": {
+                  "ar": "ريل",
+                  "en": "Reel"
+                },
+                "value": "reel",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "ما شكله؟",
+              "en": "What shape is it?"
+            }
+          },
+          {
+            "current": "calm",
+            "default": "calm",
+            "key": "voice",
+            "label": {
+              "ar": "النبرة",
+              "en": "Voice"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "موثوقة وتركّز على النتائج: المدارس والإداريون.",
+                  "en": "Trustworthy and outcomes-focused: schools and administrators."
+                },
+                "label": {
+                  "ar": "هادئة",
+                  "en": "Calm"
+                },
+                "say": {
+                  "ar": "هادئة",
+                  "en": "Calm"
+                },
+                "value": "calm",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "عملية وتبدأ بالفائدة: المستهلكون والتجار.",
+                  "en": "Practical and benefit-first: consumers and merchants."
+                },
+                "label": {
+                  "ar": "دافئة",
+                  "en": "Warm"
+                },
+                "say": {
+                  "ar": "دافئة",
+                  "en": "Warm"
+                },
+                "value": "warm",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "تقنية وسخية بالتفاصيل: المطورون.",
+                  "en": "Technical and generous with detail: developers."
+                },
+                "label": {
+                  "ar": "دقيقة",
+                  "en": "Precise"
+                },
+                "say": {
+                  "ar": "دقيقة",
+                  "en": "Precise"
+                },
+                "value": "precise",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "لمن يُكتب؟",
+              "en": "Who is it written for?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": {
+          "subs": [
+            "content",
+            "brand",
+            "campaigns"
+          ]
+        }
+      },
+      {
+        "id": "jobs",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "team-jobs",
+        "when": null
+      }
+    ]
+  },
+  "rnd": {
+    "dept": "rnd",
+    "jobs": [
+      {
+        "confirm": null,
+        "key": "textbook",
+        "label": {
+          "ar": "تحويل الكتب المدرسية",
+          "en": "Convert textbooks"
+        },
+        "repos": null,
+        "subs": [
+          "curriculum"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "harvest",
+        "label": {
+          "ar": "استخراج حالات التوجيه الفعلية",
+          "en": "Mine real dispatches"
+        },
+        "repos": null,
+        "subs": [
+          "benchmark"
+        ]
+      }
+    ],
+    "lang": null,
+    "open": "issues",
+    "plus": [
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "FlaskConical",
+        "id": "rnd.lane.plan",
+        "kind": "action",
+        "label": {
+          "ar": "مهمة بحث جديدة",
+          "en": "New research job"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind}",
+      "en": "{kind}"
+    },
+    "tabs": [
+      {
+        "id": "issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": null
+      },
+      {
+        "groups": [
+          {
+            "current": "teardown",
+            "default": "teardown",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [],
+            "q": {
+              "ar": "ماذا تحتاج؟",
+              "en": "What do you need?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": null
+      }
+    ]
+  },
+  "sales": {
+    "dept": "sales",
+    "jobs": [
+      {
+        "confirm": null,
+        "key": "funnel",
+        "label": {
+          "ar": "الردود",
+          "en": "Replies"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "chat"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "sales-daily",
+        "label": {
+          "ar": "قائمة المتابعة",
+          "en": "Follow-up list"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيفتح هذا مسألة عامة بمقترح الدفعة. هل نتابع؟",
+          "en": "This files a public issue with the batch proposal. Go on?"
+        },
+        "key": "sales-weekly",
+        "label": {
+          "ar": "الدفعة القادمة",
+          "en": "Next batch"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "sales-funding",
+        "label": {
+          "ar": "دفعة التمويل",
+          "en": "Funding batch"
+        },
+        "repos": [
+          "hogwarts",
+          "kun"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "sales-businesses",
+        "label": {
+          "ar": "مسودات الشركات",
+          "en": "Business drafts"
+        },
+        "repos": [
+          "kun"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "sales-hosts",
+        "label": {
+          "ar": "مسودات المضيفين",
+          "en": "Host drafts"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:hogwarts-crm-activity",
+        "label": {
+          "ar": "نشاط العملاء",
+          "en": "CRM activity"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": null
+      },
+      {
+        "confirm": null,
+        "key": "hermes:hogwarts-crm-digest",
+        "label": {
+          "ar": "ملخص العملاء",
+          "en": "CRM digest"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": null
+      },
+      {
+        "confirm": null,
+        "key": "mkan-crm-sync-up",
+        "label": {
+          "ar": "مزامنة العملاء",
+          "en": "Sync CRM"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "leads"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-crm-hygiene",
+        "label": {
+          "ar": "تنظيف السجلات",
+          "en": "Clean CRM"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "leads"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيراسل هذا المستأجرين الذين تركوا رقماً. هل نتابع؟",
+          "en": "This messages tenants who left a number. Go on?"
+        },
+        "key": "hermes:mkan-demand-match",
+        "label": {
+          "ar": "مطابقة المنازل",
+          "en": "Match homes"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "leads"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-agencies",
+        "label": {
+          "ar": "المكاتب العقارية",
+          "en": "Agencies"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "leads"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-price-ask",
+        "label": {
+          "ar": "سؤال الوسطاء عن الأسعار",
+          "en": "Ask brokers prices"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "leads"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "jobs",
+        "label": {
+          "ar": "الفرص",
+          "en": "Opportunities"
+        },
+        "repos": [
+          "kun"
+        ],
+        "subs": [
+          "jobs"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "sales-sync",
+        "label": {
+          "ar": "مزامنة",
+          "en": "Sync"
+        },
+        "repos": [
+          "hogwarts",
+          "mkan",
+          "kun"
+        ],
+        "subs": null
+      },
+      {
+        "confirm": {
+          "ar": "قد يُرسل هذا تنبيهًا إلى سلاك الفريق. هل تتابع؟",
+          "en": "This may post an alert to the team Slack. Go on?"
+        },
+        "key": "hermes:hogwarts-snapshot-freshness",
+        "label": {
+          "ar": "مراقبة لقطة العملاء",
+          "en": "Watch CRM snapshot"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": null
+      }
+    ],
+    "lang": null,
+    "open": "wave",
+    "plus": [
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "whatsapp",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "Receipt",
+        "id": "sales.quote.school",
+        "kind": "action",
+        "label": {
+          "ar": "عرض سعر لمدرسة",
+          "en": "Quote a school"
+        }
+      },
+      {
+        "icon": "FileSignature",
+        "id": "sales.request.quote",
+        "kind": "action",
+        "label": {
+          "ar": "عرض سعر لطلب",
+          "en": "Quote a request"
+        }
+      },
+      {
+        "id": "crm-board",
+        "kind": "source",
+        "label": {
+          "ar": "سجل العميل",
+          "en": "CRM record"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {product} · {market} · {stage} · {channel} · {pitch}",
+      "en": "{kind} · {product} · {market} · {stage} · {channel} · {pitch}"
+    },
+    "tabs": [
+      {
+        "id": "out",
+        "label": {
+          "ar": "الصادر اليوم",
+          "en": "Going out"
+        },
+        "source": "sales-out",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        }
+      },
+      {
+        "id": "wave",
+        "label": {
+          "ar": "الطابور",
+          "en": "Queue"
+        },
+        "source": "sales-wave",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        }
+      },
+      {
+        "id": "funnel",
+        "label": {
+          "ar": "القمع",
+          "en": "Funnel"
+        },
+        "source": "sales-funnel",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach",
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "today",
+        "label": {
+          "ar": "المتابعة",
+          "en": "Follow up"
+        },
+        "source": "sales-today",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach",
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "line",
+        "label": {
+          "ar": "الخط",
+          "en": "Line"
+        },
+        "source": "sales-line",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        }
+      },
+      {
+        "id": "doors",
+        "label": {
+          "ar": "الأبواب",
+          "en": "Doors"
+        },
+        "source": "sales-doors",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        }
+      },
+      {
+        "id": "chats",
+        "label": {
+          "ar": "المحادثات",
+          "en": "Chats"
+        },
+        "source": "sales-chats",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "chat"
+          ]
+        }
+      },
+      {
+        "id": "mkan-funnel",
+        "label": {
+          "ar": "القمع",
+          "en": "Funnel"
+        },
+        "source": "mkan-funnel",
+        "when": {
+          "repos": [
+            "mkan"
+          ],
+          "subs": [
+            "outreach",
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "viewings",
+        "label": {
+          "ar": "المعاينات",
+          "en": "Viewings"
+        },
+        "source": "mkan-viewings",
+        "when": {
+          "repos": [
+            "mkan"
+          ],
+          "subs": [
+            "outreach",
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "schools",
+        "label": {
+          "ar": "المدارس",
+          "en": "Schools"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "leads"
+          ]
+        }
+      },
+      {
+        "id": "tenants",
+        "label": {
+          "ar": "المستأجرون",
+          "en": "Tenants"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "mkan"
+          ],
+          "subs": [
+            "leads"
+          ]
+        }
+      },
+      {
+        "id": "brokers",
+        "label": {
+          "ar": "وسطاء صامتون",
+          "en": "Silent brokers"
+        },
+        "source": "mkan-brokers",
+        "when": {
+          "repos": [
+            "mkan"
+          ],
+          "subs": [
+            "leads"
+          ]
+        }
+      },
+      {
+        "id": "businesses",
+        "label": {
+          "ar": "الشركات",
+          "en": "Businesses"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "kun"
+          ],
+          "subs": [
+            "leads"
+          ]
+        }
+      },
+      {
+        "id": "new",
+        "label": {
+          "ar": "الجديد اليوم",
+          "en": "New today"
+        },
+        "source": "sales-new",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "outreach",
+            "leads"
+          ]
+        }
+      },
+      {
+        "id": "words",
+        "label": {
+          "ar": "الرسائل",
+          "en": "Messages"
+        },
+        "source": "sales-words",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "outreach",
+            "chat"
+          ]
+        }
+      },
+      {
+        "id": "board",
+        "label": {
+          "ar": "اللوحة",
+          "en": "Board"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "due",
+        "label": {
+          "ar": "المستحق",
+          "en": "Due"
+        },
+        "source": "sales-due",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "payments"
+          ]
+        }
+      },
+      {
+        "id": "money",
+        "label": {
+          "ar": "اللوحة",
+          "en": "Board"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "payments"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "message",
+            "default": "message",
+            "key": "pitch",
+            "label": {
+              "ar": "العرض",
+              "en": "Pitch"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "مسودة واتساب قصيرة عن البلوك المختار. لا يُرسل شيء.",
+                  "en": "A short WhatsApp draft about the picked block. Nothing is sent."
+                },
+                "label": {
+                  "ar": "رسالة",
+                  "en": "Message"
+                },
+                "say": {
+                  "ar": "اعرض البلوك في رسالة واتساب",
+                  "en": "Pitch the block as a WhatsApp message"
+                },
+                "value": "message",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "نقاط تُعرض مباشرة من كود البلوك الفعلي. لا يُرسل شيء.",
+                  "en": "The points to show live, from the block's real code. Nothing is sent."
+                },
+                "label": {
+                  "ar": "نقاط العرض",
+                  "en": "Demo points"
+                },
+                "say": {
+                  "ar": "اعرض البلوك في نقاط للعرض الحي",
+                  "en": "Pitch the block as demo points"
+                },
+                "value": "demo",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "كيف نعرض البلوك المختار؟",
+              "en": "How should the picked block be pitched?"
+            }
+          }
+        ],
+        "id": "pitch",
+        "label": {
+          "ar": "العرض",
+          "en": "Pitch"
+        },
+        "when": {
+          "blocks": "any",
+          "subs": [
+            "leads",
+            "outreach",
+            "deals"
+          ]
+        }
+      },
+      {
+        "id": "jobs",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "sales-jobs",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ]
+        }
+      }
+    ]
+  },
+  "support": {
+    "dept": "support",
+    "jobs": [
+      {
+        "confirm": {
+          "ar": "إن تعطل نطاق فستُفتح مسألة عامة. هل نتابع؟",
+          "en": "A failing domain opens a public issue. Go on?"
+        },
+        "key": "gh:databayt/kun/domains.yml",
+        "label": {
+          "ar": "النطاقات والبريد",
+          "en": "Domains and mail"
+        },
+        "repos": null,
+        "subs": [
+          "incidents"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "support:ingest",
+        "label": {
+          "ar": "قراءة محادثات المدارس",
+          "en": "Read school chats"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "desk"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "support:sla",
+        "label": {
+          "ar": "فحص مواعيد الرد",
+          "en": "Check reply deadlines"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "desk"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "support:digest",
+        "label": {
+          "ar": "كتابة ملخص الدعم",
+          "en": "Write support digest"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "desk"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "support:ledger",
+        "label": {
+          "ar": "إحصاء طلبات الدعم",
+          "en": "Count support asks"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "desk"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيضيف هذا الحالات المجابة إلى قاعدة معرفة المدرسة. هل تتابع؟",
+          "en": "This adds answered cases to the school knowledge base. Go on?"
+        },
+        "key": "support:promote",
+        "label": {
+          "ar": "إضافة الأجوبة إلى المعرفة",
+          "en": "Add answers to knowledge"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "knowledge"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "support:bench",
+        "label": {
+          "ar": "تقييم مسارات الجواب",
+          "en": "Score answer lanes"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "knowledge"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "إن تعطل نطاق فسيُنبَّه الفريق. هل تتابع؟",
+          "en": "A failing domain alerts the team. Go on?"
+        },
+        "key": "domains",
+        "label": {
+          "ar": "فحص النطاقات والبريد",
+          "en": "Check domains and mail"
+        },
+        "repos": null,
+        "subs": [
+          "incidents"
+        ]
+      }
+    ],
+    "lang": null,
+    "open": "waiting",
+    "plus": [
+      {
+        "id": "whatsapp",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "MessagesSquare",
+        "id": "support.group.read",
+        "kind": "action",
+        "label": {
+          "ar": "اقرأ مجموعات المدرسة",
+          "en": "Read the school groups"
+        }
+      },
+      {
+        "icon": "MessageSquareReply",
+        "id": "support.case.reply",
+        "kind": "action",
+        "label": {
+          "ar": "أرسل الردود المنتظرة",
+          "en": "Send the waiting replies"
+        }
+      },
+      {
+        "id": "support-panel",
+        "kind": "source",
+        "label": {
+          "ar": "المكتب",
+          "en": "Desk"
+        }
+      },
+      {
+        "id": "support-whatsapp",
+        "kind": "source",
+        "label": {
+          "ar": "القنوات",
+          "en": "Channels"
+        }
+      },
+      {
+        "id": "support-knowledge",
+        "kind": "source",
+        "label": {
+          "ar": "الإجابات",
+          "en": "Answers"
+        }
+      },
+      {
+        "id": "support-reports",
+        "kind": "source",
+        "label": {
+          "ar": "البلاغات",
+          "en": "Reports"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {case} · {reply} · {gate}",
+      "en": "{kind} · {case} · {reply} · {gate}"
+    },
+    "tabs": [
+      {
+        "id": "waiting",
+        "label": {
+          "ar": "بانتظارك",
+          "en": "Waiting"
+        },
+        "source": "support-panel",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "desk"
+          ]
+        }
+      },
+      {
+        "id": "open",
+        "label": {
+          "ar": "المفتوحة",
+          "en": "Open"
+        },
+        "source": "support-open",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "desk"
+          ]
+        }
+      },
+      {
+        "id": "line-issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": {
+          "repos": [
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "desk",
+            "success"
+          ]
+        }
+      },
+      {
+        "id": "trial",
+        "label": {
+          "ar": "التجربة",
+          "en": "Trial"
+        },
+        "source": "support-trial",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "success"
+          ]
+        }
+      },
+      {
+        "id": "issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": {
+          "subs": [
+            "incidents"
+          ]
+        }
+      },
+      {
+        "id": "channels-whatsapp",
+        "label": {
+          "ar": "واتساب",
+          "en": "WhatsApp"
+        },
+        "source": "support-whatsapp",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "incidents"
+          ]
+        }
+      },
+      {
+        "id": "channels-chatbot",
+        "label": {
+          "ar": "الشات بوت",
+          "en": "Chatbot"
+        },
+        "source": "support-chatbot",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "channels-doors",
+        "label": {
+          "ar": "البلاغ والمساعدة",
+          "en": "Report & help"
+        },
+        "source": "support-doors",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "incidents"
+          ]
+        }
+      },
+      {
+        "id": "channels-health",
+        "label": {
+          "ar": "الصحة",
+          "en": "Health"
+        },
+        "source": "support-health",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "incidents"
+          ]
+        }
+      },
+      {
+        "id": "knowledge-answers",
+        "label": {
+          "ar": "الإجابات",
+          "en": "Answers"
+        },
+        "source": "support-knowledge",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "knowledge-guides",
+        "label": {
+          "ar": "الأدلة",
+          "en": "Guides"
+        },
+        "source": "support-guides",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "knowledge-videos",
+        "label": {
+          "ar": "الفيديوهات",
+          "en": "Videos"
+        },
+        "source": "support-videos",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "knowledge-gaps",
+        "label": {
+          "ar": "الفجوات",
+          "en": "Gaps"
+        },
+        "source": "support-gaps",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "knowledge-issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": {
+          "repos": [
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "knowledge"
+          ]
+        }
+      },
+      {
+        "id": "reports-open",
+        "label": {
+          "ar": "البلاغات",
+          "en": "Reports"
+        },
+        "source": "support-reports",
+        "when": {
+          "subs": [
+            "desk"
+          ]
+        }
+      },
+      {
+        "id": "reports-accepted",
+        "label": {
+          "ar": "المقبولة",
+          "en": "Accepted"
+        },
+        "source": "support-accepted",
+        "when": {
+          "subs": [
+            "desk"
+          ]
+        }
+      },
+      {
+        "id": "reports-fixing",
+        "label": {
+          "ar": "قيد الإصلاح",
+          "en": "Fixing"
+        },
+        "source": "support-fixing",
+        "when": {
+          "subs": [
+            "desk"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "case",
+            "default": "case",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "اعرف سبب حالة دعم واحدة وما يصلحها.",
+                  "en": "Find the cause of one support case and what fixes it."
+                },
+                "label": {
+                  "ar": "حالة",
+                  "en": "Case"
+                },
+                "say": {
+                  "ar": "شخّص حالة",
+                  "en": "Diagnose a case"
+                },
+                "value": "case",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "صياغة الردود للحالات المنتظرة.",
+                  "en": "Draft the replies for the cases that wait for an answer."
+                },
+                "label": {
+                  "ar": "رد",
+                  "en": "Reply"
+                },
+                "say": {
+                  "ar": "رد على المدرسة",
+                  "en": "Answer the school"
+                },
+                "value": "reply",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "الإنتاج متعطل: صنّف وشخّص واستعد واكتب التقرير اللاحق.",
+                  "en": "Production is broken: classify, diagnose, recover, write the postmortem."
+                },
+                "label": {
+                  "ar": "حادثة",
+                  "en": "Incident"
+                },
+                "say": {
+                  "ar": "افتح حادثة",
+                  "en": "Open an incident"
+                },
+                "value": "incident",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "حالة محلولة تصبح مدخلا في قاعدة المعرفة.",
+                  "en": "A solved case becomes a knowledge-base entry."
+                },
+                "label": {
+                  "ar": "قاعدة المعرفة",
+                  "en": "Knowledge"
+                },
+                "say": {
+                  "ar": "سجّل الإجابة",
+                  "en": "Record the answer"
+                },
+                "value": "kb",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "بلاغات المستخدمين المفتوحة في جدول واحد: اقبل أو ارفض.",
+                  "en": "The open user reports in one table: take or reject each."
+                },
+                "label": {
+                  "ar": "البلاغات",
+                  "en": "Reports"
+                },
+                "say": {
+                  "ar": "اعرض البلاغات",
+                  "en": "List the reports"
+                },
+                "value": "reports",
+                "when": "new"
+              }
+            ],
+            "q": {
+              "ar": "ماذا نعمل؟",
+              "en": "What are we doing?"
+            }
+          },
+          {
+            "current": "other",
+            "default": "other",
+            "key": "case",
+            "label": {
+              "ar": "الحالة",
+              "en": "Case"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "النوع الذي تُصنَّف تحته الحالة.",
+                  "en": "The kind the case is filed under."
+                },
+                "label": {
+                  "ar": "الدخول",
+                  "en": "Login"
+                },
+                "say": {
+                  "ar": "الدخول",
+                  "en": "Login"
+                },
+                "value": "login",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "النوع الذي تُصنَّف تحته الحالة.",
+                  "en": "The kind the case is filed under."
+                },
+                "label": {
+                  "ar": "الميكروفون والكاميرا",
+                  "en": "Mic and camera"
+                },
+                "say": {
+                  "ar": "الميكروفون والكاميرا",
+                  "en": "Mic and camera"
+                },
+                "value": "mic and camera",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "النوع الذي تُصنَّف تحته الحالة.",
+                  "en": "The kind the case is filed under."
+                },
+                "label": {
+                  "ar": "الحسابات",
+                  "en": "Accounts"
+                },
+                "say": {
+                  "ar": "الحسابات",
+                  "en": "Accounts"
+                },
+                "value": "accounts",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "النوع الذي تُصنَّف تحته الحالة.",
+                  "en": "The kind the case is filed under."
+                },
+                "label": {
+                  "ar": "الجدول",
+                  "en": "Timetable"
+                },
+                "say": {
+                  "ar": "الجدول",
+                  "en": "Timetable"
+                },
+                "value": "timetable",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "النوع الذي تُصنَّف تحته الحالة.",
+                  "en": "The kind the case is filed under."
+                },
+                "label": {
+                  "ar": "أخرى",
+                  "en": "Other"
+                },
+                "say": {
+                  "ar": "أخرى",
+                  "en": "Other"
+                },
+                "value": "other",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "ما نوع الحالة؟",
+              "en": "What kind of case?"
+            }
+          },
+          {
+            "current": "ar_formal",
+            "default": "ar_formal",
+            "key": "reply",
+            "label": {
+              "ar": "الرد",
+              "en": "Reply"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "هادئ ومحترم، لإدارة المدرسة.",
+                  "en": "Calm and respectful, for the school office."
+                },
+                "label": {
+                  "ar": "عربي رسمي",
+                  "en": "Arabic, formal"
+                },
+                "say": {
+                  "ar": "عربي رسمي",
+                  "en": "Arabic, formal"
+                },
+                "value": "ar_formal",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "اللهجة اليومية في المجموعات.",
+                  "en": "The everyday dialect of the groups."
+                },
+                "label": {
+                  "ar": "عربي سوداني",
+                  "en": "Arabic, Sudanese"
+                },
+                "say": {
+                  "ar": "عربي سوداني",
+                  "en": "Arabic, Sudanese"
+                },
+                "value": "ar_sudanese",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "لمن يكتب بالإنجليزية.",
+                  "en": "For people who write in English."
+                },
+                "label": {
+                  "ar": "إنجليزي",
+                  "en": "English"
+                },
+                "say": {
+                  "ar": "إنجليزي",
+                  "en": "English"
+                },
+                "value": "en",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "كيف يكون الرد؟",
+              "en": "How should the reply read?"
+            }
+          },
+          {
+            "current": "hold",
+            "default": "hold",
+            "key": "gate",
+            "label": {
+              "ar": "البوابة",
+              "en": "Gate"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "الافتراضي: المسودات تنتظر موافقتك واحدة واحدة.",
+                  "en": "The default: drafts wait for your yes, one by one."
+                },
+                "label": {
+                  "ar": "احتجز كل رد",
+                  "en": "Hold every reply"
+                },
+                "say": {
+                  "ar": "احتجز كل رد",
+                  "en": "Hold every reply"
+                },
+                "value": "hold",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "فقط الردود التي اعتمدتها؛ والباقي محتجز.",
+                  "en": "Only replies you already approved; the rest are held."
+                },
+                "label": {
+                  "ar": "أرسل المعتمد فقط",
+                  "en": "Send the approved ones"
+                },
+                "say": {
+                  "ar": "أرسل المعتمد فقط",
+                  "en": "Send the approved ones"
+                },
+                "value": "approved",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "ماذا يحدث للرد المصاغ؟",
+              "en": "What happens to a drafted reply?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": null
+      },
+      {
+        "id": "jobs",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "support-jobs",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "incidents"
+          ]
+        }
+      },
+      {
+        "id": "line-jobs",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "team-jobs",
+        "when": {
+          "repos": [
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "desk",
+            "success"
+          ]
+        }
+      },
+      {
+        "id": "checks",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "team-jobs",
+        "when": {
+          "repos": [
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "incidents"
+          ]
+        }
+      }
+    ]
+  },
+  "tech": {
+    "dept": "tech",
+    "jobs": [
+      {
+        "confirm": null,
+        "key": "gh:databayt/hogwarts/codeql.yml",
+        "label": {
+          "ar": "فحص الأمان",
+          "en": "Security scan"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "quality"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "إن تعطل نطاق فستُفتح مسألة عامة. هل نتابع؟",
+          "en": "A failing domain opens a public issue. Go on?"
+        },
+        "key": "gh:databayt/kun/domains.yml",
+        "label": {
+          "ar": "النطاقات والبريد",
+          "en": "Domains and mail"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-master-sweep",
+        "label": {
+          "ar": "مسح التحكم",
+          "en": "Master sweep"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-home-sweep",
+        "label": {
+          "ar": "مسح المنازل",
+          "en": "Home sweep"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-monetize-snapshot",
+        "label": {
+          "ar": "لقطة الأرقام",
+          "en": "Monetize snapshot"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-web-sweep",
+        "label": {
+          "ar": "مسح الويب",
+          "en": "Web sweep"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-sprint-runner",
+        "label": {
+          "ar": "منفّذ السبرنت",
+          "en": "Sprint runner"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-sprint-runner-night",
+        "label": {
+          "ar": "منفّذ السبرنت (ليلي)",
+          "en": "Sprint runner (night)"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-mastering-reconcile",
+        "label": {
+          "ar": "مطابقة المعالجة",
+          "en": "Mastering reconcile"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-mastering-relay",
+        "label": {
+          "ar": "مرحّل المعالجة",
+          "en": "Mastering relay"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mkan-mastering-webhook",
+        "label": {
+          "ar": "خطاف المعالجة",
+          "en": "Mastering webhook"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "gh:databayt/mkan/listing-images.yml",
+        "label": {
+          "ar": "صور الإعلانات",
+          "en": "Listing images"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "web"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سيرسل هذا ملخص الصحة إلى سلاك وسطح المكتب. هل تتابع؟",
+          "en": "This sends the health digest to Slack and the desktop. Go on?"
+        },
+        "key": "maintain",
+        "label": {
+          "ar": "صيانة المحرك",
+          "en": "Maintain the engine"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "twenty-backup",
+        "label": {
+          "ar": "نسخ احتياطي لنظام العملاء",
+          "en": "Back up the CRM"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "aware",
+        "label": {
+          "ar": "تحديث الحالة الحية",
+          "en": "Refresh live state"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "chrome-vault",
+        "label": {
+          "ar": "إبقاء متصفح الجلسة",
+          "en": "Keep session browser"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "remote-control",
+        "label": {
+          "ar": "خادم التحكم عن بُعد",
+          "en": "Remote control server"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "presence",
+        "label": {
+          "ar": "إبقاء الجهاز مستيقظًا",
+          "en": "Keep Mac awake"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "سينشر هذا تقرير النبض في سلاك. هل تتابع؟",
+          "en": "This posts a heartbeat report to Slack. Go on?"
+        },
+        "key": "hermes:databayt-4h-heartbeat",
+        "label": {
+          "ar": "نبض المحرك",
+          "en": "Engine heartbeat"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "يتيح هذا لرسائل سلاك تشغيل مهام كلود. هل تتابع؟",
+          "en": "This lets Slack messages start Claude runs. Go on?"
+        },
+        "key": "hermes:bridge",
+        "label": {
+          "ar": "جسر سلاك",
+          "en": "Slack bridge"
+        },
+        "repos": null,
+        "subs": [
+          "infra"
+        ]
+      }
+    ],
+    "lang": null,
+    "open": "issues",
+    "plus": [
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "Wrench",
+        "id": "tech.lane.plan",
+        "kind": "action",
+        "label": {
+          "ar": "مهمة هندسية جديدة",
+          "en": "New engineering job"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {env}",
+      "en": "{kind} · {env}"
+    },
+    "tabs": [
+      {
+        "id": "issues",
+        "label": {
+          "ar": "المسائل",
+          "en": "Issues"
+        },
+        "source": "dept-issues",
+        "when": null
+      },
+      {
+        "groups": [
+          {
+            "current": "bug",
+            "default": "bug",
+            "key": "kind",
+            "label": {
+              "ar": "النوع",
+              "en": "Kind"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "أعد إنتاج الخطأ وأصلحه وتحقق منه، أو اعمل على بلاغ مفتوح.",
+                  "en": "Reproduce, fix and verify one bug, or work a filed report."
+                },
+                "label": {
+                  "ar": "أصلح خطأ",
+                  "en": "Fix a bug"
+                },
+                "say": {
+                  "ar": "أصلح خطأ",
+                  "en": "Fix a bug"
+                },
+                "value": "bug",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "من الفكرة إلى الإنتاج على بلاغ واحد، بنقطة موافقة بشرية عند المواصفة.",
+                  "en": "Idea to production on one issue, with one human gate at the spec."
+                },
+                "label": {
+                  "ar": "ابنِ ميزة",
+                  "en": "Build a feature"
+                },
+                "say": {
+                  "ar": "ابنِ ميزة",
+                  "en": "Build a feature"
+                },
+                "value": "feature",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "فحص آلي لكل مسار مع موافقة بشرية واحدة على المتبقي.",
+                  "en": "Autonomous QA of every route, one human signoff on the residual."
+                },
+                "label": {
+                  "ar": "افحص كتلة",
+                  "en": "QA a block"
+                },
+                "say": {
+                  "ar": "افحص كتلة",
+                  "en": "QA a block"
+                },
+                "value": "qa",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "فحص ونشر وتحقق حي لمستودع.",
+                  "en": "Check, ship and verify a repo live."
+                },
+                "label": {
+                  "ar": "انشر",
+                  "en": "Deploy"
+                },
+                "say": {
+                  "ar": "انشر",
+                  "en": "Deploy"
+                },
+                "value": "deploy",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "قِس مؤشرات الويب والحزمة والاستعلامات ثم أصلح الأسوأ.",
+                  "en": "Measure Core Web Vitals, bundle and queries, then fix the worst."
+                },
+                "label": {
+                  "ar": "تدقيق السرعة",
+                  "en": "Speed audit"
+                },
+                "say": {
+                  "ar": "تدقيق السرعة",
+                  "en": "Speed audit"
+                },
+                "value": "speed",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "OWASP والاعتماديات وعزل المستأجرين والأسرار المكشوفة.",
+                  "en": "OWASP, dependencies, tenant isolation and exposed secrets."
+                },
+                "label": {
+                  "ar": "تدقيق الأمان",
+                  "en": "Security audit"
+                },
+                "say": {
+                  "ar": "تدقيق الأمان",
+                  "en": "Security audit"
+                },
+                "value": "security",
+                "when": "new"
+              }
+            ],
+            "q": {
+              "ar": "ماذا تحتاج؟",
+              "en": "What do you need?"
+            }
+          },
+          {
+            "current": "preview",
+            "default": "preview",
+            "key": "env",
+            "label": {
+              "ar": "البيئة",
+              "en": "Environment"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "معاينة آمنة.",
+                  "en": "A preview deploy, safe to break."
+                },
+                "label": {
+                  "ar": "معاينة",
+                  "en": "preview"
+                },
+                "say": {
+                  "ar": "معاينة",
+                  "en": "preview"
+                },
+                "value": "preview",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "الإنتاج مع تحقق حي.",
+                  "en": "Production, verified live after."
+                },
+                "label": {
+                  "ar": "الإنتاج",
+                  "en": "prod"
+                },
+                "say": {
+                  "ar": "الإنتاج",
+                  "en": "prod"
+                },
+                "value": "prod",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "إنتاج أم معاينة؟",
+              "en": "Prod or preview?"
+            }
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "when": null
+      },
+      {
+        "id": "jobs",
+        "label": {
+          "ar": "المهام",
+          "en": "Jobs"
+        },
+        "source": "team-jobs",
+        "when": null
+      }
+    ]
+  },
+  "video": {
+    "dept": "video",
+    "jobs": [
+      {
+        "confirm": null,
+        "key": "video-gates",
+        "label": {
+          "ar": "Waiting gates",
+          "en": "Waiting gates"
+        },
+        "repos": null,
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "video-ready",
+        "label": {
+          "ar": "Tool readiness",
+          "en": "Tool readiness"
+        },
+        "repos": null,
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "video-cdn",
+        "label": {
+          "ar": "Shipped files check",
+          "en": "Shipped files check"
+        },
+        "repos": null,
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "video-prune",
+        "label": {
+          "ar": "Local files safe to delete",
+          "en": "Local files safe to delete"
+        },
+        "repos": null,
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-sweep",
+        "label": {
+          "ar": "TikTok sweep",
+          "en": "TikTok sweep"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-stats",
+        "label": {
+          "ar": "TikTok numbers",
+          "en": "TikTok numbers"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "This posts the day's homes to the public TikTok page. Go on?",
+          "en": "This posts the day's homes to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-post",
+        "label": {
+          "ar": "TikTok post",
+          "en": "TikTok post"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "This uploads to the public TikTok page. Go on?",
+          "en": "This uploads to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-upload-retry",
+        "label": {
+          "ar": "TikTok upload (day)",
+          "en": "TikTok upload (day)"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": {
+          "ar": "This uploads to the public TikTok page. Go on?",
+          "en": "This uploads to the public TikTok page. Go on?"
+        },
+        "key": "hermes:mkan-tiktok-upload-evening",
+        "label": {
+          "ar": "TikTok upload (evening)",
+          "en": "TikTok upload (evening)"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "hermes:mkan-tiktok-inbox",
+        "label": {
+          "ar": "TikTok inbox",
+          "en": "TikTok inbox"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "tiktok-chrome",
+        "label": {
+          "ar": "TikTok browser",
+          "en": "TikTok browser"
+        },
+        "repos": [
+          "mkan"
+        ],
+        "subs": [
+          "production"
+        ]
+      }
+    ],
+    "lang": "en",
+    "open": "film",
+    "plus": [
+      {
+        "id": "image",
+        "kind": "attach"
+      },
+      {
+        "id": "video",
+        "kind": "attach"
+      },
+      {
+        "id": "audio",
+        "kind": "attach"
+      },
+      {
+        "id": "document",
+        "kind": "attach"
+      },
+      {
+        "id": "whatsapp",
+        "kind": "attach"
+      },
+      {
+        "id": "link",
+        "kind": "attach"
+      },
+      {
+        "icon": "Scissors",
+        "id": "video.reel.footage",
+        "kind": "action",
+        "label": {
+          "ar": "Reel from a video",
+          "en": "Reel from a video"
+        }
+      }
+    ],
+    "project": null,
+    "sentence": {
+      "ar": "{kind} · {audience} · {version} · {platform} {ratio} · {length} · {look} · {voice}",
+      "en": "{kind} · {audience} · {version} · {platform} {ratio} · {length} · {look} · {voice}"
+    },
+    "tabs": [
+      {
+        "id": "film",
+        "label": {
+          "ar": "Films",
+          "en": "Films"
+        },
+        "source": "ledger",
+        "when": {
+          "subs": [
+            "production",
+            "script",
+            "voiceover",
+            "edit",
+            "capture"
+          ]
+        }
+      },
+      {
+        "id": "queue",
+        "label": {
+          "ar": "Queue",
+          "en": "Queue"
+        },
+        "source": "video-queue",
+        "when": {
+          "subs": [
+            "production",
+            "script",
+            "voiceover",
+            "edit",
+            "capture"
+          ]
+        }
+      },
+      {
+        "id": "stages",
+        "label": {
+          "ar": "Stages",
+          "en": "Stages"
+        },
+        "source": "ledger",
+        "when": {
+          "subs": [
+            "production",
+            "script",
+            "voiceover",
+            "edit",
+            "capture"
+          ]
+        }
+      },
+      {
+        "id": "network",
+        "label": {
+          "ar": "Network",
+          "en": "Network"
+        },
+        "source": "network",
+        "when": {
+          "subs": [
+            "production"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "introduction",
+            "default": "introduction",
+            "key": "kind",
+            "label": {
+              "ar": "Kind",
+              "en": "Kind"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The product in about two minutes, for a first-time viewer.",
+                  "en": "The product in about two minutes, for a first-time viewer."
+                },
+                "label": {
+                  "ar": "Introduction",
+                  "en": "Introduction"
+                },
+                "say": {
+                  "ar": "Introduction film",
+                  "en": "Introduction film"
+                },
+                "value": "introduction",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "One feature in 30 to 60 seconds: real captures and one HyperFrames card.",
+                  "en": "One feature in 30 to 60 seconds: real captures and one HyperFrames card."
+                },
+                "label": {
+                  "ar": "Spotlight",
+                  "en": "Spotlight"
+                },
+                "say": {
+                  "ar": "Spotlight video",
+                  "en": "Spotlight video"
+                },
+                "value": "spotlight",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "Step by step, from real screens.",
+                  "en": "Step by step, from real screens."
+                },
+                "label": {
+                  "ar": "Tutorial",
+                  "en": "Tutorial"
+                },
+                "say": {
+                  "ar": "Tutorial video",
+                  "en": "Tutorial video"
+                },
+                "value": "tutorial",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "Fixes one problem a user reported.",
+                  "en": "Fixes one problem a user reported."
+                },
+                "label": {
+                  "ar": "Tech support",
+                  "en": "Tech support"
+                },
+                "say": {
+                  "ar": "Tech support video",
+                  "en": "Tech support video"
+                },
+                "value": "support",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "A lesson for students from catalog content, narrated over HyperFrames slides. No product screens.",
+                  "en": "A lesson for students from catalog content, narrated over HyperFrames slides. No product screens."
+                },
+                "label": {
+                  "ar": "Course lesson",
+                  "en": "Course lesson"
+                },
+                "say": {
+                  "ar": "Course video",
+                  "en": "Course video"
+                },
+                "value": "course",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "A training series on the app for school staff, one episode per role or module, from real captures.",
+                  "en": "A training series on the app for school staff, one episode per role or module, from real captures."
+                },
+                "label": {
+                  "ar": "Academy episode",
+                  "en": "Academy episode"
+                },
+                "say": {
+                  "ar": "Academy video",
+                  "en": "Academy video"
+                },
+                "value": "academy",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "The app's release notes in 30 seconds: captures and HyperFrames.",
+                  "en": "The app's release notes in 30 seconds: captures and HyperFrames."
+                },
+                "label": {
+                  "ar": "What's new",
+                  "en": "What's new"
+                },
+                "say": {
+                  "ar": "What's new video",
+                  "en": "What's new video"
+                },
+                "value": "whats-new",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "A real customer speaks (consent recorded).",
+                  "en": "A real customer speaks (consent recorded)."
+                },
+                "label": {
+                  "ar": "Testimonial",
+                  "en": "Testimonial"
+                },
+                "say": {
+                  "ar": "Testimonial video",
+                  "en": "Testimonial video"
+                },
+                "value": "testimonial",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "One offer, one call to action.",
+                  "en": "One offer, one call to action."
+                },
+                "label": {
+                  "ar": "Promo",
+                  "en": "Promo"
+                },
+                "say": {
+                  "ar": "Promo video",
+                  "en": "Promo video"
+                },
+                "value": "promo",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "A real day of a teacher or a school, told as it is (consent recorded).",
+                  "en": "A real day of a teacher or a school, told as it is (consent recorded)."
+                },
+                "label": {
+                  "ar": "Story",
+                  "en": "Story"
+                },
+                "say": {
+                  "ar": "Story video",
+                  "en": "Story video"
+                },
+                "value": "story",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "One useful idea in 30 seconds that helps the viewer even without the product.",
+                  "en": "One useful idea in 30 seconds that helps the viewer even without the product."
+                },
+                "label": {
+                  "ar": "Tip",
+                  "en": "Tip"
+                },
+                "say": {
+                  "ar": "Tip video",
+                  "en": "Tip video"
+                },
+                "value": "tip",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "A short cut of footage that already exists.",
+                  "en": "A short cut of footage that already exists."
+                },
+                "label": {
+                  "ar": "Reel from a video",
+                  "en": "Reel from a video"
+                },
+                "say": {
+                  "ar": "Reel from a video",
+                  "en": "Reel from a video"
+                },
+                "value": "reel",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "The words only: idea, shots and voiceover.",
+                  "en": "The words only: idea, shots and voiceover."
+                },
+                "label": {
+                  "ar": "Video script",
+                  "en": "Video script"
+                },
+                "say": {
+                  "ar": "Video script",
+                  "en": "Video script"
+                },
+                "value": "script",
+                "when": "new"
+              },
+              {
+                "hint": {
+                  "ar": "The same stage for every market version, in parallel.",
+                  "en": "The same stage for every market version, in parallel."
+                },
+                "label": {
+                  "ar": "All versions",
+                  "en": "All versions"
+                },
+                "say": {
+                  "ar": "All versions",
+                  "en": "All versions"
+                },
+                "value": "versions",
+                "when": "film"
+              }
+            ],
+            "q": {
+              "ar": "What are we making?",
+              "en": "What are we making?"
+            },
+            "stage": "request"
+          },
+          {
+            "current": "owners",
+            "default": "owners",
+            "key": "audience",
+            "label": {
+              "ar": "Audience",
+              "en": "Audience"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Pitch the value and the price.",
+                  "en": "Pitch the value and the price."
+                },
+                "label": {
+                  "ar": "School owners",
+                  "en": "School owners"
+                },
+                "say": {
+                  "ar": "school owners",
+                  "en": "school owners"
+                },
+                "value": "owners",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show the daily workflow.",
+                  "en": "Show the daily workflow."
+                },
+                "label": {
+                  "ar": "Teachers",
+                  "en": "Teachers"
+                },
+                "say": {
+                  "ar": "teachers",
+                  "en": "teachers"
+                },
+                "value": "teachers",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show attendance and results.",
+                  "en": "Show attendance and results."
+                },
+                "label": {
+                  "ar": "Parents",
+                  "en": "Parents"
+                },
+                "say": {
+                  "ar": "parents",
+                  "en": "parents"
+                },
+                "value": "parents",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show how a listing reaches renters and what it earns.",
+                  "en": "Show how a listing reaches renters and what it earns."
+                },
+                "label": {
+                  "ar": "Hosts and brokers",
+                  "en": "Hosts and brokers"
+                },
+                "say": {
+                  "ar": "hosts and brokers",
+                  "en": "hosts and brokers"
+                },
+                "value": "hosts",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show how to find a home and book a viewing.",
+                  "en": "Show how to find a home and book a viewing."
+                },
+                "label": {
+                  "ar": "Guests",
+                  "en": "Guests"
+                },
+                "say": {
+                  "ar": "guests",
+                  "en": "guests"
+                },
+                "value": "guests",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show what Kun does for a company that is starting out.",
+                  "en": "Show what Kun does for a company that is starting out."
+                },
+                "label": {
+                  "ar": "Founders",
+                  "en": "Founders"
+                },
+                "say": {
+                  "ar": "founders",
+                  "en": "founders"
+                },
+                "value": "founders",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Show the daily workflow of a team that uses Kun.",
+                  "en": "Show the daily workflow of a team that uses Kun."
+                },
+                "label": {
+                  "ar": "Teams",
+                  "en": "Teams"
+                },
+                "say": {
+                  "ar": "teams",
+                  "en": "teams"
+                },
+                "value": "teams",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Who is it for?",
+              "en": "Who is it for?"
+            },
+            "stage": "request"
+          },
+          {
+            "current": "sd-ar",
+            "default": "sd-ar",
+            "key": "version",
+            "label": {
+              "ar": "Version",
+              "en": "Version"
+            },
+            "options": [
+              {
+                "hint": null,
+                "label": {
+                  "ar": "sd-ar",
+                  "en": "sd-ar"
+                },
+                "say": {
+                  "ar": "Sudan Arabic",
+                  "en": "Sudan Arabic"
+                },
+                "value": "sd-ar",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "sa-ar",
+                  "en": "sa-ar"
+                },
+                "say": {
+                  "ar": "Saudi Arabic",
+                  "en": "Saudi Arabic"
+                },
+                "value": "sa-ar",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "ae-ar",
+                  "en": "ae-ar"
+                },
+                "say": {
+                  "ar": "UAE Arabic",
+                  "en": "UAE Arabic"
+                },
+                "value": "ae-ar",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "eg-ar",
+                  "en": "eg-ar"
+                },
+                "say": {
+                  "ar": "Egypt Arabic",
+                  "en": "Egypt Arabic"
+                },
+                "value": "eg-ar",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "sd-en",
+                  "en": "sd-en"
+                },
+                "say": {
+                  "ar": "Sudan English",
+                  "en": "Sudan English"
+                },
+                "value": "sd-en",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "sa-en",
+                  "en": "sa-en"
+                },
+                "say": {
+                  "ar": "Saudi English",
+                  "en": "Saudi English"
+                },
+                "value": "sa-en",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "rw-en",
+                  "en": "rw-en"
+                },
+                "say": {
+                  "ar": "Rwanda English",
+                  "en": "Rwanda English"
+                },
+                "value": "rw-en",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which market and language?",
+              "en": "Which market and language?"
+            },
+            "stage": "request"
+          }
+        ],
+        "id": "kind",
+        "label": {
+          "ar": "New",
+          "en": "New"
+        },
+        "when": {
+          "subs": [
+            "production",
+            "script"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "Facebook",
+            "default": "Facebook",
+            "key": "platform",
+            "label": {
+              "ar": "Platform",
+              "en": "Platform"
+            },
+            "options": [
+              {
+                "hint": null,
+                "label": {
+                  "ar": "Facebook",
+                  "en": "Facebook"
+                },
+                "say": {
+                  "ar": "Facebook",
+                  "en": "Facebook"
+                },
+                "value": "Facebook",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "Instagram",
+                  "en": "Instagram"
+                },
+                "say": {
+                  "ar": "Instagram",
+                  "en": "Instagram"
+                },
+                "value": "Instagram",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "TikTok",
+                  "en": "TikTok"
+                },
+                "say": {
+                  "ar": "TikTok",
+                  "en": "TikTok"
+                },
+                "value": "TikTok",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "YouTube",
+                  "en": "YouTube"
+                },
+                "say": {
+                  "ar": "YouTube",
+                  "en": "YouTube"
+                },
+                "value": "YouTube",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Where will it be posted?",
+              "en": "Where will it be posted?"
+            },
+            "stage": "request"
+          },
+          {
+            "current": "9:16",
+            "default": "9:16",
+            "key": "ratio",
+            "label": {
+              "ar": "Ratio",
+              "en": "Ratio"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Vertical, for phones.",
+                  "en": "Vertical, for phones."
+                },
+                "label": {
+                  "ar": "9:16",
+                  "en": "9:16"
+                },
+                "say": {
+                  "ar": "9:16",
+                  "en": "9:16"
+                },
+                "value": "9:16",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Portrait, for feeds.",
+                  "en": "Portrait, for feeds."
+                },
+                "label": {
+                  "ar": "4:5",
+                  "en": "4:5"
+                },
+                "say": {
+                  "ar": "4:5",
+                  "en": "4:5"
+                },
+                "value": "4:5",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Square.",
+                  "en": "Square."
+                },
+                "label": {
+                  "ar": "1:1",
+                  "en": "1:1"
+                },
+                "say": {
+                  "ar": "1:1",
+                  "en": "1:1"
+                },
+                "value": "1:1",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Horizontal, for desktop and YouTube.",
+                  "en": "Horizontal, for desktop and YouTube."
+                },
+                "label": {
+                  "ar": "16:9",
+                  "en": "16:9"
+                },
+                "say": {
+                  "ar": "16:9",
+                  "en": "16:9"
+                },
+                "value": "16:9",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which screen shape?",
+              "en": "Which screen shape?"
+            },
+            "stage": "request"
+          },
+          {
+            "current": "2:00",
+            "default": "2:00",
+            "key": "length",
+            "label": {
+              "ar": "Length",
+              "en": "Length"
+            },
+            "options": [
+              {
+                "hint": null,
+                "label": {
+                  "ar": "match source",
+                  "en": "match source"
+                },
+                "say": {
+                  "ar": "source length",
+                  "en": "source length"
+                },
+                "value": "source",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "0:15",
+                  "en": "0:15"
+                },
+                "say": {
+                  "ar": "0:15",
+                  "en": "0:15"
+                },
+                "value": "0:15",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "0:30",
+                  "en": "0:30"
+                },
+                "say": {
+                  "ar": "0:30",
+                  "en": "0:30"
+                },
+                "value": "0:30",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "1:00",
+                  "en": "1:00"
+                },
+                "say": {
+                  "ar": "1:00",
+                  "en": "1:00"
+                },
+                "value": "1:00",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "2:00",
+                  "en": "2:00"
+                },
+                "say": {
+                  "ar": "2:00",
+                  "en": "2:00"
+                },
+                "value": "2:00",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "5:00",
+                  "en": "5:00"
+                },
+                "say": {
+                  "ar": "5:00",
+                  "en": "5:00"
+                },
+                "value": "5:00",
+                "when": null
+              },
+              {
+                "hint": null,
+                "label": {
+                  "ar": "10:00",
+                  "en": "10:00"
+                },
+                "say": {
+                  "ar": "10:00",
+                  "en": "10:00"
+                },
+                "value": "10:00",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "How long should it be?",
+              "en": "How long should it be?"
+            },
+            "stage": "request"
+          },
+          {
+            "current": "1080p",
+            "default": "1080p",
+            "key": "resolution",
+            "label": {
+              "ar": "Resolution",
+              "en": "Resolution"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The delivery size for every platform we post to.",
+                  "en": "The delivery size for every platform we post to."
+                },
+                "label": {
+                  "ar": "1080p",
+                  "en": "1080p"
+                },
+                "say": {
+                  "ar": "1080p",
+                  "en": "1080p"
+                },
+                "value": "1080p",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Four times the render time and the file size.",
+                  "en": "Four times the render time and the file size."
+                },
+                "label": {
+                  "ar": "4K",
+                  "en": "4K"
+                },
+                "say": {
+                  "ar": "4K",
+                  "en": "4K"
+                },
+                "value": "4K",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which resolution?",
+              "en": "Which resolution?"
+            },
+            "stage": "render"
+          },
+          {
+            "current": "30",
+            "default": "30",
+            "key": "fps",
+            "label": {
+              "ar": "Frame rate",
+              "en": "Frame rate"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The standard for social video.",
+                  "en": "The standard for social video."
+                },
+                "label": {
+                  "ar": "30 fps",
+                  "en": "30 fps"
+                },
+                "say": {
+                  "ar": "30 fps",
+                  "en": "30 fps"
+                },
+                "value": "30",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Smoother screen motion, double the render.",
+                  "en": "Smoother screen motion, double the render."
+                },
+                "label": {
+                  "ar": "60 fps",
+                  "en": "60 fps"
+                },
+                "say": {
+                  "ar": "60 fps",
+                  "en": "60 fps"
+                },
+                "value": "60",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which frame rate?",
+              "en": "Which frame rate?"
+            },
+            "stage": "render"
+          }
+        ],
+        "id": "format",
+        "label": {
+          "ar": "Format",
+          "en": "Format"
+        },
+        "when": {
+          "subs": [
+            "production",
+            "edit"
+          ]
+        }
+      },
+      {
+        "groups": [
+          {
+            "current": "mixed",
+            "default": "mixed",
+            "key": "look",
+            "label": {
+              "ar": "Look",
+              "en": "Look"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Real product captures inside 3D scenes.",
+                  "en": "Real product captures inside 3D scenes."
+                },
+                "label": {
+                  "ar": "Real screens + 3D",
+                  "en": "Real screens + 3D"
+                },
+                "say": {
+                  "ar": "real screens + 3D",
+                  "en": "real screens + 3D"
+                },
+                "value": "mixed",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Only real captures of the product, with motion type.",
+                  "en": "Only real captures of the product, with motion type."
+                },
+                "label": {
+                  "ar": "Real screens",
+                  "en": "Real screens"
+                },
+                "say": {
+                  "ar": "real screens",
+                  "en": "real screens"
+                },
+                "value": "captures",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Characters and sets built in Blender.",
+                  "en": "Characters and sets built in Blender."
+                },
+                "label": {
+                  "ar": "3D",
+                  "en": "3D"
+                },
+                "say": {
+                  "ar": "3D scenes",
+                  "en": "3D scenes"
+                },
+                "value": "3D",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Stills from Nano Banana, marked illustrative.",
+                  "en": "Stills from Nano Banana, marked illustrative."
+                },
+                "label": {
+                  "ar": "Generated",
+                  "en": "Generated"
+                },
+                "say": {
+                  "ar": "generated scenes",
+                  "en": "generated scenes"
+                },
+                "value": "generated",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which look?",
+              "en": "Which look?"
+            },
+            "stage": "visual"
+          },
+          {
+            "current": "stock",
+            "default": "stock",
+            "key": "voice",
+            "label": {
+              "ar": "Voice",
+              "en": "Voice"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Keep the source video's own voiceover as the timing master.",
+                  "en": "Keep the source video's own voiceover as the timing master."
+                },
+                "label": {
+                  "ar": "source voiceover",
+                  "en": "source voiceover"
+                },
+                "say": {
+                  "ar": "source voice",
+                  "en": "source voice"
+                },
+                "value": "source",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "The Gemini stock voice in the market's dialect.",
+                  "en": "The Gemini stock voice in the market's dialect."
+                },
+                "label": {
+                  "ar": "stock voice",
+                  "en": "stock voice"
+                },
+                "say": {
+                  "ar": "stock voice",
+                  "en": "stock voice"
+                },
+                "value": "stock",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Music and captions only.",
+                  "en": "Music and captions only."
+                },
+                "label": {
+                  "ar": "none",
+                  "en": "none"
+                },
+                "say": {
+                  "ar": "no voice",
+                  "en": "no voice"
+                },
+                "value": "none",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which voice?",
+              "en": "Which voice?"
+            },
+            "stage": "audio"
+          },
+          {
+            "current": "burned in",
+            "default": "burned in",
+            "key": "captions",
+            "label": {
+              "ar": "Captions",
+              "en": "Captions"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Readable with the sound off.",
+                  "en": "Readable with the sound off."
+                },
+                "label": {
+                  "ar": "burned in",
+                  "en": "burned in"
+                },
+                "say": {
+                  "ar": "captions on",
+                  "en": "captions on"
+                },
+                "value": "burned in",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "A clean picture; a separate caption file still ships.",
+                  "en": "A clean picture; a separate caption file still ships."
+                },
+                "label": {
+                  "ar": "off",
+                  "en": "off"
+                },
+                "say": {
+                  "ar": "no captions",
+                  "en": "no captions"
+                },
+                "value": "off",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Captions on the picture?",
+              "en": "Captions on the picture?"
+            },
+            "stage": "edit"
+          },
+          {
+            "current": "brand bed",
+            "default": "brand bed",
+            "key": "music",
+            "label": {
+              "ar": "Music",
+              "en": "Music"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The brand's own music bed from the kit.",
+                  "en": "The brand's own music bed from the kit."
+                },
+                "label": {
+                  "ar": "brand bed",
+                  "en": "brand bed"
+                },
+                "say": {
+                  "ar": "brand music",
+                  "en": "brand music"
+                },
+                "value": "brand bed",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Voice only.",
+                  "en": "Voice only."
+                },
+                "label": {
+                  "ar": "off",
+                  "en": "off"
+                },
+                "say": {
+                  "ar": "no music",
+                  "en": "no music"
+                },
+                "value": "none",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which music?",
+              "en": "Which music?"
+            },
+            "stage": "audio"
+          },
+          {
+            "current": "problem-proof-cta",
+            "default": "problem-proof-cta",
+            "key": "structure",
+            "label": {
+              "ar": "Structure",
+              "en": "Structure"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The pain, the product solving it on real screens, one ask.",
+                  "en": "The pain, the product solving it on real screens, one ask."
+                },
+                "label": {
+                  "ar": "Problem, proof, call to action",
+                  "en": "Problem, proof, call to action"
+                },
+                "say": {
+                  "ar": "problem, proof, call to action",
+                  "en": "problem, proof, call to action"
+                },
+                "value": "problem-proof-cta",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "One person's day, with the product in each moment.",
+                  "en": "One person's day, with the product in each moment."
+                },
+                "label": {
+                  "ar": "A day in the life",
+                  "en": "A day in the life"
+                },
+                "say": {
+                  "ar": "a day in the life",
+                  "en": "a day in the life"
+                },
+                "value": "day-in-the-life",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "The steps in order, as the user does them.",
+                  "en": "The steps in order, as the user does them."
+                },
+                "label": {
+                  "ar": "Feature walk-through",
+                  "en": "Feature walk-through"
+                },
+                "say": {
+                  "ar": "a feature walk-through",
+                  "en": "a feature walk-through"
+                },
+                "value": "walkthrough",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which story structure?",
+              "en": "Which story structure?"
+            },
+            "stage": "script"
+          },
+          {
+            "current": "gemini",
+            "default": "gemini",
+            "key": "stills",
+            "label": {
+              "ar": "Stills",
+              "en": "Stills"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "Automated in the Gemini app, about 9 images per window, no cost.",
+                  "en": "Automated in the Gemini app, about 9 images per window, no cost."
+                },
+                "label": {
+                  "ar": "Nano Banana, Gemini seat",
+                  "en": "Nano Banana, Gemini seat"
+                },
+                "say": {
+                  "ar": "Nano Banana stills",
+                  "en": "Nano Banana stills"
+                },
+                "value": "gemini",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "A person pastes the prompt and saves the file.",
+                  "en": "A person pastes the prompt and saves the file."
+                },
+                "label": {
+                  "ar": "ChatGPT image seat",
+                  "en": "ChatGPT image seat"
+                },
+                "say": {
+                  "ar": "ChatGPT stills",
+                  "en": "ChatGPT stills"
+                },
+                "value": "chatgpt",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Real captures and 3D only.",
+                  "en": "Real captures and 3D only."
+                },
+                "label": {
+                  "ar": "No generated stills",
+                  "en": "No generated stills"
+                },
+                "say": {
+                  "ar": "no generated stills",
+                  "en": "no generated stills"
+                },
+                "value": "none",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Who makes the generated stills?",
+              "en": "Who makes the generated stills?"
+            },
+            "stage": "assets"
+          },
+          {
+            "current": "blender",
+            "default": "blender",
+            "key": "threed",
+            "label": {
+              "ar": "3D",
+              "en": "3D"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "A Sonnet sub-agent drives Blender from the shot list.",
+                  "en": "A Sonnet sub-agent drives Blender from the shot list."
+                },
+                "label": {
+                  "ar": "Blender on this Mac",
+                  "en": "Blender on this Mac"
+                },
+                "say": {
+                  "ar": "Blender here",
+                  "en": "Blender here"
+                },
+                "value": "blender",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "One issue per scene, built on their machine.",
+                  "en": "One issue per scene, built on their machine."
+                },
+                "label": {
+                  "ar": "A work order to a teammate",
+                  "en": "A work order to a teammate"
+                },
+                "say": {
+                  "ar": "a Blender work order",
+                  "en": "a Blender work order"
+                },
+                "value": "order",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Captures, stills and motion type only.",
+                  "en": "Captures, stills and motion type only."
+                },
+                "label": {
+                  "ar": "No 3D",
+                  "en": "No 3D"
+                },
+                "say": {
+                  "ar": "no 3D",
+                  "en": "no 3D"
+                },
+                "value": "none",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Who builds the 3D scenes?",
+              "en": "Who builds the 3D scenes?"
+            },
+            "stage": "visual"
+          },
+          {
+            "current": "filmcraft",
+            "default": "filmcraft",
+            "key": "editor",
+            "label": {
+              "ar": "Editor",
+              "en": "Editor"
+            },
+            "options": [
+              {
+                "hint": {
+                  "ar": "The shot list assembled over the voiceover, by command.",
+                  "en": "The shot list assembled over the voiceover, by command."
+                },
+                "label": {
+                  "ar": "FilmCraft",
+                  "en": "FilmCraft"
+                },
+                "say": {
+                  "ar": "FilmCraft",
+                  "en": "FilmCraft"
+                },
+                "value": "filmcraft",
+                "when": null
+              },
+              {
+                "hint": {
+                  "ar": "Transcript-driven cuts of real footage.",
+                  "en": "Transcript-driven cuts of real footage."
+                },
+                "label": {
+                  "ar": "video-use",
+                  "en": "video-use"
+                },
+                "say": {
+                  "ar": "video-use",
+                  "en": "video-use"
+                },
+                "value": "video-use",
+                "when": null
+              }
+            ],
+            "q": {
+              "ar": "Which editor assembles the film?",
+              "en": "Which editor assembles the film?"
+            },
+            "stage": "edit"
+          }
+        ],
+        "id": "style",
+        "label": {
+          "ar": "Style",
+          "en": "Style"
+        },
+        "when": {
+          "subs": [
+            "production",
+            "script",
+            "voiceover",
+            "edit",
+            "capture"
+          ]
+        }
+      },
+      {
+        "id": "tools",
+        "label": {
+          "ar": "Tools",
+          "en": "Tools"
+        },
+        "source": "video-tools",
+        "when": {
+          "subs": [
+            "production",
+            "script",
+            "voiceover",
+            "edit",
+            "capture"
+          ]
+        }
+      },
+      {
+        "id": "jobs",
+        "label": {
+          "ar": "Jobs",
+          "en": "Jobs"
+        },
+        "source": "team-jobs",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
+            "production"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -94,6 +94,27 @@ fn default_os() -> String {
     std::env::consts::OS.to_owned()
 }
 
+/// The text of the one profile in `machines/` whose `github` field is `github` (any case), for a computer signed in under a GitHub
+/// login that has no file of its own (kun#568). Never a file that grants the engine or the host, never when two files claim the login,
+/// and the file must be named after its own `login`.
+fn alias_file(kun: &Path, github: &str) -> Option<String> {
+    let mut found: Vec<String> = Vec::new();
+    for entry in fs::read_dir(kun.join("machines")).ok()?.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "json") || !path.is_file() {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        let named = v["login"].as_str().is_some_and(|l| path.file_stem().is_some_and(|s| s == l));
+        let power = |k: &str| v["access"][k].as_bool().unwrap_or(false);
+        if named && v["github"].as_str().is_some_and(|g| g.eq_ignore_ascii_case(github)) && !power("engine") && !power("host") {
+            found.push(text);
+        }
+    }
+    (found.len() == 1).then(|| found.remove(0))
+}
+
 /// Loads the profile for `login` from `<kun>/machines/`. No login or no file gives the full-access
 /// default over every department that ships a pack.
 ///
@@ -135,13 +156,19 @@ pub fn resolve_in(
         return Err(ProfileError::BadLogin);
     }
     let corrupt = |why: String| ProfileError::Corrupt(login.to_owned(), why);
-    let text = match fs::read_to_string(kun.join("machines").join(format!("{login}.json"))) {
-        Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return default(),
+    let (text, aliased) = match fs::read_to_string(kun.join("machines").join(format!("{login}.json"))) {
+        Ok(t) => (t, false),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => match alias_file(kun, login) {
+            Some(t) => (t, true),
+            None => return default(),
+        },
         Err(e) => return Err(corrupt(e.to_string())),
     };
     let raw: RawProfile = serde_json::from_str(&text).map_err(|e| corrupt(e.to_string()))?;
-    if raw.login != login {
+    if !aliased && raw.login != login {
+        return Err(corrupt(format!("login field is `{}`", raw.login)));
+    }
+    if aliased && !valid_login(&raw.login) {
         return Err(corrupt(format!("login field is `{}`", raw.login)));
     }
     if let Some(bad) = raw
@@ -172,7 +199,8 @@ pub fn resolve_in(
     let a = raw.access;
     Ok(Resolved {
         profile: MachineProfile {
-            github: raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()),
+            // An aliased computer is signed in under its own GitHub login; the profile's `login` stays the person's.
+            github: if aliased { login.to_owned() } else { raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()) },
             login: raw.login,
             name: raw.name,
             os: if raw.os.is_empty() {

@@ -476,3 +476,37 @@ fn a_repo_brings_its_department_only_where_it_is_allowed_and_cloned() {
     p.repo_departments.clear();
     assert_eq!(effective_department(&p, "studio"), p.department, "without the repo, the default");
 }
+
+fn person(kun: &std::path::Path, file: &str, body: &str) {
+    fs::write(kun.join("machines").join(format!("{file}.json")), body).unwrap();
+}
+
+#[test]
+fn a_computer_signed_in_under_another_github_login_gets_the_persons_profile() {
+    let kun = kun();
+    person(kun.path(), "moed", r#"{"login":"moed","github":"MoedCK","departments":["sales"],"repos":["kun"],"access":{"code":"read","engine":false}}"#);
+    let r = resolve_in(kun.path(), "moedck", DriverKind::Codex).unwrap();
+    assert!(r.explicit, "the person's profile applies, not full access");
+    // `login` is the person's (kun answers under it); `github` is the login this computer signed in with.
+    assert_eq!((r.profile.login.as_str(), r.profile.github.as_str()), ("moed", "moedck"));
+    assert_eq!(r.profile.departments.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["sales"]);
+    assert!(!r.profile.access.engine);
+    // an exact file still wins over an alias
+    let own = resolve_in(kun.path(), "moed", DriverKind::Codex).unwrap();
+    assert_eq!((own.profile.login.as_str(), own.profile.github.as_str()), ("moed", "MoedCK"));
+}
+
+#[test]
+fn an_alias_never_grants_the_engine_or_the_host_and_never_guesses() {
+    let kun = kun();
+    person(kun.path(), "boss", r#"{"login":"boss","github":"boss-gh","departments":["sales"],"access":{"engine":true}}"#);
+    person(kun.path(), "host", r#"{"login":"host","github":"host-gh","departments":["sales"],"access":{"host":true}}"#);
+    person(kun.path(), "a", r#"{"login":"a","github":"twin","departments":["sales"]}"#);
+    person(kun.path(), "b", r#"{"login":"b","github":"TWIN","departments":["sales"]}"#);
+    person(kun.path(), "wrong", r#"{"login":"other","github":"misnamed","departments":["sales"]}"#);
+    std::fs::write(kun.path().join("machines/broken.json"), "{ not json").unwrap();
+    for gh in ["boss-gh", "host-gh", "twin", "misnamed", "nobody"] {
+        let r = resolve_in(kun.path(), gh, DriverKind::Codex).unwrap();
+        assert!(!r.explicit && r.profile.access == Access::FULL && r.profile.login == gh, "{gh} is not an alias");
+    }
+}

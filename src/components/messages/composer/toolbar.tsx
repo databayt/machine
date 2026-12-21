@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 import { tr } from "../../chat/config"
+import { agent, sendMailHint } from "../../sales/keys"
 import { EMOJI, words } from "./copy"
 import { glass, tool } from "./glass"
 
@@ -101,7 +102,7 @@ export function TopBar({
           type="submit"
           disabled={!canSend || busy}
           aria-label={busy ? t(words.sending) : t(words.send)}
-          title={`${t(words.send)} (⇧⌘D)`}
+          title={`${t(words.send)} (${sendMailHint(agent())})`}
           className="bg-primary text-primary-foreground inline-flex size-9 items-center justify-center rounded-full shadow-sm transition-opacity outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
         >
           {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
