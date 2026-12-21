@@ -22,7 +22,7 @@ export const DEPTS: Dept[] = [
   { id: "support", title: T("Support", "الدعم"), priv: true, repos: ["hogwarts", "kun", "mkan"], subs: [sub("desk", "Support desk", "مكتب الدعم"), sub("knowledge", "Knowledge", "المعرفة"), sub("incidents", "Incidents", "الحوادث"), sub("success", "Success", "نجاح العملاء")] },
   { id: "rnd", title: T("R&D", "البحث والتطوير"), priv: false, repos: ["kun", "catalog", "codebase"], subs: [sub("research", "Research", "البحث"), sub("product", "Product", "المنتج"), sub("benchmark", "Benchmark", "القياس"), sub("curriculum", "Curriculum", "المناهج")] },
   { id: "video", title: T("Video", "الفيديو"), priv: false, repos: ["kun", "hogwarts", "mkan"], subs: [sub("production", "Production", "الإنتاج"), sub("script", "Script", "السكربت"), sub("voiceover", "Voiceover", "التعليق الصوتي"), sub("edit", "Editing", "المونتاج"), sub("capture", "Capture", "التصوير")] },
-  { id: "image", title: T("Image", "الصور"), priv: false, repos: ["kun", "hogwarts"], subs: [sub("graphics", "Graphic design", "التصميم الجرافيكي"), sub("screenshots", "Screenshots", "لقطات الشاشة")] },
+  { id: "image", title: T("Image", "الصور"), priv: false, repos: ["kun", "hogwarts", "mkan"], subs: [sub("graphics", "Graphic design", "التصميم الجرافيكي"), sub("screenshots", "Screenshots", "لقطات الشاشة")] },
 ]
 
 /** Some blocks of a repo, to try the select with. The home screen reads the whole list from the repo itself. */

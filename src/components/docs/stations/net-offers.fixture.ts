@@ -25,6 +25,7 @@ export const OFFERS: Record<string, Offers> = {
   },
   image: {
     actions: [
+      {"id":"image.homes.make","label":{"en":"Home photos","ar":"صور المنازل"},"kind":"fill","route":"do","subs":["graphics"]},
       {"id":"image.screenshot.shoot","label":{"en":"Screenshots","ar":"لقطات شاشة"},"kind":"fill","route":"do","subs":["screenshots"]},
       {"id":"image.carousel.make","label":{"en":"Carousel","ar":"كاروسيل"},"kind":"fill","route":"plan","subs":["graphics"]},
       {"id":"image.hero.generate","label":{"en":"Hero image","ar":"صورة رئيسية"},"kind":"fill","route":"plan","subs":["graphics"]},
@@ -92,7 +93,7 @@ export const OFFERS: Record<string, Offers> = {
       {"id":"sales.leads.find","label":{"en":"Find schools","ar":"ابحث عن مدارس"},"kind":"prompt","route":"plan","subs":["leads"]},
       {"id":"sales.leads.gap","label":{"en":"Close the contact gap","ar":"أغلق فجوة التواصل"},"kind":"prompt","route":"plan","subs":["leads"]},
       {"id":"sales.shortlist.draw","label":{"en":"Draw the shortlist","ar":"اسحب القائمة المختصرة"},"kind":"prompt","route":"plan","subs":["leads"]},
-      {"id":"sales.wave.approve","label":{"en":"Approve the wave","ar":"اعتمد الموجة"},"kind":"prompt","route":"plan","subs":["outreach"]},
+      {"id":"sales.wave.approve","label":{"en":"Approve the batch","ar":"اعتمد الدفعة"},"kind":"prompt","route":"plan","subs":["outreach"]},
       {"id":"sales.followup.today","label":{"en":"Who to follow up","ar":"من أتابع اليوم؟"},"kind":"prompt","route":"plan","subs":["outreach"]},
       {"id":"sales.funnel.why","label":{"en":"Why is it slow?","ar":"لماذا التباطؤ؟"},"kind":"prompt","route":"plan","subs":["outreach"]},
       {"id":"sales.chat.waiting","label":{"en":"Chats waiting","ar":"محادثات تنتظر"},"kind":"prompt","route":"plan","subs":["chat"]},
@@ -113,6 +114,7 @@ export const OFFERS: Record<string, Offers> = {
       {"id":"funnel","label":{"en":"Funnel","ar":"القمع"},"when":{"subs":["outreach","deals"],"repos":["hogwarts"]},"groups":[]},
       {"id":"today","label":{"en":"Follow up","ar":"المتابعة"},"when":{"subs":["outreach","deals"],"repos":["hogwarts"]},"groups":[]},
       {"id":"line","label":{"en":"Line","ar":"الخط"},"when":{"subs":["outreach"],"repos":["hogwarts"]},"groups":[]},
+      {"id":"doors","label":{"en":"Doors","ar":"الأبواب"},"when":{"subs":["outreach"],"repos":["hogwarts"]},"groups":[]},
       {"id":"chats","label":{"en":"Chats","ar":"المحادثات"},"when":{"subs":["chat"],"repos":["hogwarts"]},"groups":[]},
       {"id":"mkan-funnel","label":{"en":"Funnel","ar":"القمع"},"when":{"subs":["outreach","deals"],"repos":["mkan"]},"groups":[]},
       {"id":"viewings","label":{"en":"Viewings","ar":"المعاينات"},"when":{"subs":["outreach","deals"],"repos":["mkan"]},"groups":[]},

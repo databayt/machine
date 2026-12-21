@@ -502,7 +502,8 @@
   ],
   "repos": [
    "kun",
-   "hogwarts"
+   "hogwarts",
+   "mkan"
   ],
   "routes": [
    {
@@ -535,7 +536,7 @@
   ],
   "default_route": "plan",
   "constraints": [
-   "Nothing is published before media-qa passes and a human approval is recorded.",
+   "Nothing is published before media-qa passes and a human approval is recorded. One exception: mkan home photos (`image.homes.make`) go live on their own checks (D-20261218-home-photos-publish-without-approval).",
    "No real faces, names or data of students or parents in any frame.",
    "One file per image: overwrite the old one, never branch variants.",
    "Never commit or redistribute licensed fonts or assets."
@@ -564,6 +565,63 @@
      ]
     },
     "body": "## Task\nRead the graphics sub's two numbers for {{today}}: packs approved and drafts waiting for slides, and say which one is stuck, so the next hour goes to the one that holds up a post.\n\n## Context\n- Today: {{today}} · read for {{login}}\n- Drafts waiting for slides: answered drafts with no media. Count them per brand with `node scripts/social-drafts.mjs waiting --brand <id> --limit 50`, or read `waitingCopyOnly` from the stock endpoint `scripts/refill-queue.sh` calls.\n- Packs approved: closed issues of the image department whose last comment records an approval. No other place holds it, so say UNMEASURED when none is found.\n- Listing-photo mastering for mkan runs on its own queue: read its state with `pnpm master:status` in the mkan repo.\n\n## References\n- The weekly refill and its stock numbers: `scripts/refill-queue.sh` and `.claude/skills/carousel/SKILL.md`\n- The department's issues: `gh issue list --repo databayt/kun --label dept:image --state all`\n\n## Constraints\n- Read only: generate, render and send nothing, because this is a count and a render spends the seat's window.\n- Mark a number UNMEASURED with the reason instead of estimating it, because a guessed count hides the stall.\n- No names of people, schools or clients in the answer.\n\n## Deliverable\n- Three lines: packs approved (a number or UNMEASURED), drafts waiting for slides per brand, mastering runs that are stalled.\n- The one that is stuck, and the formula to run next.\n\nDone when: both numbers are stated with their source or marked UNMEASURED with the reason, and the stuck one names its next formula."
+   },
+   {
+    "id": "image.homes.make",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "home photos",
+      "photos of the homes",
+      "make the home photos",
+      "listing photos from the video",
+      "tiktok video to photos",
+      "airbnb photos"
+     ],
+     "ar": [
+      "صور المنازل",
+      "اصنع صور المنازل",
+      "صور المنزل من الفيديو",
+      "صور من فيديو تيك توك"
+     ]
+    },
+    "body": "## Task\nMake the listing photos, title and description of {{homes}} from their own TikTok video and put them in the CRM and on the mkan website, so a tenant sees the home the way Airbnb would show it.\n\n## Context\n- Repo: mkan (`~/mkan`) · asked by {{login}} · today: {{today}}\n- The sweep already does this for new homes at 06:00 and 15:00. This run is for a home someone wants now, or for homes that still wait.\n- One home takes a few minutes on this Mac and costs nothing but a fraction of a cent of the capped Claude credits.\n\n## References\n- The line and its checks: `scripts/crm/tiktok-photos.ts` in mkan, and https://github.com/databayt/mkan/issues/170\n- The owner's decision that this lane publishes without a person: `.claude/memory/decisions/2026-12-18-home-photos-publish-without-approval.md`\n\n## Constraints\n- Run only the command below. Never edit, generate or upload a picture any other way, because the checks live in the command.\n- One home: `pnpm -s tt:photos --id=<code> --apply`. The next N homes: `pnpm -s tt:photos --limit=<N> --apply`, at most 10 in one run.\n- \"another run is making photos now\" means the sweep holds the line: say so and stop, because two runs would overload the Mac.\n- A home that comes back `thin`, `taken` or `no-video` is left as it was on purpose. Report the reason, do not force it.\n- No phone number, broker name or handle in the answer.\n\n## Deliverable\n- One line per home: its code, how many photos, the new title, and the page link `https://www.mkan.rw/en/k/<code>`.\n- The homes left alone, each with its reason.\n- The board picture of each home made (its path is printed under the home).\n\nDone when: the command ended, every home asked for is listed with its link or its reason, and one page was opened to see its photos.\nStops at: nothing. The owner approved automatic publishing for this lane; `image.homes.undo` puts a home back."
+   },
+   {
+    "id": "image.homes.review",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "home photos report",
+      "how are the home photos doing",
+      "which homes have photos",
+      "home photos numbers"
+     ],
+     "ar": [
+      "تقرير صور المنازل",
+      "كم منزل له صور",
+      "حال صور المنازل"
+     ]
+    },
+    "body": "## Task\nReport how the home photos line is doing on {{today}}: what is live, what it refused and why, and what still waits.\n\n## Context\n- Repo: mkan (`~/mkan`) · read for {{login}}\n- Read it with `pnpm -s tt:photos --status --json`. Boards are in `scripts/crm/.data/home-photos/<video>/board.jpg`.\n\n## References\n- The line: https://github.com/databayt/mkan/issues/170\n\n## Constraints\n- Read only: make, change and remove nothing.\n- Use the numbers the command prints. Mark anything it does not print UNMEASURED, because a guess hides a stall.\n- No phone number, broker name or handle in the answer.\n\n## Deliverable\n- Live homes (and how many are public), homes waiting, and Claude spend against its cap.\n- The refusals by reason, most common first, with one sentence on what would fix the top one.\n- The last five homes with their page links.\n\nDone when: the numbers are stated from the command's output and the top refusal has a named next step."
+   },
+   {
+    "id": "image.homes.undo",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "undo home photos",
+      "undo the photos of",
+      "put the old photos back",
+      "remove the new photos"
+     ],
+     "ar": [
+      "تراجع عن صور المنزل",
+      "أعد الصور القديمة",
+      "احذف الصور الجديدة"
+     ]
+    },
+    "body": "## Task\nPut {{home}} back to the photos, title and description it had before the home photos line changed it.\n\n## Context\n- Repo: mkan (`~/mkan`) · asked by {{login}} · today: {{today}}\n- The old values are kept in the mkan database. The command restores the CRM first, then the website.\n\n## References\n- The line: https://github.com/databayt/mkan/issues/170\n\n## Constraints\n- Show what will change first: `pnpm -s tt:photos --remove=<code>`. Then run it with `--apply`.\n- One home at a time, and only the home that was named, because this changes a public page.\n- The home may leave the website again if its old photos show a broker's number. Say so when it does.\n\n## Deliverable\n- What was restored (photos and text) and the page link `https://www.mkan.rw/en/k/<code>`.\n\nDone when: the command confirmed the home and its page shows the old photos or the video again."
    },
    {
     "id": "image.lane.plan",
@@ -703,19 +761,24 @@
       "brand kit",
       "moodboard",
       "infographic",
-      "poster"
+      "poster",
+      "home photos"
      ],
      "ar": [
       "التصميم الجرافيكي",
       "هوية بصرية",
-      "إنفوجرافيك"
+      "إنفوجرافيك",
+      "صور المنازل"
      ]
     },
     "formulas": [
      "image.lane.plan",
      "image.pack.make",
      "image.slides.render",
-     "image.graphics.review"
+     "image.graphics.review",
+     "image.homes.make",
+     "image.homes.review",
+     "image.homes.undo"
     ]
    },
    {
@@ -2159,7 +2222,7 @@
       "كم مدرسة بلا رقم"
      ]
     },
-    "body": "## Task\nReport the contact gap for the {{queue}} queue and propose the cheapest way to close it: the schools in the CRM we cannot reach yet, grouped by what would make them reachable. A wave can only go to a school we can reach, so the shortlist grows faster here than by discovering new schools.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The gap splits schools by how they can be reached: CONTACTABLE, FB_PAGE (the page is not read yet), WEBSITE (the site is not read yet) and MAP_ONLY. The numbers come from the census file, never from memory; state the file's date.\n\n## References\n- Lead acquisition and the gap report (section 1): the scrape skill, `~/.claude/skills/scrape/SKILL.md`\n- The census: `scripts/crm/contact-gap.ts` in hogwarts, which writes `scripts/crm/.data/contact-gap.json`\n- The yield of past enrichment runs: `.claude/logs/scrape-runs.log` in kun\n- Lanes and the contact gap: {{scrape_doc_url}} · the CRM: {{crm_doc_url}}\n\n## Constraints\n- Read the census file first and run the census again only when the file is more than a week old, because a fresh census costs minutes and the yield log already shows the trend.\n- Show schools as CRM record ids only, because names, numbers and addresses stay in the CRM and this repo is public.\n- Count a landline as unreachable, because WhatsApp goes to verified mobile numbers only.\n- Propose each enrichment run with its measured yield and stop: a run that writes contacts waits for the owner's yes, because it changes the records the waves are drawn from.\n\n## Deliverable\n- One line: the gap now (schools per tier, with the file's date) and the change since the previous run.\n- A table per queue: queue · schools · what would make them reachable · expected yield · cost.\n- The one move that would close the most gap this week.\n\nDone when: the gap numbers carry the file's date, every queue has its move and expected yield, and no CRM record was changed.\nStops at: the owner's yes before any enrichment run that writes to the CRM."
+    "body": "## Task\nReport the contact gap for the {{queue}} queue and propose the cheapest way to close it: the schools in the CRM we cannot reach yet, grouped by what would make them reachable. A batch can only go to a school we can reach, so the shortlist grows faster here than by discovering new schools.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The gap splits schools by how they can be reached: CONTACTABLE, FB_PAGE (the page is not read yet), WEBSITE (the site is not read yet) and MAP_ONLY. The numbers come from the census file, never from memory; state the file's date.\n\n## References\n- Lead acquisition and the gap report (section 1): the scrape skill, `~/.claude/skills/scrape/SKILL.md`\n- The census: `scripts/crm/contact-gap.ts` in hogwarts, which writes `scripts/crm/.data/contact-gap.json`\n- The yield of past enrichment runs: `.claude/logs/scrape-runs.log` in kun\n- Lanes and the contact gap: {{scrape_doc_url}} · the CRM: {{crm_doc_url}}\n\n## Constraints\n- Read the census file first and run the census again only when the file is more than a week old, because a fresh census costs minutes and the yield log already shows the trend.\n- Show schools as CRM record ids only, because names, numbers and addresses stay in the CRM and this repo is public.\n- Count a landline as unreachable, because WhatsApp goes to verified mobile numbers only.\n- Propose each enrichment run with its measured yield and stop: a run that writes contacts waits for the owner's yes, because it changes the records the batches are drawn from.\n\n## Deliverable\n- One line: the gap now (schools per tier, with the file's date) and the change since the previous run.\n- A table per queue: queue · schools · what would make them reachable · expected yield · cost.\n- The one move that would close the most gap this week.\n\nDone when: the gap numbers carry the file's date, every queue has its move and expected yield, and no CRM record was changed.\nStops at: the owner's yes before any enrichment run that writes to the CRM."
    },
    {
     "id": "sales.leads.review",
@@ -2203,7 +2266,7 @@
       "إيقاف الإرسال"
      ]
     },
-    "body": "## Task\nApply one line control for {{login}}: {{action}} (wave {{wave}}, cap {{cap}} where they apply). Read the line state first and show it before and after.\n\n## Context\n- Today: {{today}}\n- The line is the live outreach sender. Its state is: paused or running, the daily cap, the quiet hours, and the waves that are stopped.\n- Pausing and stopping only ever make the line quieter. Resuming, starting a wave or raising the cap makes it send more, so those need a yes.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Ask {{login}} for a yes before any action that changes what is sent; state in one line what will change. Pause and stopWave may be done at once when {{login}} asked for them.\n- Never raise the cap past the ramp the approved wave allows, and never lift a pause that someone else set without telling them, because the ramp protects the sender's standing and the other person may have paused for a reason.\n- The line's secret never appears in the chat, an issue or a note.\n\n## Deliverable\n- The line state before and after: paused, cap, quiet hours, stopped waves.\n- One line saying what was done and who asked.\n\nDone when: the line state before and after the action is shown, and one line says what was done and who asked."
+    "body": "## Task\nApply one line control for {{login}}: {{action}} (batch {{wave}}, cap {{cap}} where they apply). Read the line state first and show it before and after.\n\n## Context\n- Today: {{today}}\n- The line is the live outreach sender. Its state is: paused or running, the daily cap, the quiet hours, and the batches that are stopped.\n- Pausing and stopping only ever make the line quieter. Resuming, starting a batch or raising the cap makes it send more, so those need a yes.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Ask {{login}} for a yes before any action that changes what is sent; state in one line what will change. Pause and stopWave may be done at once when {{login}} asked for them.\n- Never raise the cap past the ramp the approved batch allows, and never lift a pause that someone else set without telling them, because the ramp protects the sender's standing and the other person may have paused for a reason.\n- The line's secret never appears in the chat, an issue or a note.\n\n## Deliverable\n- The line state before and after: paused, cap, quiet hours, stopped waves.\n- One line saying what was done and who asked.\n\nDone when: the line state before and after the action is shown, and one line says what was done and who asked."
    },
    {
     "id": "sales.order.call",
@@ -2310,7 +2373,7 @@
       "جهز عرضا"
      ]
     },
-    "body": "## Task\nWrite the proposal for one school ({{students}} students, {{market_name}}): the challenge, the solution, the price, the timeline and why databayt. Draft for the owner's review; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact, stage and any notes from the CRM; never copy them elsewhere.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Language: {{language}}\n- Price: {{price}} {{currency}} per student per year · total for the year {{total}} {{currency}} for {{students}} students (never below the yearly minimum)\n- Yearly minimum: {{minimum}} {{currency}} (covers up to {{minimum_students}} students) · students × price: {{subtotal}} {{currency}}\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from: {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- The price and terms above are the only commercial content. Never invent a discount, a clause or a feature the product does not have.\n- The challenge section uses only what the CRM record or the school itself has said; mark any inference as one.\n- Value before payment: the solution section shows one small real result before the price.\n- Log the proposal as drafted, not sent, on CRM record {{record_id}}.\n\n## Deliverable\n- The proposal in Markdown, ready for PDF or Notion: the school's challenge · the solution and the features it uses · the price and payment schedule · the timeline from the free first month to go-live · why databayt.\n- The two-line message that would carry it, marked DRAFT: not sent.\n- One line stating the CRM note written, and the question \"Shall I send it?\". It goes only after the owner's explicit yes.\n\nDone when: the proposal is in the reply with its two-line message marked not sent, and the CRM note is logged as drafted."
+    "body": "## Task\nWrite the proposal for one school ({{students}} students, {{market_name}}): the challenge, the solution, the price, the timeline and why databayt. Draft for the owner's review; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact, stage and any notes from the CRM; never copy them elsewhere.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Language: {{language}}\n- Price: {{price}} {{currency}} per student per year · total for the year {{total}} {{currency}} for {{students}} students (students × price, no minimum)\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from: {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- The price and terms above are the only commercial content. Never invent a discount, a clause or a feature the product does not have.\n- The challenge section uses only what the CRM record or the school itself has said; mark any inference as one.\n- Value before payment: the solution section shows one small real result before the price.\n- Log the proposal as drafted, not sent, on CRM record {{record_id}}.\n\n## Deliverable\n- The proposal in Markdown, ready for PDF or Notion: the school's challenge · the solution and the features it uses · the price and payment schedule · the timeline from the free first month to go-live · why databayt.\n- The two-line message that would carry it, marked DRAFT: not sent.\n- One line stating the CRM note written, and the question \"Shall I send it?\". It goes only after the owner's explicit yes.\n\nDone when: the proposal is in the reply with its two-line message marked not sent, and the CRM note is logged as drafted."
    },
    {
     "id": "sales.quote.school",
@@ -2331,7 +2394,7 @@
       "جهز عرض سعر"
      ]
     },
-    "body": "## Task\nPrepare a quote for one school: {{students}} students in {{market_name}}, priced from the approved pricing, ready for the owner to review. Draft only; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact and stage from the CRM; never copy them anywhere else.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Students: {{students}}\n- Market: {{market_name}} · price {{price}} {{currency}} per student per year\n- Total for the year: {{total}} {{currency}} (the larger of the minimum and students × price)\n- Yearly minimum: {{minimum}} {{currency}} (covers up to {{minimum_students}} students) · students × price: {{subtotal}} {{currency}}\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from (the pricing decision, in code): {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Use only the price and terms above. Do not round, discount or add a clause the pricing source does not state; if the school asks for something else, write it as a question for the owner.\n- Value before payment: open with one concrete result the school gets in its first month, then the price.\n- Read the CRM through the lead or funnel agent; the key stays in the Keychain and is never printed.\n- Log that a quote was drafted, with the total, on CRM record {{record_id}}. Do not log it as sent.\n\n## Deliverable\n- The quote in Arabic first, English mirrored: one result the school gets, the students and the per-student price, the total, the payment schedule and the free first month, and one line saying what the school does next.\n- The same quote as a two-line message ready to send, marked DRAFT: not sent. It goes out only after the owner's explicit yes.\n- One line stating the CRM note you wrote on record {{record_id}}.\n\nDone when: the quote and its two-line message are in the reply, marked not sent, and the CRM note logs a drafted quote with its total."
+    "body": "## Task\nPrepare a quote for one school: {{students}} students in {{market_name}}, priced from the approved pricing, ready for the owner to review. Draft only; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact and stage from the CRM; never copy them anywhere else.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Students: {{students}}\n- Market: {{market_name}} · price {{price}} {{currency}} per student per year\n- Total for the year: {{total}} {{currency}} (students × price, no minimum)\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from (the pricing decision, in code): {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Use only the price and terms above. Do not round, discount or add a clause the pricing source does not state; if the school asks for something else, write it as a question for the owner.\n- Value before payment: open with one concrete result the school gets in its first month, then the price.\n- Read the CRM through the lead or funnel agent; the key stays in the Keychain and is never printed.\n- Log that a quote was drafted, with the total, on CRM record {{record_id}}. Do not log it as sent.\n\n## Deliverable\n- The quote in Arabic first, English mirrored: one result the school gets, the students and the per-student price, the total, the payment schedule and the free first month, and one line saying what the school does next.\n- The same quote as a two-line message ready to send, marked DRAFT: not sent. It goes out only after the owner's explicit yes.\n- One line stating the CRM note you wrote on record {{record_id}}.\n\nDone when: the quote and its two-line message are in the reply, marked not sent, and the CRM note logs a drafted quote with its total."
    },
    {
     "id": "sales.reply.log",
@@ -2395,7 +2458,7 @@
       "اختر المدارس القادمة"
      ]
     },
-    "body": "## Task\nDraw a shortlist of at most {{size}} leads from segment {{segment}} for {{login}} to review, ranked by score. Propose only; contact nobody and move no gate.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- Candidates are COLD or PROSPECT leads with a verified mobile number, no opt-out and no touch inside the cadence. Warm schools are never shortlisted: people work them.\n- Rank by the lead score (see sales.lead.score): the highest first, so one wave carries the schools most likely to answer.\n\n## References\n- The funnel: gates, segments, the cadence: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Show every lead as a CRM record id only: no names, numbers or addresses in the issue or the chat.\n- Never exceed the wave's send cap; the shortlist feeds a wave proposal, and the wave still needs its one recorded yes (sales.wave.approve).\n- Moving a lead to SHORTLISTED in the CRM is a write: do it only after {{login}} says yes to the list.\n\n## Deliverable\n- A numbered table of at most {{size}} rows: CRM record id · score · segment · why it made the list.\n- Under the table: how many were skipped and the top two reasons (no mobile, opted out, touched recently).\n- End with the question \"Shortlist these?\". Nothing moves without the yes.\n\nDone when: the table of at most {{size}} leads and the skipped-count line are in the reply, and no lead moved before the owner's yes."
+    "body": "## Task\nDraw a shortlist of at most {{size}} leads from segment {{segment}} for {{login}} to review, ranked by score. Propose only; contact nobody and move no gate.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- Candidates are COLD or PROSPECT leads with a verified mobile number, no opt-out and no touch inside the cadence. Warm schools are never shortlisted: people work them.\n- Rank by the lead score (see sales.lead.score): the highest first, so one batch carries the schools most likely to answer.\n\n## References\n- The funnel: gates, segments, the cadence: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Show every lead as a CRM record id only: no names, numbers or addresses in the issue or the chat.\n- Never exceed the batch's send cap; the shortlist feeds a batch proposal, and the batch still needs its one recorded yes (sales.wave.approve).\n- Moving a lead to SHORTLISTED in the CRM is a write: do it only after {{login}} says yes to the list.\n\n## Deliverable\n- A numbered table of at most {{size}} rows: CRM record id · score · segment · why it made the list.\n- Under the table: how many were skipped and the top two reasons (no mobile, opted out, touched recently).\n- End with the question \"Shortlist these?\". Nothing moves without the yes.\n\nDone when: the table of at most {{size}} leads and the skipped-count line are in the reply, and no lead moved before the owner's yes."
    },
    {
     "id": "sales.sprint.close",
@@ -2458,7 +2521,7 @@
       "موجة"
      ]
     },
-    "body": "## Task\nShow {{login}} the pending wave proposal and record the one yes that covers it. Nothing is approved without that yes.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The proposal is the open issue titled \"Wave N proposal — approve?\" (made by `pnpm crm:funnel-weekly`). One yes covers its recipients and its exact message bodies; after it the loop sends touches 1 and 2 on its own.\n- Warm schools are never in a wave: people work them, and they sit on the Today list.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Show recipients as CRM record ids only: no names, numbers or addresses in the issue or the chat.\n- Show every message body exactly as it will be sent, with its hash. If a body changes after the yes, the hash no longer matches and tick refuses to send it.\n- Show the send caps for the wave (the ramp) and the variant arms with their counts.\n- Record the yes only when {{login}} says it in this conversation: `next-wave.ts --approve <wave> --by <login>`. Never approve on someone's behalf.\n\n## Deliverable\n- A short table: wave number, recipient count, segments, variants, caps, body hash.\n- The question \"Approve wave N?\". On a yes, run the approve command and reply on the proposal issue with the result.\n\nDone when: the wave table and the question are shown and, after a yes from the person who asked, the approval is recorded and answered on the proposal issue."
+    "body": "## Task\nShow {{login}} the pending batch proposal and record the one yes that covers it. Nothing is approved without that yes.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The proposal is the open issue titled \"Wave N proposal — approve?\" (made by `pnpm crm:funnel-weekly`). One yes covers its recipients and its exact message bodies; after it the loop sends touches 1 and 2 on its own.\n- Warm schools are never in a batch: people work them, and they sit on the Today list.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Show recipients as CRM record ids only: no names, numbers or addresses in the issue or the chat.\n- Show every message body exactly as it will be sent, with its hash. If a body changes after the yes, the hash no longer matches and tick refuses to send it.\n- Show the send caps for the batch (the ramp) and the variant arms with their counts.\n- Record the yes only when {{login}} says it in this conversation: `next-wave.ts --approve <wave> --by <login>`. Never approve on someone's behalf.\n\n## Deliverable\n- A short table: batch number, recipient count, segments, variants, caps, body hash.\n- The question \"Approve batch N?\". On a yes, run the approve command and reply on the proposal issue with the result.\n\nDone when: the batch table and the question are shown and, after a yes from the person who asked, the approval is recorded and answered on the proposal issue."
    },
    {
     "id": "sales.wave.propose",
@@ -2478,7 +2541,7 @@
       "مرشحو موجة جديدة"
      ]
     },
-    "body": "## Task\nDraw the next outreach wave for {{login}} to approve: the recipients, their segments, the exact message bodies and the send caps, as one proposal that the owner's single yes can cover. Draw it and stop; nothing is sent.\n\n## Context\n- Today: {{today}} · repo {{repo}} · draw order {{order}} (top is the head of the fit ranking, bottom the lowest scores, spread an even sample)\n- The Thursday job (`sales-weekly`) proposes one wave a week. Use this when a wave is wanted out of turn or the weekly proposal needs another draw.\n- A wave is the shortlist, WhatsApp first. It steps up the ramp (10, 20, 30) only after the previous wave delivered to at least 80% of the schools it reached.\n\n## References\n- The planner: `pnpm crm:funnel-next-wave` in hogwarts (`scripts/funnel/next-wave.ts`); `--propose` writes `scripts/crm/.data/waves/<wave>.proposal.json` with ids and body hashes and `\"approved\": null`\n- The journey, caps and the one yes: {{journey_doc_url}}\n\n## Constraints\n- Run the planner first without `--propose`, because it only prints the plan and writes nothing; write the proposal file only after {{login}} says yes to the draw.\n- Warm schools are never in a wave, because people work them and the loop never messages them.\n- Show recipients as CRM record ids and message bodies with their hash; the proposal issue is public, so no names, numbers or addresses.\n- Approving belongs to `sales.wave.approve`, never to this formula: one recorded yes covers the recipients and the exact bodies, and it must come from {{login}} in that conversation.\n\n## Deliverable\n- A table: wave number · recipients per lane · segments · variants · caps · body hashes.\n- The question \"Write the proposal for wave N?\".\n\nDone when: the planned wave is shown with its counts, segments, caps and variants and, after the yes, the proposal file exists with `\"approved\": null`.\nStops at: the owner's yes to write the proposal; the wave's own yes is `sales.wave.approve`."
+    "body": "## Task\nDraw the next outreach batch for {{login}} to approve: the recipients, their segments, the exact message bodies and the send caps, as one proposal that the owner's single yes can cover. Draw it and stop; nothing is sent.\n\n## Context\n- Today: {{today}} · repo {{repo}} · draw order {{order}} (top is the head of the fit ranking, bottom the lowest scores, spread an even sample)\n- The Thursday job (`sales-weekly`) proposes one batch a week. Use this when a batch is wanted out of turn or the weekly proposal needs another draw.\n- A batch is the shortlist, WhatsApp first. It steps up the ramp (10, 20, 30) only after the previous batch delivered to at least 80% of the schools it reached.\n\n## References\n- The planner: `pnpm crm:funnel-next-wave` in hogwarts (`scripts/funnel/next-wave.ts`); `--propose` writes `scripts/crm/.data/waves/<wave>.proposal.json` with ids and body hashes and `\"approved\": null`\n- The journey, caps and the one yes: {{journey_doc_url}}\n\n## Constraints\n- Run the planner first without `--propose`, because it only prints the plan and writes nothing; write the proposal file only after {{login}} says yes to the draw.\n- Warm schools are never in a batch, because people work them and the loop never messages them.\n- Show recipients as CRM record ids and message bodies with their hash; the proposal issue is public, so no names, numbers or addresses.\n- Approving belongs to `sales.wave.approve`, never to this formula: one recorded yes covers the recipients and the exact bodies, and it must come from {{login}} in that conversation.\n\n## Deliverable\n- A table: batch number · recipients per lane · segments · variants · caps · body hashes.\n- The question \"Write the proposal for batch N?\".\n\nDone when: the planned batch is shown with its counts, segments, caps and variants and, after the yes, the proposal file exists with `\"approved\": null`.\nStops at: the owner's yes to write the proposal; the batch's own yes is `sales.wave.approve`."
    },
    {
     "id": "sales.wave.report",
@@ -2498,7 +2561,7 @@
       "كم ردوا على الموجة"
      ]
     },
-    "body": "## Task\nReport what wave {{wave}} did for {{login}}: how many schools it reached, delivered to and heard back from, and how each variant and segment performed, so the next wave is drawn from evidence.\n\n## Context\n- Today: {{today}}\n- The ledger of a wave is `scripts/crm/.data/waves/<wave>.json` in hogwarts (events: sent, delivered, replied). The rates, with Wilson 95% intervals, are in `scripts/crm/.data/sales-metrics.json`; refresh it with `pnpm crm:funnel-metrics` (read only, no tokens).\n\n## References\n- The metrics file and the wave ledgers named above\n- The journey and its metrics: {{journey_doc_url}}\n\n## Constraints\n- Quote every rate with its count and interval. At fewer than 10 sends per arm report counts only and name no winner, because the interval is wider than any difference.\n- A ledger row holds a contact and a reply text, so never copy a row; use CRM record ids and counts, because this repo is public.\n- Read only: send nothing and change no ledger.\n\n## Deliverable\n- A table: wave · recipients · reached · delivered · replied, each with its interval.\n- One line per variant and per segment with its reply rate and count.\n- One line: what to change in the next wave.\n\nDone when: the wave's three counts and their intervals are stated and the one change for the next wave is named."
+    "body": "## Task\nReport what batch {{wave}} did for {{login}}: how many schools it reached, delivered to and heard back from, and how each variant and segment performed, so the next batch is drawn from evidence.\n\n## Context\n- Today: {{today}}\n- The ledger of a batch is `scripts/crm/.data/waves/<wave>.json` in hogwarts (events: sent, delivered, replied). The rates, with Wilson 95% intervals, are in `scripts/crm/.data/sales-metrics.json`; refresh it with `pnpm crm:funnel-metrics` (read only, no tokens).\n\n## References\n- The metrics file and the batch ledgers named above\n- The journey and its metrics: {{journey_doc_url}}\n\n## Constraints\n- Quote every rate with its count and interval. At fewer than 10 sends per arm report counts only and name no winner, because the interval is wider than any difference.\n- A ledger row holds a contact and a reply text, so never copy a row; use CRM record ids and counts, because this repo is public.\n- Read only: send nothing and change no ledger.\n\n## Deliverable\n- A table: batch · recipients · reached · delivered · replied, each with its interval.\n- One line per variant and per segment with its reply rate and count.\n- One line: what to change in the next wave.\n\nDone when: the batch's three counts and their intervals are stated and the one change for the next batch is named."
    }
   ],
   "sub_rules": [
@@ -2536,6 +2599,7 @@
     "keywords": {
      "en": [
       "outreach",
+      "queue",
       "waves",
       "openers",
       "sends",
