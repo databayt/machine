@@ -35,6 +35,22 @@ pub fn is_private_in(dir: &Path, id: &str) -> bool {
     }
 }
 
+/// Whether a later turn of the session stays Claude Code's own. A session with no record began in a terminal, so it does.
+#[must_use]
+pub fn is_plain_in(dir: &Path, id: &str) -> bool {
+    match get_in(dir, id) {
+        Ok(s) => s.plain,
+        Err(SessionsError::NotFound) => true,
+        Err(_) => false,
+    }
+}
+
+/// [`is_plain_in`] on the app's own folder.
+#[must_use]
+pub fn is_plain(id: &str) -> bool {
+    machine_dir().is_ok_and(|d| is_plain_in(&d, id))
+}
+
 /// [`is_private_in`] on the app's own folder.
 #[must_use]
 pub fn is_private(id: &str) -> bool {

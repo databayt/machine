@@ -15,18 +15,18 @@ import { chatThread } from "./seat-thread-pure";
 import type { Message } from "./message";
 import { type RunTrace, emptyTrace, traceAware, traceFront, traceGate, traceOptions, traceReduce } from "./trace-pure";
 import { answerPrivate, hasCrm, privacyStop, readable, restoreCrm } from "./private-pure";
-import { ask, refine } from "./actions";
+import { ask } from "./actions";
 import { attachBusAnswers, formatHandoff } from "./bus-pure";
 import { attachTalk, nothingSaid } from "./voice-lines-pure";
 import { awareLine, awareOf, carriesAware } from "./aware-pure";
 import { currentFront } from "../front/actions";
+import { doing } from "../intent/doing-pure";
 import { detectBlock, shortTitle } from "./block-name";
 import { localRefs, mergeDirs } from "./mention-pure";
 import { panelChoices } from "../gear/pure";
 import { closeTurn } from "./parts-pure";
 import { plainFailure } from "./ready-pure";
 import { prepare } from "../gate/actions";
-import { refineFocus } from "./focus";
 import { rememberJob } from "./bus-result-pure";
 import { speak } from "../voice/actions";
 import { stopLine } from "./chat-local";
@@ -61,7 +61,7 @@ export function useChatSend(s: Bag6) {
         model?: Family | null;
         effort?: string | null;
         /**
-         * The main gate: `full` (a new chat's first message) scores the department, picks the route, refines a loose text
+         * The main gate: `full` (a new chat's first message) scores the department, picks the route
          * and asks the lead with the playbook prompt; `record` only corrects the text and writes the ledger. The bubble keeps
          * what the person said; the agent is asked what the gate made of it.
          */
@@ -136,6 +136,7 @@ export function useChatSend(s: Bag6) {
       let askRoute = route ?? null;
       let askDept = sessionDept.current;
       let gateId = "";
+      let lead = !!timing.formula || !!task || !!stageChat.current; // a department's lead works on a formula; Claude Code as it is does the rest
       let end: Outcome | null = null;
       let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
       let finalText = "", talk = nothingSaid;
@@ -179,13 +180,13 @@ export function useChatSend(s: Bag6) {
               mode: opts.gate.mode,
               picks: opts.gate.picks,
               route: route ?? null, routePicked: routeId !== null,
-              refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current), true),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
               private: priv,
             });
             askText = restoreCrm(g.prompt, seen.rows);
             gateId = g.id;
+            lead ||= opts.gate.mode === "full" && !!g.gate.formula;
             front = g.front;
             trace = traceGate(trace, g.gate, g.stages.refine ?? null);
             if (opts.gate.mode === "full" && explainRef.current.length) trace = traceOptions(trace, explainRef.current);
@@ -255,13 +256,11 @@ export function useChatSend(s: Bag6) {
         let aware: Aware | null = null;
         const air = awareIn.current;
         if (air.ctx && lane === "claude" && carriesAware({ target: runTarget, session: askSession, resumed: !!resumedCtx, setting: flags.current.aware })) {
-          aware = awareOf(air.ctx, air.login, new Date(), { sprint: air.sprint, team: teamRef.current, text: opts?.words !== undefined ? opts.words : opts?.gate ? seen.text : "" });
-          if (aware) {
-            trace = traceAware(trace, awareLine(aware, isAr));
-            keepTrace();
-          }
+          aware = awareOf(air.ctx, air.login, new Date(), { sprint: air.sprint, team: teamRef.current, doing: doing(Date.now(), priv), text: opts?.words !== undefined ? opts.words : opts?.gate ? seen.text : "" });
+          if (aware) trace = traceAware(trace, awareLine(aware, isAr));
+          if (aware) keepTrace();
         }
-        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), plain: !lead, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         const raw = String(err instanceof Error ? err.message : err);

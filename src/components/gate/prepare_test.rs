@@ -142,6 +142,7 @@ fn decide(d: &Value) -> Value {
     json!({ "ok": true, "op": "decide", "decision": decision, "ms": 1 })
 }
 
+const TYPED: &str = "The person's own words, before Kun corrected them (they win where the two differ):";
 const OPEN: &str = "can you help me with something about the quarter";
 const HAND_PICKED: &str = "The department is tech, the one picked by hand, because the words did not decide";
 
@@ -152,7 +153,7 @@ fn rust_refusing_the_text_is_the_plain_send_and_it_is_still_recorded() {
     assert_eq!(p.gate.corrected, "fix the promt page");
     assert!(p.task.category.is_none() && p.task.missing.is_empty());
     assert_eq!(p.task.assumptions, [HAND_PICKED]);
-    assert!(p.prompt.starts_with("## Task\nfix the promt page\n"), "{}", p.prompt);
+    assert_eq!(p.prompt, "fix the promt page");
     assert_eq!(deps.records.borrow().len(), 1);
     assert_eq!(deps.records.borrow()[0].raw, "fix the promt page");
     assert_eq!(p.id, "send-1");
@@ -164,7 +165,7 @@ fn a_ledger_that_cannot_be_written_costs_the_id_not_the_send() {
     let deps = Fake { ledger_down: true, ..Fake::new() };
     let p = done(run(&input(&json!({})), &deps));
     assert!(p.line.is_none() && p.id.is_empty());
-    assert!(p.prompt.contains("## Task\nfix the prompt page\n"));
+    assert!(p.prompt.starts_with("fix the prompt page\n"), "{}", p.prompt);
 }
 
 #[test]
@@ -188,7 +189,7 @@ fn full_mode_reads_the_body_once_with_the_references_split_off() {
     assert_eq!((r.picks[0].slot.as_str(), r.picks[0].value.as_str(), r.skipped.len(), r.id.as_str()), ("where", "in machine", 0, "send-1"));
     // the person's whole words stay on the gate and the task; the corrected body leads the prompt
     assert_eq!((p.gate.raw.as_str(), p.task.original.as_str()), (raw.as_str(), raw.as_str()));
-    assert!(p.prompt.contains("## Task\nfix the prompt page\n") && p.prompt.contains("shot.png") && p.prompt.contains("- Missing: what fails and how it shows"));
+    assert!(p.prompt.starts_with("fix the prompt page\n") && p.prompt.contains("shot.png") && p.prompt.contains("- Not given: what fails and how it shows"));
     assert_eq!((p.route.as_deref(), p.plan, p.id.as_str()), (Some("do"), false, "send-1"));
     assert_eq!(p.line.as_ref().and_then(|l| l.category.as_deref()), Some("debugging"));
     assert_eq!(p.filled, Some(vec!["where".to_owned()]));
@@ -269,7 +270,7 @@ fn a_refine_that_failed_leaves_the_text_unrefined_and_still_times_it() {
     let p = done(run(&input(&json!({ "raw": ROUGH, "refine": true, "replies": { "refine": { "text": null, "ms": 7 } } })), &deps));
     assert!(!p.refined && p.task.refined.is_none());
     assert_eq!(p.stages.refine, Some(7));
-    assert!(p.prompt.contains(&format!("## Task\n{ROUGH}\n")));
+    assert!(p.prompt.starts_with(ROUGH), "{}", p.prompt);
 }
 
 #[test]
@@ -314,7 +315,7 @@ fn a_reply_or_a_filled_formula_is_corrected_and_recorded_with_no_category_and_th
     let deps = Fake::new();
     let p = done(run(&input(&json!({ "mode": "record", "route": "plan", "raw": "yes do the promt page" })), &deps));
     assert_eq!(deps.reads.borrow().len(), 1);
-    assert_eq!(p.prompt, "yes do the prompt page");
+    assert_eq!(p.prompt, format!("yes do the prompt page\n\n{TYPED}\nyes do the promt page"));
     assert_eq!((p.gate.dept.as_deref(), p.gate.used_dept.as_str(), p.gate.route.as_deref(), p.gate.mode.as_deref(), p.gate.skills.len()), (None, "tech", Some("plan"), None, 0));
     assert!(p.task.category.is_none() && p.task.assumptions.is_empty() && p.task.missing.is_empty());
     assert_eq!((p.task.department.id.as_str(), p.task.department.by), ("tech", "selected"));
@@ -561,4 +562,37 @@ fn the_front_layer_is_not_asked_in_a_department_a_repo_brings() {
     let asks = |dept: &str| !matches!(run(&input(&json!({ "front": { "name": "fake" }, "raw": OPEN, "selectedDept": dept })), &Fake::new()), Step::Done { .. });
     assert!(asks("tech"));
     assert!(!asks("studio"));
+}
+
+#[test]
+fn the_words_as_typed_go_beside_the_corrected_ones_once_on_every_path() {
+    let formula: fn(&mut Gate) = |g| g.formula = Some("tech.page.fix".to_owned());
+    for (over, tweak) in [(json!({}), None), (json!({}), Some(formula)), (json!({ "mode": "record" }), None), (json!({ "lang": "ar" }), None)] {
+        let p = done(run(&input(&over), &Fake { tweak, ..Fake::new() }));
+        assert_eq!(p.prompt.matches("fix the promt page").count(), 1, "{over}: {}", p.prompt);
+        assert!(p.prompt.contains("fix the prompt page") && p.prompt.ends_with("fix the promt page"), "{over}: {}", p.prompt);
+    }
+    // Nothing was corrected: nothing is said twice.
+    let p = done(run(&input(&json!({ "raw": "fix the  page now" })), &Fake::new()));
+    assert!(!p.prompt.contains(TYPED), "{}", p.prompt);
+}
+
+#[test]
+fn a_form_is_used_only_when_a_formula_matched_and_a_greeting_goes_as_it_is() {
+    let formula: fn(&mut Gate) = |g| g.formula = Some("tech.page.fix".to_owned());
+    assert!(done(run(&input(&json!({})), &Fake { tweak: Some(formula), ..Fake::new() })).prompt.contains("## Task"));
+    assert!(!done(run(&input(&json!({})), &Fake::new())).prompt.contains("## "));
+    assert_eq!(done(run(&input(&json!({ "raw": "hey" })), &Fake::new())).prompt, "hey");
+}
+
+#[test]
+fn a_weak_guess_moves_nobody_unless_it_makes_the_run_private() {
+    let weak: fn(&mut Gate) = |g| (g.dept, g.used_dept, g.why) = (Some("video".into()), "video".into(), vec!["learned".into()]);
+    let strong: fn(&mut Gate) = |g| (g.dept, g.used_dept, g.why) = (Some("video".into()), "video".into(), vec!["learned".into(), "video".into()]);
+    let named: fn(&mut Gate) = |g| (g.dept, g.used_dept, g.why, g.formula) = (Some("video".into()), "video".into(), vec!["learned".into()], Some("video.make".into()));
+    let to = |tweak| done(run(&input(&json!({ "route": "do" })), &Fake { tweak: Some(tweak), ..Fake::new() }));
+    let p = to(weak);
+    assert_eq!((p.department, p.gate.used_dept.as_str(), p.route.as_deref()), (None, "tech", Some("do")));
+    assert_eq!(to(strong).department.as_deref(), Some("video"));
+    assert_eq!(to(named).department.as_deref(), Some("video"));
 }

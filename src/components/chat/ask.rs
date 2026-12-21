@@ -18,19 +18,16 @@ use crate::{
 use super::class::{
     class_formula, moves_to_claude, private_allowed, raise_class, run_class_in, started_task_is_private,
 };
-use super::code::code_note;
 use super::blocked::{self, last_event, why_of};
 use super::extras::tagged_dirs;
 use super::fallback::{Cause, climb};
 use super::machine_aware;
-use super::notice::{
-    dept_note, fallback_stop, is_arabic, lead_notes, private_moved, private_waits, still_notice,
-};
+use super::notice::{dept_note, fallback_stop, is_arabic, lead_notes, private_moved, private_waits, repo_absent, still_notice};
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
     Around, add_system, compose, context_line, handoff_block, memory_for, route_line_for, with_context, with_guest,
 };
-use super::repo::{block_path_here, validate_repo};
+use super::repo::{block_path_here, repo_or_absent};
 use super::opening::opening_blocks;
 use super::seat_brief::{brief_for, seat_text, thread_of};
 use super::cutoff::{carry_on, may_continue, sticky_route};
@@ -70,6 +67,7 @@ pub(super) async fn ask_turn(
     thread: Option<String>,
     permission: Option<String>,
     pay: Option<String>,
+    plain: Option<bool>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     // The message cites a CRM record (client data): it can raise the run to private, never lower it.
@@ -119,7 +117,9 @@ pub(super) async fn ask_turn(
     let thread = thread_of(thread, seat.is_some())?;
     let session = resumable(session, kind).await;
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-    let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
+    let (repo, absent) = repo_or_absent(repo.as_deref(), &root, &resolved.profile)?;
+    // Who works is settled on the first turn (a matched formula: the department's lead; else Claude Code as it is) and kept.
+    let plain = session.as_deref().map_or(plain == Some(true), sessions::is_plain);
     let model = policy_model(settings.model_policy, model);
     // The folders the person tagged or attached: only Claude takes them (`--add-dir`), every other agent gets
     // none (Codex's would make the folder writable). Checked here, never trusted from the webview.
@@ -145,7 +145,7 @@ pub(super) async fn ask_turn(
     };
     let context = with_guest(context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref()), &department, sub.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
-    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone(), permission: permission.as_deref().and_then(PermissionMode::chosen).unwrap_or(settings.permission) };
+    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged, plain }, sub: sub.clone(), permission: permission.as_deref().and_then(PermissionMode::chosen).unwrap_or(settings.permission) };
     let configured = match route_for(pay.as_deref(), settings.brain, session.as_deref(), is_arabic(&prompt)).await {
         Ok(b) => b,
         Err(message) => {
@@ -193,7 +193,7 @@ pub(super) async fn ask_turn(
     let title = session_title(&prompt, title.as_deref());
     // A called Claude must keep the workspace's deny rules, so the bus knows the workspace before anything runs.
     let workspace = super::setup::workspace_of(&inputs.resolved).await?;
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), plain, bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -242,13 +242,12 @@ pub(super) async fn ask_turn(
         job.permission_mode = setup.permission;
         Ok(job)
     };
-    let code_line = setup.code_repo.as_deref().map(code_note);
     let ctx_sent = if seat.is_some() { seat_context.as_deref() } else { context.as_deref() };
     let route_trace = route_event(kind, inputs.route.as_deref(), inputs.mode.as_deref(), &setup, class, ctx_sent);
     let job = make_job(setup)?;
     // The first turn says when the gate moved the request to another department.
-    let moved = if session.is_none() { dept_note(&selected, requested.as_deref(), &inputs.department) } else { None };
-    for text in lead_notes(moved, code_line, notice.take()) {
+    let moved = if session.is_none() { dept_note(&selected, requested.as_deref(), &inputs.department, arabic) } else { None };
+    for text in lead_notes(moved, absent.filter(|_| !resumed).map(|r| repo_absent(&r, arabic)), notice.take()) {
         let _ = channel.send(Event::Text { text });
     }
     // One `route` event: what this turn is about to run as, for the trace under the reply.

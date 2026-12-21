@@ -1,6 +1,7 @@
 // chat — where a home-chat message goes: Kun (the default), a code agent, or a chat-model seat.
 // Pure: no React, no IPC (node --test src/components/chat/target.test.ts).
 import type { DriverKind } from "../driver/types.ts"
+import { note } from "../intent/doing-pure.ts"
 
 /** `kun` · `agent:<driver>` · `seat:<id>`. One string, so it persists as it is. */
 export type Target = string
@@ -247,6 +248,7 @@ export function setChatPick(target: Target, patch: Partial<Pick> = {}): void {
   const base = chatOverride?.target === t ? chatOverride.pick : readSavedPick(t)
   const next = withPick({ [t]: base ?? { model: null, effort: null, label: null } }, t, patch)[t] ?? null
   chatOverride = { target: t, pick: next }
+  note("choice", `model: ${[t, next?.model, next?.effort].filter(Boolean).join(" ")}`)
   announce()
 }
 

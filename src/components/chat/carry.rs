@@ -161,6 +161,7 @@ pub(super) async fn chat_carry(session: String, lane: String) -> Result<Carried,
         None,
         None,
         None,
+        source.as_ref().map(|s| s.plain),
         channel,
     )
     .await?;

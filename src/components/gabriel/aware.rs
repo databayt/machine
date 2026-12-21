@@ -13,7 +13,7 @@ use crate::{model::Brain, driver::DriverKind};
 
 /// The first line of the block.
 const HEADER: &str = "Company context (for orientation; confirm before acting on it):";
-/// The header plus at most five lines.
+/// The header plus at most five lines; what the person was doing comes after them, with room of its own.
 const MAX_LINES: usize = 6;
 /// The longest block, in characters. Whole lines are dropped from the end to fit.
 const MAX_CHARS: usize = 600;
@@ -22,6 +22,9 @@ const MAX_GOAL: usize = 160;
 const MAX_NAME: usize = 40;
 /// At most this many names of people online.
 const MAX_ONLINE: usize = 5;
+/// At most this many of the last things done, each this long.
+const MAX_DOING: usize = 6;
+const MAX_DID: usize = 70;
 
 /// The sprint line's facts.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
@@ -73,6 +76,8 @@ pub struct Aware {
     /// A sprint task the message seems to be about.
     pub related: Option<AwareTask>,
     pub team: Option<AwareTeam>,
+    /// What the person was just doing in Kun, oldest first: screens, choices, settings, attempts they dropped.
+    pub doing: Vec<String>,
 }
 
 const fn private_by_default() -> bool {
@@ -158,6 +163,12 @@ fn related_line(t: &AwareTask) -> Option<String> {
     valid_ref(issue).then(|| format!("- Possibly related sprint task: {issue} {title}. Confirm before linking work to it."))
 }
 
+/// What the person was doing, on one line. It helps to read "this" or "again"; it is never a request by itself.
+fn doing_line(doing: &[String]) -> Option<String> {
+    let last: Vec<String> = doing.iter().rev().take(MAX_DOING).rev().filter_map(|d| line_text(d, MAX_DID)).collect();
+    (!last.is_empty()).then(|| format!("- Just before this, in Kun, the person (not a request, only what \"this\" may mean): {}", last.join("; ")))
+}
+
 fn team_lines(dept: &str, team: &AwareTeam) -> Vec<String> {
     let dept = crate::pack::valid_name(dept.trim()).then(|| dept.trim());
     let mut out = Vec::new();
@@ -175,7 +186,7 @@ fn team_lines(dept: &str, team: &AwareTeam) -> Vec<String> {
 }
 
 /// The block for a new chat's prompt: the header and up to five lines, at most [`MAX_CHARS`] characters (whole lines are
-/// dropped from the end). A part with no data has no line; nothing at all is `None`.
+/// dropped from the end), then what the person was doing. A part with no data has no line; nothing at all is `None`.
 #[must_use]
 pub fn render(a: &Aware) -> Option<String> {
     let mut lines: Vec<String> = Vec::new();
@@ -190,6 +201,7 @@ pub fn render(a: &Aware) -> Option<String> {
     while !lines.is_empty() && text(&lines).chars().count() > MAX_CHARS {
         lines.pop();
     }
+    lines.extend(doing_line(&a.doing));
     (!lines.is_empty()).then(|| text(&lines))
 }
 

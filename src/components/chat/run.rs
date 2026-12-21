@@ -24,6 +24,8 @@ pub(super) struct RunCtx {
     pub(super) sub: Option<String>,
     /// The repo block the ask is about.
     pub(super) block: Option<String>,
+    /// The worker is Claude Code as it is; the session keeps it.
+    pub(super) plain: bool,
     /// What the chat bus needs to register this run's agent process (see `door::bus`).
     pub(super) bus: crate::door::bus::CallerCtx,
 }
@@ -132,6 +134,9 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
             tracing::warn!("could not record session: {e}");
         } else if ctx.bus.private && let Err(e) = sessions::mark_private(&id) {
             tracing::warn!("could not mark session private: {e}");
+        }
+        if ctx.plain && let Err(e) = sessions::mark_plain(&id) {
+            tracing::warn!("could not mark session plain: {e}");
         }
         crate::permit::belongs(&ctx.bus.root_job, &id);
         *seen = Some(id);

@@ -10,6 +10,7 @@ import { emitChatResult } from "./result";
 import { emptyTrace, traceOptions, traceReduce } from "./trace-pure";
 import { openHref } from "./home-ctx";
 import { runDo } from "./do-run";
+import { note } from "../intent/doing-pure";
 import { recordDismiss, recordPick } from "./home-log";
 import { runQuick, stationLog } from "../pack/actions";
 import type { Bag14 } from "./chat-bag";
@@ -48,6 +49,7 @@ export function chatOptions(s: Bag14) {
 
   /** A tap: a formula option fills the box with the station's script (no model) and the person presses Send; a quick action writes its brief and refines. */
   const pickOption = async (o: HomeOption) => {
+    note("action", `the suggestion "${o.label}"`);
     if (o.logId) {
       // The slot among the three on screen; absent when the tapped row is not one of the ranked options (the "/" menu, a detail's rows).
       const slot = scored?.findIndex((x) => x.key === o.key) ?? -1;

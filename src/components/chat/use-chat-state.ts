@@ -32,6 +32,7 @@ import { useTurn } from "../turn/use-turn";
 import { useWorkingContext } from "./context";
 import { warmCards } from "./chat-cards";
 import { whenIdle } from "@/lib/idle";
+import { droppedDraft, note } from "../intent/doing-pure";
 import type { useGear } from "../gear/content";
 import type { Locale } from "@/components/local/config";
 import type { ReadItem } from "../pack/types";
@@ -153,6 +154,8 @@ export function useChatState(props: ChatProps) {
   const carry = useRef<{ dept: string; route: string | null } | null>(null);
   /** The composer's text, for a held task's Submit. */
   const draft = useRef("");
+  /** The most the box held since it was last empty: a draft taken back letter by letter is still one attempt. */
+  const longest = useRef("");
   /** What the box remembers while a first message is written: the options picked, the details passed over, the free text asked. */
   const hintState = useRef<HintState>(EMPTY_HINT_STATE);
   /** The options under the box while it asks for a detail (the composer reports them), and how the rows reach back into it. */
@@ -160,6 +163,9 @@ export function useChatState(props: ChatProps) {
   const intentControl = useRef<IntentControl | null>(null);
   const detectRef = useRef<ReturnType<typeof detectSources> | null>(null);
   const onDraft = useCallback((text: string) => {
+    const left = droppedDraft(longest.current, text);
+    if (left) note("dropped", left);
+    longest.current = !text.trim() ? "" : text.length > longest.current.length ? text : longest.current;
     draft.current = text;
     setBoxHas(text.trim().length > 0);
     // An empty box starts the message again: nothing picked, nothing passed over.
@@ -251,7 +257,7 @@ export function useChatState(props: ChatProps) {
   const editAt = useRef<number | null>(null);
   return {
     lang, resume, seatOpen, resumeTitle, prompt, task, late, isAr, t, router, inApp, pack, setPack, ctx, health, turn,
-    messages, setMessages, messagesRef, boxHas, setBoxHas, teamRef, awareIn, startIn, flags, readAskFirst, starter,
+    messages, setMessages, messagesRef, longest, boxHas, setBoxHas, teamRef, awareIn, startIn, flags, readAskFirst, starter,
     startView, cardAt, startRequest, startGear, autoStart, filing, setFiling, session, setSession, firstScores,
     setFirstScores, splitOpen, setSplitOpen, firstDept, setFirstDept, splitOk, setSplitOk, targetRows, ready,
     cmdData, resumed, setResumed, jobId, setJobId, speakReplies, fill, setFill, boardAll, setBoardAll, board,

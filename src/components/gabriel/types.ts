@@ -15,7 +15,11 @@ task: AwareTask | null,
 /**
  * A sprint task the message seems to be about.
  */
-related: AwareTask | null, team: AwareTeam | null, };
+related: AwareTask | null, team: AwareTeam | null, 
+/**
+ * What the person was just doing in Kun, oldest first: screens, choices, settings, attempts they dropped.
+ */
+doing: Array<string>, };
 
 /**
  * The sprint line's facts.

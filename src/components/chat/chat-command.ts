@@ -12,6 +12,7 @@ import { doorStatus } from "../door/actions";
 import { imageBlockedLine, imageSeat, namedUnready, notReadyLines, targetLabel } from "./ready-pure";
 import { refreshReady } from "./use-ready";
 import { runState } from "./actions";
+import { note } from "../intent/doing-pure";
 import { shortTitle } from "./block-name";
 import type { Bag18 } from "./chat-bag";
 
@@ -103,6 +104,7 @@ export function chatCommand(s: Bag18) {
   };
   /** The chat commands. Each reads what it needs through the existing actions; none runs a model except the tool commands and `/ask`. */
   const runCommand = async (cmd: ParsedCommand, typed: string, before?: Message[], dirs: string[] = []) => {
+    note("action", `/${cmd.name}`);
     const withModels = cmd.name === "model" || cmd.name === "effort";
     const snap = await cmdData.load(withModels);
     const current = readTarget();

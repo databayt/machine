@@ -20,15 +20,15 @@ use crate::{
 
 use super::class::{class_formula, moves_to_claude, private_allowed, raise_class, refine_allowed, run_class};
 use super::clean::{CLEAN_MAX_CHARS, clean_allowed, clean_guard, clean_prompt};
-use super::code::{code_cwd, code_env, code_extras, code_note, databayt_url};
+use super::code::{code_cwd, code_env, code_extras, databayt_url};
 use super::extras::{MAX_EXTRA_PAIRS, brain_extras, job_extras, tagged_dirs, task_extras, task_setup};
 use super::fallback::{Cause, fallback_reason, hop_notice, ladder, ladder_after, ladder_failure};
 use super::focus::{focus_block_path, focus_line};
-use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_moved, private_refusal, private_waits, refine_refusal};
+use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_moved, private_refusal, private_waits, refine_refusal, repo_absent};
 use super::pick::{RunOverride, clean_pick, model_flags, pick_driver, policy_model, run_state_of};
 use super::prompt::{HANDOFF_MAX_BYTES, aware_for, context_line, handoff_block, hook_installed, task_prompt, wants_route_line, with_aware, with_context, with_handoff, with_preface, with_route_line, with_suffix};
 use super::refine::{QUICK_SECS, REFINE_SECS, quick_prompt, refine_job_id, refine_prompt, refined_text};
-use super::repo::{blocks_from_index, validate_repo};
+use super::repo::{blocks_from_index, repo_or_absent, validate_repo};
 use super::run::{Gate, should_fall_back};
 use super::running::{build_job, cancel, register, session_title, title_from, valid_job_id};
 use super::session::{department_for, same_agent};
@@ -1142,7 +1142,6 @@ fn a_code_run_keeps_the_brain_not_the_deny_settings_and_loads_added_claude_md() 
     // The driver lets both through.
     let job = build_job("j", DriverKind::Claude, "hi".into(), ".".into(), None, extras, env).unwrap();
     assert!(driver::args_for(&job).is_ok());
-    assert_eq!(code_note("hogwarts"), "Note: في المستودع hogwarts \u{2014} in repo hogwarts");
 }
 
 #[test]
@@ -1192,19 +1191,37 @@ fn a_teammate_may_run_only_in_a_repo_the_profile_lists() {
     // The engine machine is not limited by its list.
     p.access.engine = true;
     assert_eq!(validate_repo(Some("mkan"), root.path(), &p).unwrap().as_deref(), Some("mkan"));
+    // A folder that is not here costs the run that folder, never the message; a name off the menu is still refused.
+    std::fs::remove_dir_all(root.path().join("mkan")).unwrap();
+    assert_eq!(repo_or_absent(Some("mkan"), root.path(), &p).unwrap(), (None, Some("mkan".to_owned())));
+    assert_eq!(repo_or_absent(Some("kun"), root.path(), &p).unwrap().1.is_none(), root.path().join("kun").is_dir());
+    assert!(matches!(repo_or_absent(Some("secret"), root.path(), &p), Err(ChatError::BadRepo)));
+    p.access.engine = false;
+    assert!(matches!(repo_or_absent(Some("mkan"), root.path(), &p), Err(ChatError::RepoNotAllowed(_))));
+}
+
+#[test]
+fn claude_code_as_it_is_takes_no_agent_model_or_effort_from_the_department() {
+    let route = || ["--agent", "producer", "--model", "opus", "--effort", "high"].map(str::to_owned).to_vec();
+    let plain = RunOverride { plain: true, ..RunOverride::default() };
+    assert!(model_flags(DriverKind::Claude, route(), false, &plain).is_empty());
+    assert_eq!(model_flags(DriverKind::Claude, route(), false, &RunOverride::default()), route());
+    // What the person picked for this chat still holds.
+    let pick = RunPick { driver: Some(DriverKind::Claude), model: Some("sonnet".into()), effort: Some("low".into()) };
+    assert_eq!(model_flags(DriverKind::Claude, route(), false, &RunOverride { pick: Some(pick), ..plain }), ["--model", "sonnet", "--effort", "low"]);
 }
 
 #[test]
 fn the_department_note_names_a_move_or_a_refusal_in_one_paragraph() {
     // Nothing moved: no note.
-    assert_eq!(dept_note("sales", None, "sales"), None);
-    assert_eq!(dept_note("sales", Some("sales"), "sales"), None);
+    assert_eq!(dept_note("sales", None, "sales", false), None);
+    assert_eq!(dept_note("sales", Some("sales"), "sales", false), None);
     // The gate moved the request.
-    let moved = dept_note("sales", Some("video"), "video").unwrap();
-    assert_eq!(moved, "Note: moved to video \u{2014} the request reads as video work. نُقل الطلب إلى video.");
+    let moved = dept_note("sales", Some("video"), "video", false).unwrap();
+    assert_eq!(moved, "Note: moved to video, because the request reads as video work.");
     // The profile lacked the pick, so the selected one stays.
-    let refused = dept_note("sales", Some("tech"), "sales").unwrap();
-    assert_eq!(refused, "Note: tech isn't in your profile \u{2014} using sales. القسم tech ليس في ملفك؛ استُخدم sales.");
+    let refused = dept_note("sales", Some("tech"), "sales", false).unwrap();
+    assert_eq!(refused, "Note: tech isn't in your profile, so sales is used.");
     for n in [&moved, &refused] {
         assert!(n.starts_with("Note: ") && !n.contains("\n\n"), "{n}");
     }
@@ -1212,15 +1229,15 @@ fn the_department_note_names_a_move_or_a_refusal_in_one_paragraph() {
 
 #[test]
 fn only_one_note_paragraph_leads_a_first_turn() {
-    let code = || Some(code_note("kun"));
+    let gone = || Some(repo_absent("kun", false));
     let still = || Some("Note: this session stays on x.".to_owned());
     // No department note: the old events, one each.
-    assert_eq!(lead_notes(None, code(), still()), [code_note("kun"), "Note: this session stays on x.".to_owned()]);
+    assert_eq!(lead_notes(None, gone(), still()), [repo_absent("kun", false), "Note: this session stays on x.".to_owned()]);
     assert_eq!(lead_notes(None, None, None), Vec::<String>::new());
     // With one, everything folds into a single Note paragraph.
-    let one = lead_notes(Some("Note: moved.".into()), code(), still());
+    let one = lead_notes(Some("Note: moved.".into()), gone(), still());
     assert_eq!(one.len(), 1);
-    assert!(one[0].starts_with("Note: moved. في المستودع kun") && one[0].ends_with("this session stays on x."));
+    assert!(one[0].starts_with("Note: moved. the kun folder") && one[0].ends_with("this session stays on x."));
     assert_eq!(one[0].matches("Note: ").count(), 1);
     assert!(!one[0].contains("\n\n"));
 }
@@ -1280,7 +1297,6 @@ fn the_route_event_reports_what_the_run_was_set_to() {
         timeout: None,
         permission: PermissionMode::Plan,
         suffix: String::new(),
-        code_repo: None,
         lane: Some("judge".into()),
         brain: Brain::Claude,
     };

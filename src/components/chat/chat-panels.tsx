@@ -28,7 +28,7 @@ export function chatPanels(s: Bag21) {
   const {
     lang, ctx, health, send, working, busy, onStageRef, setSettingsOpen, filmRef, openStage, gear, settingsOpen,
     toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
-    loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
+    longest, loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
     liveProps, queue, session, task, stageChat, say, setFill, fillN, pack,
   } = s;
@@ -96,7 +96,10 @@ export function chatPanels(s: Bag21) {
   const composerBase: ComposerBase = {
     settings: settingsProp,
     lang,
-    onSend: (text, source, dirs) => void submitText(text, source, dirs),
+    onSend: (text, source, dirs) => {
+      longest.current = ""; // a sent message empties the box too: it is not an attempt left behind
+      void submitText(text, source, dirs);
+    },
     canSend,
     onStop: stopJob,
     busy,

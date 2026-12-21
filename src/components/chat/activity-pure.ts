@@ -68,8 +68,9 @@ export function statusDetail(seconds: number, tokens: number | null, isAr: boole
 
 /** A leading `Note: …` paragraph (the fallback notice) split from the answer: `{ note, rest }`. */
 export function splitNote(text: string): { note: string | null; rest: string } {
-  if (!text.startsWith("Note: ")) return { note: null, rest: text }
+  const head = ["Note: ", "ملاحظة: "].find((h) => text.startsWith(h))
+  if (!head) return { note: null, rest: text }
   const i = text.indexOf("\n\n")
-  const note = (i < 0 ? text : text.slice(0, i)).slice(6).trim()
+  const note = (i < 0 ? text : text.slice(0, i)).slice(head.length).trim()
   return { note: note || null, rest: i < 0 ? "" : text.slice(i + 2).trimStart() }
 }

@@ -63,6 +63,7 @@ async fn ask<R: Runtime>(
     thread: Option<String>,
     permission: Option<String>,
     pay: Option<String>,
+    plain: Option<bool>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     let arabic = crate::permit::is_arabic(&prompt);
@@ -92,6 +93,7 @@ async fn ask<R: Runtime>(
         thread,
         permission,
         pay,
+        plain,
         channel,
     )
     .await;

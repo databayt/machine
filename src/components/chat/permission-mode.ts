@@ -1,6 +1,7 @@
 // chat — the mode of the chat on screen: what shift+tab set, until another chat opens. Null means Settings'. With listeners, so the line
 // beside the selects (mode-line.tsx) always says what the next message is sent with.
 import { runState } from "./actions"
+import { note } from "../intent/doing-pure"
 import { chatLong, setChatLong } from "./chat-long"
 import { chatPay, clearChatPay, setChatPay } from "./chat-pay"
 import { type Mode, type Offer, nextStop, startMode, stopOf } from "./permission-pure"
@@ -10,6 +11,7 @@ const heard = new Set<() => void>()
 const put = (next: Mode | null): void => {
   if (next === mode) return
   mode = next
+  if (next) note("choice", `mode: ${next}`)
   heard.forEach((f) => f())
 }
 

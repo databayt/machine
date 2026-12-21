@@ -17,6 +17,7 @@ use super::{
     lanes::{IntentLane, Lane, LaneTable, apply_route, eligible, nameable, plan_only_if_asked},
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
+    notes::{with_notes, with_typed},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
     formula::is_short,
     refs::{already_formula, parse_refined, row_title, split_references},
@@ -28,6 +29,7 @@ use crate::{
     intent::{
         fold::{Folded, js_round, words_of},
         read::{Gate, TaskSpec},
+        question::is_question,
         slots::Seen,
         Reading, Request,
     },
@@ -70,6 +72,20 @@ fn live_slots(i: &PrepareInput, texts: [&str; 2]) -> Vec<String> {
 fn named_lane<'a>(table: &'a LaneTable, replies: Option<&Replies>) -> Option<&'a Lane> {
     let reply = replies?.intent.as_ref().filter(|r| r.ok && r.op == "intent")?;
     table.by_id(reply.intent.as_deref()?)
+}
+
+/// The person writes Arabic: the app is in Arabic, or the words are.
+fn arabic(i: &PrepareInput, body: &str) -> bool {
+    i.lang == "ar" || body.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c))
+}
+
+/// A department only the learned reader named, with no formula to run there, moves nobody: the request stays where the person is.
+/// It still moves from a department whose data is its own to a private one, since that only makes the run safer.
+fn stay_when_unsure(gate: &mut Gate, selected: &str, route: Option<&String>, deps: &impl Deps) {
+    let unsure = gate.formula.is_none() && gate.used_dept != selected && gate.why.iter().map(String::as_str).eq(["learned"]);
+    if unsure && (deps.owns_data(&gate.used_dept) || !deps.owns_data(selected)) {
+        *gate = Gate { dept: None, used_dept: selected.to_owned(), route: route.cloned(), mode: None, agent: None, lane: None, sub: None, ..gate.clone() };
+    }
 }
 
 /// The send, as far as it can go without the page: done, or what to ask first.
@@ -136,7 +152,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
             Plan::Done(o) => o,
             Plan::Ask(mut ask) => {
                 if let (Some(replies), Some(source)) = (&i.replies.front, source) {
-                    let ar = i.lang == "ar" || body.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c));
+                    let ar = arabic(i, body);
                     let ctx = Applying { gate: &gate, packs: &facts, original: body, has_refs: split.is_some(), ar, source, replies };
                     apply(&ctx, &mut |dept| read(dept, None).map(|r| whole(r.gate)), &mut |dept| !i.private && deps.owns_data(dept))
                 } else {
@@ -161,6 +177,11 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 (gate, brief, front) = (*g, None, FrontOut::Split { note });
             }
         }
+        // A question is answered: it never starts a formula that does something.
+        if is_question(body) && packs.iter().flat_map(|p| &p.formulas).any(|f| gate.formula.as_deref() == Some(&f.id) && f.acts()) {
+            gate.formula = None;
+        }
+        stay_when_unsure(&mut gate, &i.selected_dept, i.route.as_ref(), deps);
         if nameable(body, &gate) {
             lane_scores = table.scores(&gate.corrected, &gate.used_dept);
         }
@@ -205,7 +226,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                     apply_route(&mut gate, lane, own_pack, i.route_picked);
                     plan_only_if_asked(&mut gate, own_pack, i.route_picked);
                 }
-                intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack, &deps.lane_models()) });
+                intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack, &deps.lane_models(), arranges) });
             }
             let flow = lane.filter(|_| arranges).map(|l| l.flow.as_slice()).unwrap_or_default();
             // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in
@@ -219,6 +240,10 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 // A brief that is already a formula goes as it is; the lane's lines follow it.
                 let lines = flow_lines(flow);
                 format!("{text}{block}{}{lines}", if lines.is_empty() { "" } else { "\n\n" })
+            } else if arranges {
+                // No formula matched: the words and a few notes, never a form.
+                let (g, tf) = (GateFacts::from(&gate), TaskFacts::from(&settled));
+                format!("{}{block}", with_notes(&text, &g, Some(&tf), flow, arabic(i, body)))
             } else {
                 let (g, tf) = (GateFacts { corrected: text, ..GateFacts::from(&gate) }, TaskFacts::from(&settled));
                 let rows: Vec<String> = split.as_ref().map(|s| s.rows.clone()).unwrap_or_default();
@@ -232,11 +257,14 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
             // An answer or the split card: no agent runs, so nothing is refined or enhanced. The ledger still keeps the words.
             prompt = format!("{}{block}", gate.corrected);
         }
+        prompt = with_typed(prompt, body, &gate.corrected, arabic(i, body));
         settled
     } else {
         // A filled formula keeps its own words (the block is already in it); a reply is corrected.
         if already_formula(&i.raw) {
             prompt.clone_from(&i.raw);
+        } else {
+            prompt = with_typed(prompt, body, &gate.corrected, arabic(i, body));
         }
         gate = Gate { dept: None, used_dept: i.selected_dept.clone(), route: i.route.clone(), mode: None, agent: None, lane: None, skills: Vec::new(), ..gate };
         // A reply or a filled formula is not a new task: no category, no assumptions (they would only be noise on the ledger).

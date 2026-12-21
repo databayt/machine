@@ -109,7 +109,3 @@ pub(super) fn code_env() -> Vec<(String, String)> {
     vec![(ADDITIONAL_CLAUDE_MD.to_owned(), "1".to_owned())]
 }
 
-/// The line a code-mode turn opens with, in the note's slot: where it is running.
-pub(super) fn code_note(repo: &str) -> String {
-    format!("Note: في المستودع {repo} \u{2014} in repo {repo}")
-}

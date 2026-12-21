@@ -106,13 +106,13 @@ fn a_missing_or_bad_table_has_no_lanes() {
 #[test]
 fn a_choice_carries_the_engine_lane_and_only_a_route_the_pack_has() {
     let pack = gate_pack("tech");
-    let choices = LANES.choices(Some(&pack), &LaneModels::new());
+    let choices = LANES.choices(Some(&pack), &LaneModels::new(), false);
     let of = |id: &str| choices.iter().find(|c| c.id == id).unwrap().clone();
     assert_eq!(choices.len(), 11);
     assert_eq!((of("research").model.as_deref(), of("research").effort.as_deref()), (Some("sonnet"), Some("low")));
     assert_eq!((of("fix").route.as_deref(), of("fix").mode.as_deref()), (Some("do"), Some("auto")));
     assert_eq!((of("fix").en.as_str(), of("fix").ar.as_str()), ("Fix", "إصلاح"));
-    assert!(LANES.choices(None, &LaneModels::new()).iter().all(|c| c.route.is_none() && c.mode.is_none()));
+    assert!(LANES.choices(None, &LaneModels::new(), false).iter().all(|c| c.route.is_none() && c.mode.is_none()));
 }
 
 #[test]
@@ -161,19 +161,19 @@ fn a_good_table_is_read_with_the_engine_lanes_beside_it() {
     std::fs::write(kun.path().join("departments/_shared/intents.json"), include_str!("intents.fixture.json")).unwrap();
     std::fs::write(kun.path().join(".claude/engine.json"), r#"{"lanes":{"research":{"model":"sonnet","effort":"low"}}}"#).unwrap();
     let t = crate::gate::queries::lanes_in(kun.path());
-    let ask = t.choices(None, &LaneModels::new()).into_iter().find(|c| c.id == "ask").unwrap();
+    let ask = t.choices(None, &LaneModels::new(), false).into_iter().find(|c| c.id == "ask").unwrap();
     assert_eq!((t.lanes.len(), ask.model.as_deref(), ask.effort.as_deref()), (11, Some("sonnet"), Some("low")));
 }
 
 #[test]
 fn what_the_person_chose_for_a_lane_stands_over_kuns_and_only_there() {
-    let plain = LANES.choices(None, &LaneModels::new());
+    let plain = LANES.choices(None, &LaneModels::new(), false);
     let own = LaneModels::from([
         ("fix".to_owned(), LaneModel { model: Some(LaneModelName::Sonnet), effort: Some(LaneEffort::Low) }),
         ("ask".to_owned(), LaneModel { model: None, effort: Some(LaneEffort::High) }),
         ("no-such-lane".to_owned(), LaneModel { model: Some(LaneModelName::Haiku), effort: None }),
     ]);
-    let mine = LANES.choices(None, &own);
+    let mine = LANES.choices(None, &own, false);
     assert_eq!(mine.len(), plain.len());
     for (a, b) in plain.iter().zip(&mine) {
         match b.id.as_str() {

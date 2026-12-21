@@ -57,6 +57,7 @@ pub fn upsert_in(
                 sub: sub.and_then(clean_keyword),
                 block: block.and_then(clean_keyword),
                 private: false,
+                plain: false,
                 created_at: at,
                 updated_at: at,
             };
@@ -73,14 +74,33 @@ pub fn upsert_in(
 /// # Errors
 /// On a bad id, an unknown id, or a file failure.
 pub fn mark_private_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
+    mark_in(dir, id, |s| &mut s.private)
+}
+
+/// Marks the session as Claude Code's own: a later turn of it never becomes a department lead's.
+///
+/// # Errors
+/// On a bad id, an unknown id, or a file failure.
+pub fn mark_plain_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
+    mark_in(dir, id, |s| &mut s.plain)
+}
+
+/// [`mark_plain_in`] on the app's own folder.
+///
+/// # Errors
+/// See [`mark_plain_in`].
+pub fn mark_plain(id: &str) -> Result<(), SessionsError> {
+    mark_plain_in(&machine_dir()?, id)
+}
+
+fn mark_in(dir: &Path, id: &str, flag: impl Fn(&mut Session) -> &mut bool) -> Result<(), SessionsError> {
     if !valid_id(id) {
         return Err(SessionsError::BadId);
     }
     locked(|| {
         let mut all = read(dir)?;
         let s = all.iter_mut().find(|s| s.id == id).ok_or(SessionsError::NotFound)?;
-        if !s.private {
-            s.private = true;
+        if !std::mem::replace(flag(s), true) {
             write(dir, all)?;
         }
         Ok(())

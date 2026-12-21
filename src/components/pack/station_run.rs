@@ -100,13 +100,22 @@ pub async fn questions(
     parse_questions(&out)
 }
 
+/// A question that would start a formula which does something: it is answered instead. A formula that only reads may take one.
+fn starts_work(dept: &str, id: &str, text: &str) -> bool {
+    crate::intent::question::is_question(text)
+        && crate::pack::kun_dir().is_ok_and(|kun| crate::gate::formulas_of(&kun, dept).iter().any(|f| f.id == id && f.acts()))
+}
+
 /// Typed text to a formula. Never fails: a failure is "no match".
 pub async fn match_text(dept: &str, text: &str, repo: Option<&str>, focus: &StationFocus) -> Match {
     let Ok(Some(args)) = match_args(dept, text, repo, focus) else {
         return Match::default();
     };
     match run_station(args, MATCH_TIMEOUT).await {
-        Ok(out) => parse_match(&out),
+        Ok(out) => {
+            let m = parse_match(&out);
+            if m.id.as_deref().is_some_and(|id| starts_work(m.dept.as_deref().unwrap_or(dept), id, text)) { Match { read: m.read, ..Match::default() } } else { m }
+        }
         Err(e) => {
             tracing::warn!("station match: {e}");
             Match::default()

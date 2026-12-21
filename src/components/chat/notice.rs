@@ -21,6 +21,15 @@ pub(super) fn private_moved(asked: DriverKind, arabic: bool) -> String {
     }
 }
 
+/// The line when the chosen repo's folder is not on this computer: the run goes on without it.
+pub(super) fn repo_absent(repo: &str, arabic: bool) -> String {
+    if arabic {
+        format!("ملاحظة: مجلد {repo} ليس على هذا الجهاز بعد، لذلك أعمل من دون ملفاته. اختره من قائمة المستودعات لتنزيله.")
+    } else {
+        format!("Note: the {repo} folder is not on this computer yet, so I work without its files. Pick it in the repo menu to download it.")
+    }
+}
+
 /// The end line of a private run whose Claude was unavailable: it waits, it does not move to a free model.
 pub(super) fn private_waits(why: &Unavailable, arabic: bool) -> String {
     let reason = reason_text(why, arabic);
@@ -64,28 +73,32 @@ pub(super) fn fallback_stop(policy: FallbackPolicy, why: &Unavailable, ready: &[
 /// the person's department, `requested` the gate's pick, `used` the one the run gets (the pick, unless the
 /// profile lacks it). `None` when nothing moved. It starts with `Note: ` and is one paragraph, so the chat
 /// shows it as the message's note.
-pub(super) fn dept_note(selected: &str, requested: Option<&str>, used: &str) -> Option<String> {
+pub(super) fn dept_note(selected: &str, requested: Option<&str>, used: &str, arabic: bool) -> Option<String> {
     match requested {
-        Some(r) if r == used && used != selected => Some(format!(
-            "Note: moved to {used} — the request reads as {used} work. نُقل الطلب إلى {used}."
-        )),
-        Some(r) if r != used => Some(format!(
-            "Note: {r} isn't in your profile — using {used}. القسم {r} ليس في ملفك؛ استُخدم {used}."
-        )),
+        Some(r) if r == used && used != selected => Some(if arabic {
+            format!("ملاحظة: نُقل الطلب إلى {used} لأنه من عمله.")
+        } else {
+            format!("Note: moved to {used}, because the request reads as {used} work.")
+        }),
+        Some(r) if r != used => Some(if arabic {
+            format!("ملاحظة: القسم {r} ليس في ملفك، لذلك استُخدم {used}.")
+        } else {
+            format!("Note: {r} isn't in your profile, so {used} is used.")
+        }),
         _ => None,
     }
 }
 
 /// The leading text events of a run. Only one `Note: ` paragraph is recognised by the chat, so when the
-/// department note is present the code line and the fallback notice join it (separated by a space);
+/// department note is present the missing repo's line and the fallback notice join it (separated by a space);
 /// without it they go out as before, one event each.
-pub(super) fn lead_notes(dept: Option<String>, code: Option<String>, notice: Option<String>) -> Vec<String> {
+pub(super) fn lead_notes(dept: Option<String>, absent: Option<String>, notice: Option<String>) -> Vec<String> {
     let Some(mut first) = dept else {
-        return code.into_iter().chain(notice).collect();
+        return absent.into_iter().chain(notice).collect();
     };
-    for more in code.into_iter().chain(notice) {
+    for more in absent.into_iter().chain(notice) {
         first.push(' ');
-        first.push_str(more.strip_prefix("Note: ").unwrap_or(&more));
+        first.push_str(more.strip_prefix("Note: ").or_else(|| more.strip_prefix("ملاحظة: ")).unwrap_or(&more));
     }
     vec![first]
 }

@@ -152,7 +152,8 @@ impl LaneTable {
 
     /// Every lane as this department would run it; what the person chose for a lane (`own`) stands over kun's model and effort.
     #[must_use]
-    pub fn choices(&self, pack: Option<&GatePack>, own: &LaneModels) -> Vec<LaneChoice> {
+    /// `plain`: the work is Claude Code's own, not a department lead's, so only a model the person set for the lane counts.
+    pub fn choices(&self, pack: Option<&GatePack>, own: &LaneModels, plain: bool) -> Vec<LaneChoice> {
         self.lanes
             .iter()
             .map(|l| {
@@ -164,8 +165,8 @@ impl LaneTable {
                     ar: l.ar.clone(),
                     route: route.map(|r| r.id.clone()),
                     mode: route.map(|r| r.mode.clone()),
-                    model: mine.model.map(|m| m.alias().to_owned()).or_else(|| l.model.clone()),
-                    effort: mine.effort.map(|e| e.alias().to_owned()).or_else(|| l.effort.clone()),
+                    model: mine.model.map(|m| m.alias().to_owned()).or_else(|| l.model.clone().filter(|_| !plain)),
+                    effort: mine.effort.map(|e| e.alias().to_owned()).or_else(|| l.effort.clone().filter(|_| !plain)),
                 }
             })
             .collect()

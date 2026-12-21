@@ -10,6 +10,7 @@
 
 pub mod fold;
 pub mod options;
+pub mod question;
 pub mod questions;
 pub mod read;
 pub mod slots;

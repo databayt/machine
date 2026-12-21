@@ -12,6 +12,7 @@ pub mod formula;
 pub mod lanes;
 pub mod ledger;
 pub mod line;
+pub mod notes;
 pub mod pool;
 pub mod prepare;
 pub mod prepare_live;

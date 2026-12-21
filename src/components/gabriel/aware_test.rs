@@ -11,6 +11,7 @@ fn full() -> Aware {
         task: Some(task("databayt/hogwarts#517", Some("Quotes for the schools in their free month"), Some("2026-12-12"), false)),
         related: Some(task("databayt/hogwarts#516", Some("Daily follow-up list"), None, false)),
         team: Some(AwareTeam { lead: None, online: vec!["Aseel".into(), "Moutaz".into()] }),
+        doing: Vec::new(),
     }
 }
 
@@ -86,6 +87,7 @@ fn a_newline_or_heading_in_a_value_cannot_start_a_new_line() {
         task: Some(task("databayt/hogwarts#1", Some(evil), Some("2026-12-12\n- x"), false)),
         related: Some(task("databayt/hogwarts#2", Some(evil), None, false)),
         team: Some(AwareTeam { lead: Some(evil.into()), online: vec![evil.into(), "a\nb".into()] }),
+        doing: Vec::new(),
     };
     let text = render(&a).unwrap();
     for line in text.lines().skip(1) {
@@ -105,6 +107,7 @@ fn long_values_are_capped_and_whole_lines_drop_from_the_end() {
         task: Some(task("databayt/hogwarts#517", Some(&long), None, false)),
         related: Some(task("databayt/hogwarts#516", Some(&long), None, false)),
         team: Some(AwareTeam { lead: Some(long.clone()), online: vec!["Aseel".into()] }),
+        doing: Vec::new(),
     };
     let text = render(&a).unwrap();
     assert!(text.chars().count() <= MAX_CHARS, "{}", text.chars().count());
@@ -196,4 +199,21 @@ fn the_runs_department_stands_in_when_the_page_named_none_so_the_lead_still_show
     assert_eq!(render(&with_lead(Aware::default(), Some("Ali Aseel".into()))), None);
     // The page's own department is kept.
     assert_eq!(with_dept(Aware { dept: "marketing".into(), ..Aware::default() }, "sales").dept, "marketing");
+}
+
+#[test]
+fn what_the_person_was_doing_is_one_line_and_never_a_request() {
+    let a = Aware { doing: vec!["was on issues".into(), "started and left: write to\nthe school".into(), " ".into()], ..Aware::default() };
+    let text = render(&a).unwrap();
+    assert_eq!(text.lines().count(), 2);
+    assert!(text.ends_with("was on issues; started and left: write to the school") && text.contains("not a request"), "{text}");
+    let many = Aware { doing: (0..40).map(|i| format!("{i} {}", "x".repeat(400))).collect(), ..Aware::default() };
+    let text = render(&many).unwrap();
+    assert!(text.chars().count() < 700 && !text.contains("33 x") && text.contains("39 x"), "{text}");
+}
+
+#[test]
+fn what_the_person_was_doing_never_pushes_the_company_lines_out() {
+    let with = Aware { doing: (0..6).map(|i| format!("{i} {}", "x".repeat(400))).collect(), ..full() };
+    assert!(render(&with).unwrap().starts_with(&render(&full()).unwrap()));
 }

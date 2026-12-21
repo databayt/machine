@@ -64,3 +64,11 @@ pub struct GateFormula {
     /// `## Task` ... with `{{slot}}` placeholders; the page fills the headings.
     pub body: String,
 }
+
+impl GateFormula {
+    /// It does something, going by its route: `plan` and `quick` read and propose.
+    #[must_use]
+    pub fn acts(&self) -> bool {
+        !matches!(self.route.as_deref(), Some("plan" | "quick"))
+    }
+}

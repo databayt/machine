@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { SHELL_TOP } from "./grid";
 import { isStage, itemName, MATHEMATICS_CHILDREN, STAGE, stageId, type NavNode, type ParentId } from "./nav";
 import { useNav } from "./use-nav";
+import { note } from "../intent/doing-pure";
 
 /**
  * The one sidebar of the app, in the menu's item style: six parents (Sessions, Plugins, Root,
@@ -35,6 +36,9 @@ export function AppSidebar({
   const isAr = lang === "ar";
   const t = tr(isAr);
   const nav = useNav(lang);
+  // Where the person was, for a chat they open next: the screen's name only, never what it shows.
+  const place = [nav.trail.parent, nav.trail.child].filter(Boolean).join(" › ");
+  useEffect(() => note("screen", place), [place]);
   const { inApp, engine, view, tree } = nav;
   const trail = current ? { parent: current, child: null, leaf: null } : nav.trail;
   const [health, setHealth] = useState<HealthReport | null>(null);

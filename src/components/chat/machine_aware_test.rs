@@ -109,39 +109,28 @@ fn whole_lines_are_dropped_from_the_end_not_the_instruction() {
 }
 
 #[test]
-fn setup_words_match_whole_english_words() {
-    for yes in ["please fix my install", "it is not working", "How do I sign in?", "I need to set up", "update the app", "my key is lost", "Error: ENOENT", "config"] {
-        assert!(setup_intent(yes), "{yes}");
+fn a_message_about_setting_up_carries_the_block() {
+    for yes in ["please fix my install", "How do I sign in?", "I need to set up", "config", "fix my login", "تثبيت كن", "إعداد الجهاز"] {
+        assert!(wants_machine_block(yes, "support", true), "{yes}");
     }
-    for no in ["is it already done", "the monkey ate a prefix", "fixture builder", "make a poster", "sales for readiness-free"] {
-        assert!(!setup_intent(no), "{no}");
+    for no in ["hey", "write a post", "the monkey ate a prefix", "fixture builder", "make a poster", "اكتب منشورا عن المدرسة"] {
+        assert!(!wants_machine_block(no, "support", true) && !wants_machine_block(no, "support", false), "{no}");
+    }
+    assert!(wants_machine_block("hey", " ", true), "a person with no department yet is new here");
+}
+
+#[test]
+fn ordinary_trouble_is_about_setting_up_only_on_a_computer_that_is_not_ready() {
+    for maybe in ["it is not working", "update the app", "my key is lost", "Error: ENOENT", "أريد تحديث التطبيق", "الجهاز لا يعمل", "أين المفتاح"] {
+        assert!(wants_machine_block(maybe, "support", false), "{maybe}");
+        assert!(!wants_machine_block(maybe, "support", true), "{maybe}");
     }
 }
 
 #[test]
-fn arabic_setup_words_match_by_substring() {
-    for yes in ["أريد تحديث التطبيق", "مشكلة في التثبيت", "تثبيت كن", "إعداد الجهاز", "الجهاز لا يعمل", "غيّر قسمي", "أين المفتاح"] {
-        assert!(setup_intent(yes), "{yes}");
-    }
-    assert!(!setup_intent("اكتب منشورا عن المدرسة"));
-}
-
-#[test]
-fn the_block_is_wanted_by_a_newcomer_or_a_setup_question() {
-    assert!(wants_machine_block("write a post", true));
-    assert!(wants_machine_block("fix my login", false));
-    assert!(!wants_machine_block("write a post", false));
-}
-
-#[test]
-fn a_newcomer_has_a_red_or_orange_card_or_no_department() {
-    let green = vec![card("claude", CardLevel::Green), card("codex", CardLevel::Unknown)];
-    assert!(!newcomer(&green, "support"));
-    assert!(newcomer(&green, ""));
-    assert!(newcomer(&green, "  "));
-    assert!(newcomer(&[card("a", CardLevel::Orange)], "support"));
-    assert!(newcomer(&[card("a", CardLevel::Red)], "support"));
-    assert!(!newcomer(&[], "support"));
+fn a_red_or_orange_card_is_not_ready() {
+    assert!(is_ready(&[card("claude", CardLevel::Green), card("codex", CardLevel::Unknown)]) && is_ready(&[]));
+    assert!(!is_ready(&[card("a", CardLevel::Orange)]) && !is_ready(&[card("a", CardLevel::Red)]));
 }
 
 #[test]

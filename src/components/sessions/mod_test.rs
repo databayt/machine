@@ -99,6 +99,7 @@ fn newest_first() {
         sub: None,
         block: None,
         private: false,
+        plain: false,
         created_at: at,
         updated_at: at,
     };
@@ -321,6 +322,17 @@ fn a_session_marked_private_stays_private_on_every_later_touch() {
     assert!(!is_private_in(d.path(), "../bad"));
     assert!(matches!(mark_private_in(d.path(), "other"), Err(SessionsError::NotFound)));
     assert!(matches!(mark_private_in(d.path(), "../bad"), Err(SessionsError::BadId)));
+}
+
+#[test]
+fn a_chat_keeps_its_worker_and_a_terminal_session_is_claude_code_as_it_is() {
+    let d = tempfile::tempdir().unwrap();
+    upsert_in(d.path(), "p1", "t", "tech", None, DriverKind::Claude, None, None, None).unwrap();
+    assert!(!is_plain_in(d.path(), "p1"), "an older chat stays with its department's lead");
+    mark_plain_in(d.path(), "p1").unwrap();
+    upsert_in(d.path(), "p1", "t", "tech", None, DriverKind::Claude, None, None, None).unwrap();
+    assert!(is_plain_in(d.path(), "p1") && !is_private_in(d.path(), "p1"));
+    assert!(is_plain_in(d.path(), "began-in-a-terminal"));
 }
 
 #[test]

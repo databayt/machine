@@ -26,6 +26,15 @@ pub(crate) fn validate_repo(repo: Option<&str>, root: &Path, profile: &profile::
     }
 }
 
+/// [`validate_repo`], but a repo the person may use whose folder is not on this computer costs the run that folder, not the
+/// message: the second value names it.
+pub(super) fn repo_or_absent(repo: Option<&str>, root: &Path, profile: &profile::MachineProfile) -> Result<(Option<String>, Option<String>), ChatError> {
+    match (validate_repo(repo, root, profile), repo) {
+        (Err(ChatError::BadRepo), Some(name)) if repo_menu::on_menu(name) => Ok((None, Some(name.to_owned()))),
+        (found, _) => Ok((found?, None)),
+    }
+}
+
 /// The blocks of `repo` in kun's index (`{"blocks": {"<repo>": {"<block>": {"path": ..}}}}`), sorted by
 /// name. Anything missing or malformed yields an empty list. Pure.
 pub(super) fn blocks_from_index(json: &str, repo: &str) -> Vec<BlockEntry> {

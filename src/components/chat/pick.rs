@@ -47,6 +47,9 @@ pub(super) struct RunOverride {
     /// Folders the person tagged or attached (`ask`'s `dirs`, already checked): `--add-dir` for Claude. Every
     /// rung of the ladder keeps them; a bus child run never gets them.
     pub(super) dirs: Vec<PathBuf>,
+    /// The worker is Claude Code as the person has it: none of the department route's agent, model or effort. The route's
+    /// mode and what the person picked still hold.
+    pub(super) plain: bool,
 }
 
 impl RunOverride {
@@ -64,6 +67,7 @@ impl RunOverride {
 pub(super) fn model_flags(kind: DriverKind, flags: Vec<String>, free: bool, over: &RunOverride) -> Vec<String> {
     let pick = over.pick.as_ref().filter(|p| p.driver == Some(kind));
     if kind.claude_like() {
+        let flags = if over.plain { Vec::new() } else { flags };
         let flags = pack::with_override(flags, free, over.model.as_deref(), over.effort.as_deref());
         return pack::with_override(flags, free, pick.and_then(|p| p.model.as_deref()), pick.and_then(|p| p.effort.as_deref()));
     }

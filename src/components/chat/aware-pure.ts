@@ -23,7 +23,7 @@ export function awareOf(
   ctx: ChatCtx,
   login: string,
   at: Date,
-  o: { sprint?: BoardSprint | null; team?: TeamResponse | null; text?: string },
+  o: { sprint?: BoardSprint | null; team?: TeamResponse | null; text?: string; doing?: string[] },
 ): Aware | null {
   const a = awareness(ctx, login, at, o)
   const flag = (ref: string): boolean => o.sprint?.tasks.find((t) => t.issue === ref)?.private === false
@@ -31,8 +31,9 @@ export function awareOf(
   const related = a.related ? { ref: a.related.ref, title: flag(a.related.ref) ? a.related.title : null, due: null, private: !flag(a.related.ref) } : null
   const sprint = a.sprint
   const team = a.team && (a.team.lead || a.team.online.length) ? a.team : null
-  if (!sprint && !task && !related && !team) return null
-  return { dept: ctx.dept, sprint, task, related, team }
+  const doing = o.doing ?? []
+  if (!sprint && !task && !related && !team && !doing.length) return null
+  return { dept: ctx.dept, sprint, task, related, team, doing }
 }
 
 /** One line for the folded trace: what the snapshot held. */
@@ -42,5 +43,6 @@ export function awareLine(a: Aware, isAr: boolean): string {
   if (a.task) bits.push(isAr ? "مهمتك" : "your task")
   if (a.related) bits.push(isAr ? "مهمة قد تتعلق" : "a related task")
   if (a.team?.online.length) bits.push(isAr ? `${a.team.online.length} متصلون` : `${a.team.online.length} online`)
+  if (a.doing.length) bits.push(isAr ? "ما كنت تفعله" : "what you were doing")
   return bits.join(" · ")
 }

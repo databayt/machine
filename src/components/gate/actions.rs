@@ -120,7 +120,7 @@ async fn recent_traces() -> Result<Vec<RecentRun>, GateError> {
 /// `intent_lanes` — every intent lane with the model and effort kun's table gives it, before any choice of the person's.
 #[tauri::command]
 async fn intent_lanes() -> Result<Vec<LaneChoice>, GateError> {
-    off_thread(|| Ok(Live.lanes().choices(None, &LaneModels::new()))).await
+    off_thread(|| Ok(Live.lanes().choices(None, &LaneModels::new(), false))).await
 }
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other

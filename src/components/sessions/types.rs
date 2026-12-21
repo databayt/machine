@@ -32,6 +32,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(skip)]
     pub private: bool,
+    /// The chat's worker is Claude Code as it is, not a department's lead: every later turn keeps it. Absent for older sessions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(skip)]
+    pub plain: bool,
     #[ts(type = "number")]
     pub created_at: u64,
     #[ts(type = "number")]

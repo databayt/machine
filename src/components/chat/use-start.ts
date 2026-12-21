@@ -8,6 +8,7 @@ import { type Dispatch, type MutableRefObject, type SetStateAction, useEffect, u
 import type { Gear } from "../gear/content"
 import type { GateSource } from "../gate/types"
 import type { IntentPick } from "../intent/types"
+import { note } from "../intent/doing-pure"
 import { intentQuestions } from "../intent/actions"
 import type { StationFocus } from "../pack/types"
 import { fill as fillFormula, stationLog } from "../pack/actions"
@@ -116,6 +117,7 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
     lang: () => (inputs.current.isAr ? "ar" : "en"),
     showCard: (sentence) => {
       const p = inputs.current
+      note("action", `the request "${sentence}"`)
       p.draft.current = ""
       p.setBoxHas(false)
       cardAt.current = p.messages().length

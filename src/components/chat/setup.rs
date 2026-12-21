@@ -26,8 +26,6 @@ pub(super) struct RunSetup {
     pub(super) timeout: Option<u32>,
     pub(super) permission: PermissionMode,
     pub(super) suffix: String,
-    /// The repo this run is in as code mode (its folder is the clone), else none.
-    pub(super) code_repo: Option<String>,
     /// The engine lane of the route the turn runs as (shown in the `route` trace event).
     pub(super) lane: Option<String>,
     /// The model route this setup was made for: it is the climb's rung, not always the configured one.
@@ -97,10 +95,7 @@ pub(super) fn prepare_run(
         let names = repo.map_or_else(|| resolved.profile.repos.clone(), |r| vec![r.to_owned()]);
         // A repo that brings a department also brings its rules, skills and agents to the workspace folder.
         pack::guest::link_tools(&ws.dir, repo)?;
-        let mut env = profile::secret_env(&OsStore, resolved)?;
-        if repo.is_some_and(|r| pack::guest::department_of_repo(r).is_some()) {
-            env.extend(code_env());
-        }
+        let env = profile::secret_env(&OsStore, resolved)?;
         (
             ws.dir.display().to_string(),
             job_extras(kind, &names, &ws),
@@ -120,7 +115,8 @@ pub(super) fn prepare_run(
         )
     };
     let code_repo = code.as_ref().and(repo).map(str::to_owned);
-    if code_repo.is_some() {
+    // The rules of the repo the person chose load with the run, wherever it starts.
+    if code_repo.is_some() || (repo.is_some() && kind == DriverKind::Claude) {
         env.extend(code_env());
     }
     // The company brain, with or without a profile.
@@ -162,7 +158,6 @@ pub(super) fn prepare_run(
         timeout: meta.timeout_secs,
         permission,
         suffix,
-        code_repo,
         lane,
         brain,
     })

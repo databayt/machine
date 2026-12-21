@@ -27,6 +27,8 @@ export interface AskOptions {
   repo?: string | null
   /** Claude's permission mode: "plan" answers with a plan first. Anything else runs as auto. */
   mode?: "plan" | "auto" | null
+  /** Claude Code as the person has it, not the department's lead: no formula matched. Counts on a chat's first turn; the session keeps it. */
+  plain?: boolean
   /** One of the department pack's route ids (`PackInfo.routes`): permission mode, model, effort, agent and suffix. Wins over `mode`. */
   route?: string | null
   /**
@@ -80,7 +82,7 @@ export interface AskOptions {
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null, thread = null, permission = null, pay = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null, thread = null, permission = null, pay = null, plain = false }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -98,7 +100,7 @@ export async function ask(
   if (chosen?.model) model = null
   if (chosen?.effort) effort = null
   // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, permission, pay, thread: driver === "web" && thread ? thread : null, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, permission, pay, plain, thread: driver === "web" && thread ? thread : null, channel })
 }
 
 /**

@@ -23,12 +23,13 @@ const MAX_DETAIL: usize = 70;
 const MAX_ID: usize = 40;
 
 /// Words in a prompt that say the person is asking about setting up (English words whole, Arabic by substring).
-const WORDS: [&str; 19] = [
-    "setup", "install", "installing", "update", "updates", "config", "configure", "configuring", "fix", "error", "broken", "ready", "key", "keys", "login", "signin",
-    "department", "installation", "errors",
-];
-const PHRASES: [&[&str]; 4] = [&["set", "up"], &["not", "working"], &["sign", "in"], &["log", "in"]];
-const ARABIC: [&str; 10] = ["تحديث", "تثبيت", "إعداد", "اعداد", "ضبط", "مشكلة", "لا يعمل", "قسم", "مفتاح", "تسجيل الدخول"];
+const WORDS: [&str; 9] = ["setup", "install", "installing", "installation", "config", "configure", "configuring", "login", "signin"];
+const PHRASES: [&[&str]; 3] = [&["set", "up"], &["sign", "in"], &["log", "in"]];
+const ARABIC: [&str; 5] = ["تثبيت", "إعداد", "اعداد", "ضبط", "تسجيل الدخول"];
+/// Words that are about setting up only on a computer that is not ready: elsewhere "fix the error" is the work itself.
+const MAYBE: [&str; 10] = ["update", "updates", "fix", "error", "errors", "broken", "ready", "key", "keys", "department"];
+const MAYBE_PHRASES: [&[&str]; 1] = [&["not", "working"]];
+const MAYBE_ARABIC: [&str; 5] = ["تحديث", "مشكلة", "لا يعمل", "قسم", "مفتاح"];
 
 /// What the block is built from. Every part may be missing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -138,27 +139,23 @@ pub(super) fn render(f: &MachineFacts) -> Option<String> {
     (!lines.is_empty()).then(|| text(&lines))
 }
 
-/// Whether a prompt is about setting up the computer. Pure.
-#[must_use]
-pub(super) fn setup_intent(prompt: &str) -> bool {
+fn says(prompt: &str, words: &[&str], phrases: &[&[&str]], arabic: &[&str]) -> bool {
     let lower = prompt.to_lowercase();
-    if ARABIC.iter().any(|a| lower.contains(a)) {
-        return true;
-    }
-    let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    words.iter().any(|w| WORDS.contains(w)) || PHRASES.iter().any(|p| words.windows(p.len()).any(|w| w == *p))
+    let said: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    arabic.iter().any(|a| lower.contains(a)) || said.iter().any(|w| words.contains(w)) || phrases.iter().any(|p| said.windows(p.len()).any(|w| w == *p))
 }
 
-/// Whether a new chat carries the block: the person is a newcomer, or the message is about setup. Pure.
+/// Whether a new chat carries the block: the person has no department yet, or the message is about setting up. A computer that
+/// is not ready reads more words that way, but its red cards alone say nothing about the message. Pure.
 #[must_use]
-pub(super) fn wants_machine_block(prompt: &str, newcomer: bool) -> bool {
-    newcomer || setup_intent(prompt)
+pub(super) fn wants_machine_block(prompt: &str, department: &str, ready: bool) -> bool {
+    department.trim().is_empty() || says(prompt, &WORDS, &PHRASES, &ARABIC) || (!ready && says(prompt, &MAYBE, &MAYBE_PHRASES, &MAYBE_ARABIC))
 }
 
-/// A newcomer: some readiness card is red or orange, or the profile has no department yet. Pure.
+/// No readiness card is red or orange. Pure.
 #[must_use]
-pub(super) fn newcomer(cards: &[CardHealth], department: &str) -> bool {
-    department.trim().is_empty() || cards.iter().any(|c| matches!(c.level, CardLevel::Red | CardLevel::Orange))
+pub(super) fn is_ready(cards: &[CardHealth]) -> bool {
+    !cards.iter().any(|c| matches!(c.level, CardLevel::Red | CardLevel::Orange))
 }
 
 /// The block lives only in a new chat that is not a web seat's (a seat is a public site: it never sees the machine). Pure.
@@ -200,7 +197,7 @@ pub(super) async fn block_for(prompt: &str, has_seat: bool, is_new: bool, depart
     let (prompt, department, sub) = (prompt.to_owned(), department.to_owned(), sub.map(str::to_owned));
     tokio::task::spawn_blocking(move || {
         let snap = crate::setup::snapshot();
-        wants_machine_block(&prompt, newcomer(&snap.cards, &department)).then(|| render(&facts(&department, sub.as_deref(), snap))).flatten()
+        wants_machine_block(&prompt, &department, is_ready(&snap.cards)).then(|| render(&facts(&department, sub.as_deref(), snap))).flatten()
     })
     .await
     .ok()
