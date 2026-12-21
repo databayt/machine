@@ -371,6 +371,18 @@ fn words_past_the_phrase_and_the_picks_answer_the_free_text() {
 }
 
 #[test]
+fn a_figure_in_the_text_answers_the_slot_that_asks_for_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = index_in(dir.path(), &["tech", "sales"]);
+    assert_eq!(next_id(&req("quote a school"), &idx).as_deref(), Some("students"));
+    for text in ["quote a school 300", "300 students, quote a school", "عرض سعر لمدرسة ٣٠٠"] {
+        assert!(idx.read(&req(text)).unwrap().outcome.filled.contains(&"students".to_owned()), "{text}");
+    }
+    // A code that carries digits is no figure.
+    assert_eq!(next_id(&req("quote a school K7510"), &idx).as_deref(), Some("students"));
+}
+
+#[test]
 fn the_category_is_used_when_no_formula_matches() {
     let dir = tempfile::tempdir().unwrap();
     let idx = index_in(dir.path(), &["tech"]);

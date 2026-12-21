@@ -47,6 +47,12 @@ fn label_of(v: &Value, id: &str, ask: Option<&str>) -> Label {
     Label { en, ar }
 }
 
+/// "the number of students the school has", "the amount that arrived": a figure, not a name that carries one ("the issue number").
+fn asks_for_a_number(ask: &str) -> bool {
+    let ask = ask.to_lowercase();
+    ["the number of ", "how many ", "the amount "].iter().any(|s| ask.starts_with(s))
+}
+
 /// One slot of a formula header. Required: it has `ask` and neither `default` nor `context`. Optional: it has a
 /// `choice` list of two or more (one value is no choice). Anything else is computed from other slots or files and is never offered (None).
 fn slot_of(id: &str, v: &Value) -> Option<Slot> {
@@ -84,6 +90,7 @@ fn slot_of(id: &str, v: &Value) -> Option<Slot> {
         default,
         default_by_repo,
         context: present("context"),
+        number: ask.as_deref().is_some_and(asks_for_a_number),
     })
 }
 
@@ -151,5 +158,5 @@ pub fn formula_slots_in(kun: &Path, dept: &str) -> HashMap<String, Formula> {
 
 // ---- which are filled ----------------------------------------------------------------------------
 pub(super) fn slot_of_require(r: &super::read::Require) -> Slot {
-    Slot { id: r.id.clone(), required: true, label: Label { en: r.label_en.clone(), ar: r.label_ar.clone().unwrap_or_else(|| r.label_en.clone()) }, choices: Vec::new(), default: None, default_by_repo: BTreeMap::new(), context: false }
+    Slot { id: r.id.clone(), required: true, label: Label { en: r.label_en.clone(), ar: r.label_ar.clone().unwrap_or_else(|| r.label_en.clone()) }, choices: Vec::new(), default: None, default_by_repo: BTreeMap::new(), context: false, number: false }
 }

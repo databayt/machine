@@ -71,6 +71,8 @@ pub struct Slot {
     pub default_by_repo: BTreeMap<String, String>,
     /// The app fills it from its own context (`context`): never asked.
     pub context: bool,
+    /// It asks for a number ("the number of students"): any number in the text answers it.
+    pub number: bool,
 }
 
 /// What to ask next, as the page reads it.
