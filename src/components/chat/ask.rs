@@ -16,7 +16,7 @@ use crate::{
 };
 
 use super::class::{
-    class_formula, private_allowed, raise_class, run_class_in, started_task_is_private,
+    class_formula, moves_to_claude, private_allowed, raise_class, run_class_in, started_task_is_private,
 };
 use super::code::code_note;
 use super::blocked::{self, last_event, why_of};
@@ -24,7 +24,7 @@ use super::extras::tagged_dirs;
 use super::fallback::{Cause, climb};
 use super::machine_aware;
 use super::notice::{
-    dept_note, fallback_stop, is_arabic, lead_notes, private_waits, still_notice,
+    dept_note, fallback_stop, is_arabic, lead_notes, private_moved, private_waits, still_notice,
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
@@ -89,9 +89,6 @@ pub(super) async fn ask_turn(
         return Ok(());
     }
     let kind = if tool.is_some() { DriverKind::Claude } else { pick_driver(&resolved, driver, settings.driver) };
-    // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
-    let seat = web_seat(kind, seat.as_deref())?;
-    let thread = thread_of(thread, seat.is_some())?;
     // A later turn stays one for the data gate below even when its session cannot be resumed on this agent.
     let resumed = session.is_some();
     // A session that once cited private data stays private on every later run, resumable on this agent or not.
@@ -99,10 +96,28 @@ pub(super) async fn ask_turn(
         Some(id) => tokio::task::spawn_blocking(move || sessions::is_private(&id)).await.unwrap_or(true),
         None => false,
     };
-    let session = resumable(session, kind).await;
     let selected = profile::effective_department(&resolved.profile, &settings.department);
     let requested = department.clone().filter(|d| !d.is_empty());
     let department = department_for(&resolved.profile, &settings.department, department.as_deref());
+    // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
+    // from kun's files and the started task, never from a flag the webview sends.
+    if !valid_job_id(&job_id) {
+        return Err(ChatError::BadJobId);
+    }
+    let task_private = match task_id.as_deref() {
+        Some(id) => started_task_is_private(&resolved, &department, id).await,
+        None => false,
+    };
+    let class = raise_class(run_class_in(&department, class_formula(resumed, timing.formula.as_deref()), task_private).await?, cited_private || session_private);
+    let private = class == DataClass::Private;
+    // Another agent picked for private work gives way to the person's own Claude, with one line on the first turn.
+    let asked = kind;
+    let to_claude = moves_to_claude(asked, private, resolved.driver_locked);
+    let (kind, seat, thread) = if to_claude { (DriverKind::Claude, None, None) } else { (kind, seat, thread) };
+    // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
+    let seat = web_seat(kind, seat.as_deref())?;
+    let thread = thread_of(thread, seat.is_some())?;
+    let session = resumable(session, kind).await;
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
     let model = policy_model(settings.model_policy, model);
@@ -143,17 +158,6 @@ pub(super) async fn ask_turn(
     let (aware_block, memory_block) = opening_blocks(aware, kind, seat.is_some(), !resumed, settings.aware, &inputs.department, &inputs.resolved.profile.login, &prompt).await;
     // The machine block: a newcomer's chat, or one that asks about setup, knows what this computer lacks.
     let machine_block = machine_aware::block_for(&prompt, seat.is_some(), !resumed, &inputs.department, sub.as_deref()).await;
-    // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
-    // from kun's files and the started task, never from a flag the webview sends.
-    if !valid_job_id(&job_id) {
-        return Err(ChatError::BadJobId);
-    }
-    let task_private = match inputs.task_id.as_deref() {
-        Some(id) => started_task_is_private(&inputs.resolved, &inputs.department, id).await,
-        None => false,
-    };
-    let class = raise_class(run_class_in(&inputs.department, class_formula(resumed, timing.formula.as_deref()), task_private).await?, cited_private || session_private);
-    let private = class == DataClass::Private;
     let handoff = handoff_block(handoff.as_deref(), session.is_none(), kind, private);
     if private && !private_allowed(kind, configured, seat.is_some()) {
         let _ = channel.send(blocked::private_event(arabic));
@@ -196,7 +200,7 @@ pub(super) async fn ask_turn(
     if let Some(id) = &session {
         crate::permit::belongs(&job_id, id);
     }
-    let mut notice = sticky.map(|b| still_notice(b, arabic));
+    let mut notice = sticky.map(|b| still_notice(b, arabic)).or_else(|| (to_claude && !resumed).then(|| private_moved(asked, arabic)));
     let make_job = |setup: RunSetup| -> Result<Job, ChatError> {
         // A web seat gets the person's words and the one `Context:` line (names only: no local path,
         // no department preface or workspace context leaves the machine).

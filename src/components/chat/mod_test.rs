@@ -18,13 +18,13 @@ use crate::{
     brainstorm,
 };
 
-use super::class::{class_formula, private_allowed, raise_class, refine_allowed, run_class};
+use super::class::{class_formula, moves_to_claude, private_allowed, raise_class, refine_allowed, run_class};
 use super::clean::{CLEAN_MAX_CHARS, clean_allowed, clean_guard, clean_prompt};
 use super::code::{code_cwd, code_env, code_extras, code_note, databayt_url};
 use super::extras::{MAX_EXTRA_PAIRS, brain_extras, job_extras, tagged_dirs, task_extras, task_setup};
 use super::fallback::{Cause, fallback_reason, hop_notice, ladder, ladder_after, ladder_failure};
 use super::focus::{focus_block_path, focus_line};
-use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal, private_waits, refine_refusal};
+use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_moved, private_refusal, private_waits, refine_refusal};
 use super::pick::{RunOverride, clean_pick, model_flags, pick_driver, policy_model, run_state_of};
 use super::prompt::{HANDOFF_MAX_BYTES, aware_for, context_line, handoff_block, hook_installed, task_prompt, wants_route_line, with_aware, with_context, with_handoff, with_preface, with_route_line, with_suffix};
 use super::refine::{QUICK_SECS, REFINE_SECS, quick_prompt, refine_job_id, refine_prompt, refined_text};
@@ -752,6 +752,18 @@ fn private_runs_need_claude_on_the_claude_route_without_a_seat() {
 }
 
 #[test]
+fn private_work_asked_of_another_agent_goes_to_claude_unless_the_profile_fixes_the_agent() {
+    for other in [DriverKind::Codex, DriverKind::Agy, DriverKind::Opencode, DriverKind::Hermes, DriverKind::Web, DriverKind::Free] {
+        assert!(moves_to_claude(other, true, false), "{other:?}");
+        assert!(!moves_to_claude(other, false, false), "{other:?} may do its own work");
+        assert!(!moves_to_claude(other, true, true), "a fixed agent is refused, never swapped");
+    }
+    assert!(!moves_to_claude(DriverKind::Claude, true, false));
+    assert!(private_moved(DriverKind::Codex, false).starts_with("Note: ") && private_moved(DriverKind::Codex, false).contains("Codex"));
+    assert!(is_arabic(&private_moved(DriverKind::Codex, true)));
+}
+
+#[test]
 fn the_refusal_names_why_and_what_to_do_in_the_prompts_language() {
     assert_eq!(
         private_refusal(false),
@@ -1138,8 +1150,10 @@ fn another_driver_failing_leaves_a_ladder_without_itself_that_includes_claude() 
     let rungs = ladder_after(DriverKind::Codex, false, &[Brain::Nvidia], &[DriverKind::Claude, DriverKind::Codex, DriverKind::Opencode], &[seat("gemini", true)]);
     assert_eq!(
         rungs,
-        vec![Rung::Route(Brain::Nvidia), Rung::Agent(DriverKind::Claude), Rung::Agent(DriverKind::Opencode), Rung::Seat("gemini".into())]
+        vec![Rung::Agent(DriverKind::Claude), Rung::Route(Brain::Nvidia), Rung::Agent(DriverKind::Opencode), Rung::Seat("gemini".into())]
     );
+    // No Claude here: the free routes are first, as before.
+    assert_eq!(ladder_after(DriverKind::Codex, false, &[Brain::Nvidia], &[DriverKind::Codex], &[]), vec![Rung::Route(Brain::Nvidia)]);
     assert_eq!(ladder_after(DriverKind::Codex, true, &[Brain::Nvidia], &[DriverKind::Claude], &[]), Vec::<Rung>::new());
 }
 

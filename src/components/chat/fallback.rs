@@ -21,7 +21,8 @@ use super::types::ChatError;
 /// Seats tried first, in order; any other seat with an adapter follows in catalog order.
 const SEAT_ORDER: [&str; 4] = ["gemini", "chatgpt", "deepseek", "glm"];
 
-/// What to try, in order, when `failed` (the driver the person chose) is unavailable: ready free routes, then
+/// What to try, in order, when `failed` (the driver the person chose) is unavailable: the person's own Claude when it was
+/// another agent that failed (a free route is for when Claude itself cannot answer), then ready free routes, then
 /// the other installed agents (the shared order in `model::ladder`), then web seats that have an adapter.
 /// Empty for private work, which never leaves Claude. At most one rung per route, agent and seat. Pure.
 pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[brainstorm::SeatInfo]) -> Vec<Rung> {
@@ -29,13 +30,17 @@ pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], 
         return Vec::new();
     }
     let mut out: Vec<Rung> = Vec::new();
+    let claude = Rung::Agent(DriverKind::Claude);
+    if failed != DriverKind::Claude && installed.contains(&DriverKind::Claude) {
+        out.push(claude.clone());
+    }
     for route in routes {
         let rung = Rung::Route(*route);
         if route.is_free() && !out.contains(&rung) {
             out.push(rung);
         }
     }
-    out.extend(ladder::agent_rungs(installed, failed));
+    out.extend(ladder::agent_rungs(installed, failed).into_iter().filter(|r| *r != claude));
     let usable = |s: &&brainstorm::SeatInfo| s.adapter && brainstorm::valid_seat_id(&s.id);
     let preferred = SEAT_ORDER.iter().filter_map(|id| seats.iter().filter(usable).find(|s| s.id == *id));
     let others = seats.iter().filter(usable).filter(|s| !SEAT_ORDER.contains(&s.id.as_str()));

@@ -10,7 +10,7 @@ import type { Family } from "./model-pure";
 import type { FrontOutcome } from "../front/types";
 import type { GateSource, Outcome } from "../gate/types";
 import type { IntentPick } from "../intent/types";
-import { KUN, laneOf, readTarget } from "./target-pure";
+import { KUN, laneOf, readTarget, setChatPick } from "./target-pure";
 import { chatThread } from "./seat-thread-pure";
 import type { Message } from "./message";
 import { type RunTrace, emptyTrace, traceAware, traceFront, traceGate, traceOptions, traceReduce } from "./trace-pure";
@@ -84,7 +84,8 @@ export function useChatSend(s: Bag6) {
       // A private chat goes to Kun or Claude only: a send that would go elsewhere stops here, before anything starts.
       const priv = answerPrivate(hasCrm(text), chatPrivate.current);
       const stop = privacyStop({ priv, target: opts?.target ?? readTarget() });
-      if (stop) {
+      if (stop === "agent" && !opts?.target) setChatPick(KUN); // the person's own Claude may read it, and the picker shows it
+      else if (stop) {
         const line = stopLine(stop, isArRef.current);
         setMessages([
           ...base,

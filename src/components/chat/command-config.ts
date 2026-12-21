@@ -91,7 +91,7 @@ export const command = {
   clearedEffort: { en: "Back to automatic: {name} uses its own effort.", ar: "عاد التلقائي: {name} يستخدم جهده الافتراضي." },
   unknownEffort: { en: "No effort level called “{q}”. Nothing changed. Choose from:", ar: "لا مستوى جهد باسم «{q}». لم يتغيّر شيء. اختر من:" },
   agentHead: { en: "Who runs your messages", ar: "من ينفّذ رسائلك" },
-  agentSet: { en: "Set: {name}.", ar: "تم: {name}." },
+  agentSet: { en: "Set for this chat: {name}.", ar: "تم لهذه المحادثة: {name}." },
   agentUnknown: { en: "No agent or chat model called “{q}”. Nothing changed. Choose from:", ar: "لا وكيل أو نموذج باسم «{q}». لم يتغيّر شيء. اختر من:" },
   askUsage: { en: "/ask <agent or chat model> <question>", ar: "/ask <وكيل أو نموذج> <السؤال>" },
   askUnknown: { en: "I do not know “{q}” as an agent or chat model here. Choose from:", ar: "لا أعرف «{q}» كوكيل أو نموذج هنا. اختر من:" },

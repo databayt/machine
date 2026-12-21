@@ -1,6 +1,6 @@
 //! The lines a run says to the person: refusals, notes and why Claude is unavailable.
 
-use crate::{model::Brain, driver::Unavailable, settings::FallbackPolicy};
+use crate::{driver::{DriverKind, Unavailable}, model::{Brain, ladder::{Rung, rung_name}}, settings::FallbackPolicy};
 
 /// The one line a refused private run ends with.
 pub(super) fn private_refusal(arabic: bool) -> String {
@@ -8,6 +8,16 @@ pub(super) fn private_refusal(arabic: bool) -> String {
         "هذا عمل خاص (بيانات العملاء)، لذلك يعمل فقط على Claude بتسجيل دخولك الشخصي. اختر Claude من الإعدادات ← النموذج، أو استخدم أحد إجراءات البحث في هذا القسم.".into()
     } else {
         "This is private work (client data), so it runs only on Claude with your own sign-in. Choose Claude in Settings → Model, or use one of this department's research actions.".into()
+    }
+}
+
+/// The line when private work asked of another agent runs on Claude.
+pub(super) fn private_moved(asked: DriverKind, arabic: bool) -> String {
+    let name = rung_name(&Rung::Agent(asked));
+    if arabic {
+        format!("ملاحظة: هذا عمل خاص، لذلك ينجزه Claude بدل {name}.")
+    } else {
+        format!("Note: this is private work, so Claude does it instead of {name}.")
     }
 }
 

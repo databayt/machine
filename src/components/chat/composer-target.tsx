@@ -1,7 +1,7 @@
 "use client"
 
 // The home chat's target: Kun (the default), a code agent, or a chat-model seat. Small and quiet, in the
-// toolbar beside the gear; the choice is kept in localStorage and `ask` reads it (see target-pure.ts).
+// toolbar beside the gear; the choice is this chat's and `ask` reads it (see target-pure.ts).
 import { ChevronDownIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
@@ -14,7 +14,7 @@ import { readyTargetRows } from "./ready-pure"
 import { useReady } from "./use-ready"
 import { logoOf } from "./logo-pure"
 import { TargetLogo } from "./target-logo"
-import { KUN, readPick, readTarget, targetName, writeTarget, type Pick, type Target } from "./target-pure"
+import { KUN, readPick, readTarget, setChatPick, targetName, type Pick, type Target } from "./target-pure"
 
 const words = {
   label: { en: "Send to", ar: "أرسل إلى" },
@@ -59,7 +59,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
   const ready = useReady()
   const rows = useMemo(() => readyTargetRows(installed, seats, kunName, ready), [installed, seats, kunName, ready])
   const choose = (v: Target) => {
-    writeTarget(v)
+    setChatPick(v)
     setTarget(v)
     setPick(readPick(v))
     setOpen(false)

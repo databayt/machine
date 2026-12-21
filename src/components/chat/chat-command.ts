@@ -155,7 +155,7 @@ export function chatCommand(s: Bag18) {
           const why = namedUnready("agent", cmd.arg, snap.hidden, ready, isAr);
           if (why) return say(typed, why);
         }
-        if (m.kind === "pick" && m.row.target !== current) writeTarget(m.row.target);
+        if (m.kind === "pick" && m.row.target !== current) setChatPick(m.row.target);
         return say(typed, commandReply.agent(env, cmd.arg, m));
       }
       case "ask": {

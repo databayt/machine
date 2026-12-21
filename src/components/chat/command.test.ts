@@ -136,7 +136,7 @@ test("a Claude model keeps Claude Code when that is the target", () => {
 
 test("/agent replies: a pick, a list, nothing changed when unknown", () => {
   assert.match(reply.agent(env(), "", null), /Who runs your messages/)
-  assert.match(reply.agent(env(), "cod", matchRow("cod", rows)), /Set: .*Codex/)
+  assert.match(reply.agent(env(), "cod", matchRow("cod", rows)), /Set for this chat: .*Codex/)
   assert.match(reply.agent(env(), "zzz", matchRow("zzz", rows)), /Nothing changed/)
   assert.match(reply.agent(env(KUN, { run: { driver: "claude", driver_locked: true, free_route: null, pinned_model: null } }), "cod", matchRow("cod", rows)), /will not apply/)
 })

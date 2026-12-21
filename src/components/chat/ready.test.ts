@@ -84,7 +84,7 @@ test("a saved target that is not ready is replaced by Kun without a word, and co
   assert.equal(readTarget(), "seat:chatgpt")
   setReadiness(new Set(["agent:codex"]))
   assert.equal(readTarget(), KUN)
-  assert.equal(mem.get("kun.chat.target"), "seat:chatgpt")
+  assert.equal(mem.get("kun.chat.default"), "seat:chatgpt")
   setReadiness(new Set(["seat:chatgpt"]))
   assert.equal(readTarget(), "seat:chatgpt")
   setReadiness(null)

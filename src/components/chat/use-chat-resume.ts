@@ -4,7 +4,7 @@
 import { chatTranscript } from "./actions";
 import { getSession } from "../sessions/actions";
 import { seatThread } from "../brainstorm/actions";
-import { setChatPick } from "./target-pure";
+import { laneOf, parseTarget, setChatPick, targetOfRun } from "./target-pure";
 import { setThread, turnsToMessages, validThread } from "./seat-thread-pure";
 import { packInfo } from "../pack/actions";
 import { pastMessages } from "./past-pure";
@@ -28,6 +28,9 @@ export function useChatResume(s: Bag5) {
         sessionCtx.current = s && (s.sub || s.block) ? { sub: s.sub ?? "", block: s.block ?? "" } : null;
         if (s?.department) {
           sessionDept.current = s.department;
+          // An agent is a chat's own: one begun with Codex goes on with Codex.
+          const agent = targetOfRun(s.driver, undefined);
+          if (laneOf(agent) !== "claude" && parseTarget(agent) === agent) setChatPick(agent);
           void packInfo(s.department)
             .then((p) => p && setPinned({ dept: s.department, routes: p.routes, defaultRoute: p.default_route }))
             .catch(() => {});

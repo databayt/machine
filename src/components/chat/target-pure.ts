@@ -6,7 +6,8 @@ import type { DriverKind } from "../driver/types.ts"
 export type Target = string
 
 export const KUN: Target = "kun"
-export const TARGET_KEY = "kun.chat.target"
+/** The lasting default, set only where the app says so (the model picker, the Models page). The old key also held every passing pick, so it is not read. */
+export const TARGET_KEY = "kun.chat.default"
 
 /** The code agents the picker offers, with the driver each runs on. */
 export const AGENTS: { driver: Exclude<DriverKind, "free" | "web">; name: string }[] = [

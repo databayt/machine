@@ -8,7 +8,7 @@ import type { Message } from "./message";
 import { acceptFiles, answerPrivate, hasCrm, privacyStop, readable } from "./private-pure";
 import { acceptMessage, filedQuery, orderMessage } from "./accept";
 import { isFresh } from "../front/flow";
-import { mentionTarget, readTarget, setChatPick, writeTarget } from "./target-pure";
+import { mentionTarget, readTarget, setChatPick } from "./target-pure";
 import { carryLine, carryToClaude } from "./seat-handoff";
 import { handoffIntent, routeBySeat } from "./seat-route-pure";
 import { peekThread } from "./seat-thread-pure";
@@ -49,7 +49,8 @@ export function chatRoute(s: Bag15) {
       const to = mentionTarget(readable(text).text, targetRows);
       // A private chat is never moved to another agent by name: the send stops, the target stays.
       if (to && privacyStop({ priv: answerPrivate(hasCrm(text), chatPrivate.current), target: to })) return say(text.trim(), stopLine("agent", isAr));
-      if (to && to !== readTarget()) writeTarget(to);
+      // For this chat only: the next new chat starts on the default again.
+      if (to && to !== readTarget()) setChatPick(to);
       // No agent named, and the person picked none: the words decide (discuss → ChatGPT, research → Perplexity, a second opinion →
       // DeepSeek). A one-chat pick, never saved; a private chat stays where it is.
       const via = !to && !answerPrivate(hasCrm(text), chatPrivate.current) ? routeBySeat(readable(text).text, readTarget(), targetRows) : null;

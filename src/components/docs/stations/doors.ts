@@ -99,7 +99,6 @@ const CHAT_PAGE: Page = {
       track: [
         R("No offline message: an offline send fails as a run error", "لا رسالة عند انقطاع الإنترنت: يفشل الإرسال كخطأ تشغيل", "chat/use-chat-run.ts onEvent", "gap"),
         R("Stop does not cancel a brief that is already being written", "الإيقاف لا يلغي صياغة بدأت بالفعل", "chat/refine.rs REFINE_SECS", "gap"),
-        R("“Ask Codex to …” changes the agent for later chats too", "«اطلب من Codex …» يغيّر الوكيل للمحادثات اللاحقة أيضاً", "chat/target-pure.ts writeTarget", "gap"),
       ],
     },
   ],

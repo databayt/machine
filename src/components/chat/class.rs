@@ -68,6 +68,12 @@ pub(crate) fn private_allowed(kind: DriverKind, route: Brain, has_seat: bool) ->
     kind == DriverKind::Claude && !route.is_free() && !has_seat
 }
 
+/// Private work asked of another agent or a chat site runs on the person's own Claude instead of being refused. A profile that
+/// fixes the agent is not overruled: that run is still refused.
+pub(super) fn moves_to_claude(kind: DriverKind, private: bool, locked: bool) -> bool {
+    private && !locked && kind != DriverKind::Claude
+}
+
 /// `refine` rewrites the person's text on `route`: in a private department a free route may not read it.
 pub(super) fn refine_allowed(pack_class: DataClass, route: Brain) -> bool {
     pack_class != DataClass::Private || !route.is_free()
