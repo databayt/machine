@@ -204,7 +204,7 @@ export const FALLBACKS_PAGES: Page[] = [
           R("Fallback Auto, Ask and Off are honoured", "يُحترم البديل: تلقائي واسأل ومغلق", "chat/notice.rs fallback_stop", "works"),
           R("No ready route says so and where to set one up", "غياب مسار جاهز يُقال ويُدلّ على مكان إعداده", "chat/notice.rs no_route_message", "works"),
           R("A failing gate sends your own words as typed", "فشل البوابة يرسل كلماتك كما كتبتها", "gate/prepare.rs run", "works"),
-          R("Free is one select in the + menu, and a client record takes it away", "المجاني خيار واحد في قائمة +، ويزيله وجود سجل عميل", "chat/run-extras.tsx RunExtras", "works"),
+          R("Free is one stop of shift+tab, and a client record takes it away", "المجاني محطة واحدة من shift+tab، ويزيلها وجود سجل عميل", "chat/mode-line.tsx ModeLine", "works"),
           R("A refusal is words only, and Retry brings the same line back", "الرفض كلمات فقط، وإعادة المحاولة تعيد السطر نفسه", "chat/notice.rs private_refusal", "gap"),
           R("Ask names a free route but cannot run it", "«اسأل» يسمّي مساراً مجانياً ولا يستطيع تشغيله", "chat/notice.rs fallback_stop", "gap"),
           R("With no lane read, the chip is hidden, so none can be picked", "حين لا يُقرأ مسار تُخفى الشارة فلا يمكن اختيار واحد", "chat/lane-chip.tsx LaneChip", "gap"),

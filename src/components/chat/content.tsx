@@ -21,6 +21,7 @@ import { useChatSend } from "./use-chat-send";
 import { useChatNew } from "./use-chat-new";
 import { useChatGear } from "./use-chat-gear";
 import { useChatVector } from "./use-chat-vector";
+import { useChatPlace } from "./use-chat-place";
 import { useChatResults } from "./use-chat-results";
 import { homeOptions } from "./home-options";
 import { localTurns } from "./chat-local";
@@ -54,6 +55,7 @@ export default function ChatContent(props: ChatProps) {
   const s10 = grow(s9, useChatVector(s9));
   const s11 = grow(s10, useChatResults(s10));
   useHeld(s11);
+  useChatPlace(s11);
 
   if (s11.inApp === null) return <ChatLoading />;
   if (!s11.inApp) return <OpenInMachine lang={s11.lang} />;
@@ -92,7 +94,6 @@ export default function ChatContent(props: ChatProps) {
               onSkipSlot={s.onSkipSlot}
               setIntentView={s.setIntentView}
               intentControl={s.intentControl}
-              runExtras={s.runExtras}
               longAsk={s.longAsk}
               contextLine={s.contextLine}
               task={s.task}
@@ -178,7 +179,6 @@ export default function ChatContent(props: ChatProps) {
           composerBase={s.composerBase}
           suggested={s.suggested}
           keepEnd={s.keepEnd}
-          runExtras={s.runExtras}
           longAsk={s.longAsk}
           contextLine={s.contextLine}
           task={s.task}

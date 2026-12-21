@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { LinkIcon, MessageCircleIcon, PlusIcon, SettingsIcon, SparklesIcon } from "lucide-react";
 
@@ -12,12 +12,11 @@ import { ComposerWhatsApp } from "./composer-whatsapp";
 import type { Attach, T } from "./composer-env";
 
 /** The + menu: one flat list of attach rows (images, videos, audio, documents, link, WhatsApp) and the rows kun sent. */
-export function PlusMenu({ isAr, t, at, plusRows, extras, slashEntries, onPickFormula, onOpenSource, runAction }: {
+export function PlusMenu({ isAr, t, at, plusRows, slashEntries, onPickFormula, onOpenSource, runAction }: {
   isAr: boolean;
   t: T;
   at: Pick<Attach, "plus" | "setPlus" | "wa" | "setWa" | "link" | "setLink" | "add" | "addFiles" | "addLink" | "openWhatsApp">;
   plusRows?: PlusRow[] | null;
-  extras?: (close: () => void) => ReactNode;
   slashEntries?: SlashEntry[];
   onPickFormula?: (id: string) => Promise<string | null>;
   onOpenSource?: (source: string) => void;
@@ -172,7 +171,6 @@ export function PlusMenu({ isAr, t, at, plusRows, extras, slashEntries, onPickFo
                 )}
               </>
             )}
-            {extras?.(() => setPlus(false))}
           </>
         )}
       </PopoverContent>

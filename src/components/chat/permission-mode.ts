@@ -1,22 +1,46 @@
-// chat — the mode of the chat on screen: what shift+tab set, until another chat opens. Null means Settings'.
+// chat — the mode of the chat on screen: what shift+tab set, until another chat opens. Null means Settings'. With listeners, so the line
+// beside the selects (mode-line.tsx) always says what the next message is sent with.
 import { runState } from "./actions"
-import { type Mode, isMode, nextMode } from "./permission-pure"
+import { chatLong, setChatLong } from "./chat-long"
+import { chatPay, clearChatPay, setChatPay } from "./chat-pay"
+import { type Mode, type Offer, nextStop, startMode, stopOf } from "./permission-pure"
 
 let mode: Mode | null = null
+const heard = new Set<() => void>()
+const put = (next: Mode | null): void => {
+  if (next === mode) return
+  mode = next
+  heard.forEach((f) => f())
+}
 
 export const chatMode = (): Mode | null => mode
-export const clearChatMode = (): void => void (mode = null)
+export const clearChatMode = (): void => put(null)
+export const onChatMode = (f: () => void): (() => void) => {
+  heard.add(f)
+  return () => void heard.delete(f)
+}
 
-/** Moves to the next mode and returns it. */
-export async function cycleMode(): Promise<Mode> {
+/** The mode Settings starts a chat in, and whether this profile may bypass. */
+export async function modeStart(): Promise<{ mode: Mode; bypass: boolean }> {
   const run = await runState()
-  const start = isMode(run?.permission) ? run.permission : "bypass"
-  mode = nextMode(mode ?? start, run?.bypass_allowed ?? true)
-  return mode
+  const bypass = run?.bypass_allowed ?? true
+  return { mode: startMode(run?.permission, bypass), bypass }
+}
+
+/** Moves the chat to the next stop. Free and Long run on Settings' mode, and moving on turns them off. */
+export async function cycleMode(offer: Omit<Offer, "bypass">): Promise<void> {
+  const start = await modeStart()
+  // A held goal is waiting for its yes: changing Long now would drop the person's words.
+  if (chatLong().held) return
+  const next = nextStop(stopOf(mode ?? start.mode, chatPay() === "free", chatLong().on), { ...offer, bypass: start.bypass })
+  if (chatLong().on !== (next === "long")) setChatLong(next === "long")
+  if (next === "free") setChatPay("free")
+  else if (chatPay() === "free") clearChatPay()
+  put(next === "free" || next === "long" ? null : next)
 }
 
 /** A plan was accepted: a chat that was planning goes back to the mode it starts in, and to auto when that one plans too. */
 export async function leavePlan(): Promise<void> {
   if (mode !== "plan") return
-  mode = (await runState())?.permission === "plan" ? "auto" : null
+  put((await runState())?.permission === "plan" ? "auto" : null)
 }

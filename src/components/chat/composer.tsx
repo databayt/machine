@@ -52,7 +52,7 @@ export type { Fill } from "./composer-props";
 export function Composer(props: ComposerProps) {
   const {
     lang, onStop, busy, autoFocus, initialText, fill, onDraft, onProbe, ghost, hint, onIntent, intentControl, onFocusHere,
-    slashEntries, onPickFormula, onAttachVideo, settings, plus: plusRows, plusExtras, onOpenSource, spell, voice,
+    slashEntries, onPickFormula, onAttachVideo, settings, plus: plusRows, onOpenSource, spell, voice,
     menuPlacement = "over", modelPicker, chip: topChip,
   } = props;
   const isAr = lang === "ar";
@@ -149,7 +149,7 @@ export function Composer(props: ComposerProps) {
             </p>
           )}
           <div className={cn("flex w-full items-end gap-1", stacked && "flex-wrap")}>
-            <PlusMenu isAr={isAr} t={t} at={at} plusRows={plusRows} extras={plusExtras} slashEntries={slashEntries} onPickFormula={onPickFormula} onOpenSource={onOpenSource} runAction={w.runAction} />
+            <PlusMenu isAr={isAr} t={t} at={at} plusRows={plusRows} slashEntries={slashEntries} onPickFormula={onPickFormula} onOpenSource={onOpenSource} runAction={w.runAction} />
 
             <div className={stacked ? "order-first w-full px-2" : "contents"}>
             <ComposerField

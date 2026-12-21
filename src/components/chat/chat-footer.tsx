@@ -14,13 +14,13 @@ import type { Bag } from "./chat-bag";
 
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
-  composerBase, suggested, keepEnd, runExtras, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
+  composerBase, suggested, keepEnd, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
   retry, sendOn, busy,
 }: Pick<
   Bag,
   | "retry" | "sendOn" | "busy"
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
-  | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "runExtras" | "longAsk" | "contextLine" | "task"
+  | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "longAsk" | "contextLine" | "task"
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
 >) {
   const [closed, setClosed] = useState<Message | null>(null);
@@ -73,10 +73,7 @@ export function ChatFooter({
         onMenuFlow={keepEnd}
         menuPlacement="flow"
       />
-      <div dir={isAr ? "rtl" : "ltr"} className="flex flex-wrap items-center">
-        <LaneChip intent={intent} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
-        {runExtras}
-      </div>
+      <LaneChip intent={intent} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
       {longAsk}
       {contextLine}
       <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />

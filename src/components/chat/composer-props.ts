@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { Locale } from "@/components/local/config";
 import type { PlusRow } from "../gear/pure";
 import type { MenuPlacement } from "./slash";
@@ -102,8 +101,8 @@ export interface ComposerProps {
    * order. Null or missing: today's five rows (Images, Videos, Audio, Documents, WhatsApp). A row with no handler is hidden.
    */
   plus?: PlusRow[] | null;
-  /** The last rows of the "+" menu: the plan and the length of this chat's runs. `close` shuts the menu. */
-  plusExtras?: (close: () => void) => ReactNode;
+  /** shift+tab: this chat's next mode. */
+  onCycleMode?: () => void;
   /** A `source` row was tapped: opens the gear on the tab that draws it. Without it, source rows are hidden. */
   onOpenSource?: (source: string) => void;
   /** Live spelling: the gate dictionary, the known terms (skills, agents, repos, blocks, people) and what the text may name. */

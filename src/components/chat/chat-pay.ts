@@ -1,5 +1,5 @@
-// chat — which plan the chat on screen runs on, as /free, /paid and the select in the + menu set it, until another chat opens. Null
-// means Settings'. One value with listeners, so the select and the commands always show the same.
+// chat — which plan the chat on screen runs on, as /free, /paid and shift+tab set it, until another chat opens. Null
+// means Settings'. One value with listeners, so the mode line and the commands always show the same.
 export type Pay = "free" | "paid"
 
 let pay: Pay | null = null

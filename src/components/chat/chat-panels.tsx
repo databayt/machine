@@ -5,7 +5,10 @@ import { Composer } from "./composer";
 import { ContextLine } from "./context";
 import type { MenuPlacement } from "./slash";
 import { ModelPicker } from "./model-picker";
-import { LongAsk, RunExtras } from "./run-extras";
+import { ModeLine } from "./mode-line";
+import { onClaudeLane } from "./native-pure";
+import { cycleMode } from "./permission-mode";
+import { LongAsk } from "./run-extras";
 import { readPick } from "./target-pure";
 import { modelMentions } from "./model-mention-pure";
 import { userPrompts } from "./recall-pure";
@@ -17,7 +20,7 @@ type ComposerBase = Pick<
   ComponentProps<typeof Composer>,
   | "settings" | "lang" | "onSend" | "canSend" | "onStop" | "busy" | "fill" | "repo" | "onRefine" | "ghost" | "onDraft" | "onProbe"
   | "onAcceptChip" | "onDismissChip" | "skillMatches" | "slashEntries" | "commandTools" | "commandArgs" | "modelPicker"
-  | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "plusExtras" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
+  | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "onCycleMode" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
   | "onFocusHere" | "autoFocus" | "queue" | "mentionModels" | "sessionId" | "history"
 >;
 
@@ -29,7 +32,11 @@ export function chatPanels(s: Bag21) {
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
     liveProps, queue, session, task, stageChat, say, setFill, fillN, pack,
   } = s;
+  /** Free and Long are not for a task's chat (it has Go long) or a film stage's. Free follows /free's own rule: a department whose work is ours to share. */
+  const shown = task || stageChat.current ? null : privChat;
+  const onCycleMode = () => void cycleMode({ free: shown === false && pack?.data === "own", long: shown === false });
   const contextLine = (
+    <div className="flex flex-wrap items-center">
     <ContextLine
       lang={lang}
       profile={ctx.profile}
@@ -43,6 +50,8 @@ export function chatPanels(s: Bag21) {
       onAsk={(p) => void send(p, undefined, working?.id ?? null)}
       disabled={busy}
     />
+    {onClaudeLane(target) && <div className="mt-2 flex min-w-0 items-center"><ModeLine isAr={isAr} lang={lang} repo={ctx.repo || null} onCycle={onCycleMode} /></div>}
+    </div>
   );
 
   // A stage card of the film strip: the chat shows that stage (the gear above reaches this through its ref).
@@ -83,9 +92,6 @@ export function chatPanels(s: Bag21) {
       onOpen={() => void loadCommandModels(true)}
     />
   );
-  /** The plan this chat runs on, and Long: in the + menu, and under the box once changed. Not in a task's chat (it has Go long) or a film stage's. */
-  const shown = task || stageChat.current ? null : privChat;
-  const extrasProps = { isAr, priv: !!shown, repo: ctx.repo || null };
   /** The props both composers take (the home's and the chat's), built once. */
   const composerBase: ComposerBase = {
     settings: settingsProp,
@@ -112,7 +118,7 @@ export function chatPanels(s: Bag21) {
     onPickFormula: pickFormula,
     onAttachVideo: (p) => void attachVideo(p),
     plus: gear.plus,
-    plusExtras: shown === null ? undefined : (close) => <RunExtras {...extrasProps} menu={{ close }} />,
+    onCycleMode,
     onOpenSource: gear.openSource,
     chip: refineChip,
     // "@opus" in a message, "@session" without the chat itself, and ArrowUp recall of this chat's own prompts.
@@ -122,11 +128,10 @@ export function chatPanels(s: Bag21) {
     ...liveProps,
     autoFocus: true,
   };
-  const runExtras = shown === null ? null : <RunExtras {...extrasProps} />;
   const longAsk = shown === null ? null : (
     <LongAsk isAr={isAr} priv={shown} own={pack?.data === "private"} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
   );
   return {
-    runExtras, longAsk, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
+    longAsk, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
   };
 }
