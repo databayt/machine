@@ -128,3 +128,27 @@ fn a_final_that_repeats_what_kun_said_over_its_voice_starts_no_turn_and_its_earl
     r.feed(&[tone(1.0), room(1.2)].concat());
     r.wait("a real turn", |e| user_finals(e) == 2);
 }
+
+#[test]
+fn a_nod_over_kuns_voice_lets_it_go_on_and_after_a_question_it_is_an_answer() {
+    let r = start(vec!["hello kun", "yeah"], "Sure thing. ");
+    r.playing();
+    r.feed(&[tone(0.3), room(1.2)].concat());
+    std::thread::sleep(Duration::from_millis(700));
+    let seen = r.events.lock().unwrap().clone();
+    assert!(barges(&seen).is_empty() && user_finals(&seen) == 1, "{seen:?}");
+    let r = start(vec!["hello kun", "yeah"], "Shall I send it? ");
+    r.playing();
+    r.feed(&[tone(0.3), room(1.2)].concat());
+    r.wait("the answer's turn", |e| user_finals(e) == 2);
+}
+
+#[test]
+fn wait_quiets_kun_and_starts_no_turn() {
+    let r = start(vec!["hello kun", "wait"], "Sure thing. ");
+    r.playing();
+    r.feed(&[tone(0.3), room(1.2)].concat());
+    r.wait("the cut", |e| !barges(e).is_empty());
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!((user_finals(&r.events.lock().unwrap()), r.brain.seen.lock().unwrap().len()), (1, 1));
+}

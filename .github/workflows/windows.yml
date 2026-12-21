@@ -85,6 +85,12 @@ jobs:
           KUN_MODELS_DIR="$RUNNER_TEMP/models" cargo test --locked --lib speaker_model -- --ignored --nocapture 2>&1 | tee speaker-win.log
           grep -q 'test result: ok. 1 passed' speaker-win.log
           echo "::notice::$(grep 'SPEAKER MODEL' speaker-win.log)"
+          file="$RUNNER_TEMP/models/smart-turn-v3.2.onnx"
+          curl -fsSL --retry 3 -o "$file" https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-gpu.onnx
+          echo "ab8dc64b88713f90b571c15b714bd1330e6c883cad8763dacf65c9376dc539be *$file" | sha256sum -c -
+          KUN_MODELS_DIR="$RUNNER_TEMP/models" cargo test --locked --lib turn_model -- --ignored --nocapture 2>&1 | tee turn-win.log
+          grep -q 'test result: ok. 1 passed' turn-win.log
+          echo "::notice::$(grep 'TURN MODEL' turn-win.log)"
 
       # The UI is a static export bundled into the app: `pnpm tauri build` runs `pnpm build` first.
       # pnpm's version comes from package.json "packageManager" — one pin, not two.

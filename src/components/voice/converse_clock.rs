@@ -288,6 +288,7 @@ impl Tracker {
             early: o.kun.early,
             v: None,
             lag: o.kun.lag,
+            finished: o.kun.finished,
             cut: o.kun.cut.map(|c| c.code().to_owned()),
             ms,
         })

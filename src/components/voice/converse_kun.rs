@@ -17,6 +17,8 @@ pub(super) struct Mark {
     pub(super) lag: Option<u32>,
     pub(super) decode: Option<u32>,
     pub(super) cut: Option<CutBy>,
+    /// How finished the turn judge heard the piece, in percent.
+    pub(super) finished: Option<u8>,
 }
 
 /// What ended a reply before its end, a fixed code in the turn's row (`cut`).
@@ -68,10 +70,10 @@ impl Tracker {
     }
 
     /// How the listener did for the open turn's piece: `lag` behind the live audio, `decode` the final decode (0 when the
-    /// early decode answered). Nothing with no open turn.
-    pub fn listened(&mut self, lag: u32, decode: u32) {
+    /// early decode answered), `finished` the turn judge's percent. Nothing with no open turn.
+    pub fn listened(&mut self, lag: u32, decode: u32, finished: Option<u8>) {
         if let Some(o) = self.open.as_mut() {
-            (o.kun.lag, o.kun.decode) = (Some(lag), Some(decode));
+            (o.kun.lag, o.kun.decode, o.kun.finished) = (Some(lag), Some(decode), finished);
         }
     }
 

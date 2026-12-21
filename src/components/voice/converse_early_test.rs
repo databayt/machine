@@ -278,3 +278,26 @@ fn an_early_answer_keeps_its_timing_and_the_row_says_early() {
     assert!(got[0].early, "{got:?}");
     assert_eq!(r.brain.seen.lock().unwrap().len(), 1, "the brain was asked once, on the early decode");
 }
+
+#[test]
+fn the_judge_hears_the_piece_in_its_pause_and_its_percent_is_in_the_turns_row() {
+    struct Sure(Mutex<Vec<usize>>);
+    impl crate::voice::turn_judge::TurnJudge for Sure {
+        fn finished(&self, pcm: &[f32]) -> Option<f32> {
+            self.0.lock().unwrap().push(pcm.len());
+            Some(0.874)
+        }
+    }
+    let judge = Arc::new(Sure(Mutex::default()));
+    let rows = Arc::new(Mutex::new(Vec::new()));
+    let (store, given) = (Arc::clone(&rows), judge.clone());
+    let r = rig_with(FakeBrain::says("Fine."), FakeSpeaker::new(false), move |c| {
+        c.judge = Some(given);
+        c.log = Some(Arc::new(move |row| store.lock().unwrap().push(row)));
+    });
+    r.feed(&utterance());
+    r.wait("the reply", |e| done(e, 1));
+    r.close();
+    assert_eq!(judge.0.lock().unwrap().len(), 1, "one look a pause, and none at the close");
+    assert_eq!(rows.lock().unwrap()[0].finished, Some(87));
+}

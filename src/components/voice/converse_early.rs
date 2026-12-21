@@ -55,6 +55,8 @@ impl Actor {
         let text = super::super::namefix::fix(e.text.trim());
         // A reply in flight joins the history only when it is cut off, so a stream started now would ask with another history.
         let blocked = self.stopping || self.muted || self.reply.is_some() || text.is_empty();
+        // A "wait" or a "yeah" is most often no question: the close decides, and no brain is paid for it early.
+        let blocked = blocked || super::floor::cue_of(&text).is_some();
         // Speech since the decode: the person is still talking.
         if blocked || self.barge.loud() != e.loud {
             return;

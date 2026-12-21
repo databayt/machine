@@ -62,6 +62,20 @@ No early brain starts while a reply is in flight (its history is only known once
 the 25 s limit could cut before the pause ends. Barge-in, interrupt, mute, stop and the forced cut behave as before.
 A cancelled early brain is still one call to kun's talk route (and its monthly cap).
 
+## Has the person finished? (`turn_judge.rs`, machine#299)
+A pause of 500 ms ends the piece whatever was being said. In 84 of the 263 turns logged with a version up to 21 Dec 2026 the
+reply was cut before any of it was heard, mostly because the person had only paused.
+- **The judge** is Smart Turn v3.2 (BSD-2-Clause, 32 MB, 23 languages with Arabic): it hears the last 8 s of the piece and says
+  how finished it sounds. It runs in `tract` beside the early decode, on the same audio, so it adds no wait: 83 ms on an M-series
+  Mac in a debug build. The file downloads in the background; without it nothing changes. The 8 MB file of the same model is not
+  used: `tract` gives wrong answers for it.
+- **It only scores today.** The turn's row keeps `finished` (percent) and `cut` (`voice`, `words`, `more`, `tap`); `more` means
+  the person had not finished. `--voice-eval --latency` prints both groups. The scores of real talks set the limit under which
+  the piece is held, as a trailing "and" is now. Published accuracy: English 94.7%, Arabic 89.1%, not on Sudanese speech.
+- **Cues** (`converse_cue.rs`), only when they are all that was said: "wait", "hold on", "لحظة", "استنى" quiet Kun and start no
+  turn; "yeah", "okay", "أيوه" over Kun's voice let it go on, unless Kun had just asked a question. A nod longer than the 400 ms
+  that cut a reply by sound still cuts it: its words come back too late.
+
 ## The voice (machine#210)
 - **Voice pick** (`speaker_av.rs`, `tts::pick_voice`): the best installed voice by quality (premium, then enhanced, then
   compact), then a well-known name, then a usual region. Novelty voices, the Eloquence and old speech-synthesis voices, and

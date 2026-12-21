@@ -18,6 +18,9 @@ use super::{
     vad,
 };
 
+#[path = "converse_cue.rs"]
+mod cue;
+pub(in crate::voice::converse) use cue::cue as cue_of;
 #[path = "converse_cuts.rs"]
 mod cuts;
 #[path = "converse_echo.rs"]

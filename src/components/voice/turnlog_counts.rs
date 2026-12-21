@@ -29,6 +29,9 @@ pub struct Counts {
     pub crossed: BTreeMap<String, usize>,
     /// Replies cut before any of their sound was heard, by what cut them (`?`: a row from before the code existed).
     pub unheard: BTreeMap<String, usize>,
+    /// The turn judge's percents, for the turns whose person went on talking and for the others.
+    pub went_on: Vec<u8>,
+    pub finished: Vec<u8>,
 }
 
 fn bump(map: &mut BTreeMap<String, usize>, key: Option<&String>) {
@@ -44,6 +47,13 @@ fn list(map: &BTreeMap<String, usize>) -> String {
     map.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", ")
 }
 
+/// The median of some percents and how many there are.
+fn middle(of: &[u8]) -> String {
+    let mut v: Vec<u32> = of.iter().map(|p| u32::from(*p)).collect();
+    v.sort_unstable();
+    super::percentile(&v, 50).map_or_else(|| "-".to_owned(), |p| format!("p50 {p} (n={})", v.len()))
+}
+
 impl Counts {
     #[must_use]
     pub fn of(rows: &[TurnRow]) -> Self {
@@ -51,6 +61,9 @@ impl Counts {
         for r in rows.iter().filter(|r| r.mode == TurnMode::Converse) {
             c.turns += 1;
             c.early += usize::from(r.early);
+            if let Some(p) = r.finished {
+                if r.cut.as_deref() == Some("more") { &mut c.went_on } else { &mut c.finished }.push(p);
+            }
             if r.ms.first_audio.is_none() && r.ms.interrupt.is_some() {
                 *c.unheard.entry(r.cut.clone().unwrap_or_else(|| "?".to_owned())).or_insert(0) += 1;
             }
@@ -89,6 +102,9 @@ impl Counts {
         }
         if !self.unheard.is_empty() {
             let _ = writeln!(out, "  replies cut before any sound: {} of {} turns ({})", self.unheard.values().sum::<usize>(), self.turns, list(&self.unheard));
+        }
+        if !self.went_on.is_empty() || !self.finished.is_empty() {
+            let _ = writeln!(out, "  turn judge, percent finished: went on talking {}; had finished {}", middle(&self.went_on), middle(&self.finished));
         }
         if !self.crossed.is_empty() {
             let pairs: Vec<String> = self.crossed.iter().map(|(k, n)| format!("{k}: {n}")).collect();

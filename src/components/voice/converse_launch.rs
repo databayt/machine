@@ -24,7 +24,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
     let on_early: tap::OnEarly = Box::new(move |e| {
         let _ = early_tx.send(Cmd::Early(e, Instant::now()));
     });
-    let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)).with_hold(cfg.session.hold.clone()));
+    let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)).with_hold(cfg.session.hold.clone()).with_judge(cfg.judge));
     let v = cfg.session.vad;
     let track = clock::Tracker::new(frames(v.hangover), v.max_piece, cfg.model);
     let sess_tx = tx.clone();

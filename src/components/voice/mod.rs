@@ -43,6 +43,7 @@ mod speaker_win;
 mod talk;
 mod transcript;
 pub mod tts;
+pub mod turn_judge;
 pub mod turnlog;
 mod types;
 mod validation;

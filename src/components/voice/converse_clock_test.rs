@@ -304,7 +304,7 @@ fn the_next_turn_starts_clean() {
 fn the_row_carries_the_listeners_lag_and_the_decode_time_and_the_next_turn_starts_clean() {
     let base = Instant::now();
     let mut t = open_turn(base);
-    t.listened(2_400, 310);
+    t.listened(2_400, 310, Some(87));
     let row = t.reply_done(ReplySource::Haiku).unwrap();
     assert_eq!((row.lag, row.ms.decode), (Some(2_400), Some(310)));
     let mut t = open_turn(base);
@@ -312,6 +312,6 @@ fn the_row_carries_the_listeners_lag_and_the_decode_time_and_the_next_turn_start
     let row = t.reply_done(ReplySource::Haiku).unwrap();
     assert_eq!((row.lag, row.ms.decode), (None, None));
     let mut none = tracker();
-    none.listened(1, 1);
+    none.listened(1, 1, None);
     assert!(none.flush().is_none(), "nothing open, nothing recorded");
 }

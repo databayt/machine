@@ -28,7 +28,9 @@ impl Actor {
             self.release();
             return;
         }
-        self.start_turn(text, piece);
+        if !self.took_cue(text, piece.as_ref()) {
+            self.start_turn(text, piece);
+        }
     }
 }
 

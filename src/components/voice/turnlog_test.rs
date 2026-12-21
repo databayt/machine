@@ -19,6 +19,7 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         v: None,
         lag: None,
         cut: None,
+        finished: None,
         ms,
     }
 }
@@ -487,4 +488,11 @@ fn replies_cut_before_any_sound_are_counted_by_what_cut_them() {
     let rows = [cut(None, Some("more")), cut(None, Some("more")), cut(None, None), cut(Some(800), Some("voice"))];
     let line = Counts::of(&rows).line();
     assert!(line.contains("replies cut before any sound: 3 of 4 turns (? 1, more 2)"), "{line}");
+}
+
+#[test]
+fn the_turn_judges_percents_are_split_by_whether_the_person_went_on() {
+    let heard = |p: u8, cut: Option<&str>| TurnRow { finished: Some(p), cut: cut.map(str::to_owned), ..row(TurnMode::Converse, StageMs::default()) };
+    let line = Counts::of(&[heard(10, Some("more")), heard(90, None), heard(96, Some("tap"))]).line();
+    assert!(line.contains("went on talking p50 10 (n=1); had finished p50 90 (n=2)"), "{line}");
 }

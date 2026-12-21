@@ -93,6 +93,7 @@ pub(super) async fn voice_converse_start(
         #[cfg(feature = "voice")]
         super::ear::silero::fetch_missing();
         cfg.ear = super::ear::Slot::of(converse::gate(&cfg.session.vad));
+        cfg.judge = super::turn_judge::app();
         let handle = converse::spawn(cfg, ready.transcriber, brain(), speaker(), sink);
         CURRENT.set(id, handle.clone());
         handle.session()

@@ -61,6 +61,7 @@ use tap::LangTap;
 use super::{
     ear::{Ear, Slot},
     session::{SessionConfig, SessionHandle, vad},
+    turn_judge::Judge,
     turnlog::TurnRow,
     types::{ChatTurn, ConverseEvent, SessionEvent},
 };
@@ -98,13 +99,15 @@ pub struct ConverseConfig {
     /// Say a short acknowledgement when the reply is slow to start (`converse_ack.rs`).
     pub ack: bool,
     pub ear: Slot,
+    /// Hears whether the person has finished (`turn_judge.rs`).
+    pub judge: Option<Judge>,
 }
 
 impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let session = session_config(id, active, hint, hot_prompt);
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false, ear: Slot::default() }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false, ear: Slot::default(), judge: None }
     }
 }
 

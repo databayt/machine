@@ -176,6 +176,10 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub cut: Option<String>,
+    /// Conversation: how finished the piece sounded to the turn judge, in percent (`turn_judge.rs`). Not in `types.ts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub finished: Option<u8>,
     #[serde(default)]
     pub ms: StageMs,
 }

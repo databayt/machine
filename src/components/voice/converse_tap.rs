@@ -17,6 +17,7 @@ use super::{
         engine::Tongue,
         namefix,
         session::{Job, Transcriber},
+        turn_judge::Judge,
         types::VoiceError,
     },
     hold::{HOLD_FRAMES, HoldLink, trails_off},
@@ -44,13 +45,26 @@ pub(super) struct Piece {
     pub lag: u32,
     /// How long the final decode took, in ms; 0 when the early decode answered the piece.
     pub decode: u32,
+    /// How finished the piece sounded, 0 to 100 (`turn_judge.rs`).
+    pub finished: Option<u8>,
 }
 
 /// A decode's answer: the text and the language.
 type Decoded = (String, String);
 
-/// An early decode kept for the close: its audio, the language it was asked for, and its answer.
-type Cached = (Vec<f32>, Option<String>, Decoded);
+/// An early decode kept for the close: its audio, the language it was asked for, its answer, and the judge's.
+struct Cached {
+    pcm: Vec<f32>,
+    lang: Option<String>,
+    res: Decoded,
+    finished: Option<f32>,
+}
+
+/// A share (0 to 1) in whole percent.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // held to 0..=100 first
+fn percent(share: f32) -> u8 {
+    (share.clamp(0.0, 1.0) * 100.0).round() as u8
+}
 
 pub(super) type OnEarly = Box<dyn Fn(Early) + Send + Sync>;
 
@@ -59,7 +73,7 @@ pub(super) struct LangTap {
     inner: Arc<dyn Transcriber>,
     /// Told when an early decode found words.
     on_early: Option<OnEarly>,
-    /// The latest early decode: its audio, the language it was asked for, and its answer.
+    /// The latest early decode.
     early: Mutex<Option<Cached>>,
     /// Final jobs seen so far: the number of the next piece.
     count: AtomicU32,
@@ -67,16 +81,23 @@ pub(super) struct LangTap {
     heard: Mutex<VecDeque<Piece>>,
     /// Shared with the session worker: where a hold is asked for, and the detector's merged count is read.
     hold: Option<Arc<HoldLink>>,
+    /// Hears whether an early piece sounds finished. It only scores: nothing waits or answers sooner because of it.
+    judge: Option<Judge>,
 }
 
 impl LangTap {
     pub(super) fn new(inner: Arc<dyn Transcriber>, on_early: Option<OnEarly>) -> Self {
-        Self { inner, on_early, early: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()), hold: None }
+        Self { inner, on_early, early: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()), hold: None, judge: None }
     }
 
     /// Lets the tap ask the session worker to wait longer for a piece that trails off (`converse_hold.rs`).
     pub(super) fn with_hold(mut self, hold: Option<Arc<HoldLink>>) -> Self {
         self.hold = hold;
+        self
+    }
+
+    pub(super) fn with_judge(mut self, judge: Option<Judge>) -> Self {
+        self.judge = judge;
         self
     }
 
@@ -101,15 +122,11 @@ impl Transcriber for LangTap {
         // the same piece in the same language stands in (most of the words, not none: what a draft's words did before a
         // conversation stopped making drafts).
         let cached = if job.draft { None } else { self.early.lock().ok().and_then(|mut e| e.take()) };
-        let (hit, spare) = match cached {
-            Some((pcm, lang, res)) if lang == job.lang => {
-                if pcm == job.pcm {
-                    (Some(res), None)
-                } else {
-                    (None, Some(res))
-                }
-            }
-            _ => (None, None),
+        let same = cached.as_ref().is_some_and(|c| c.pcm == job.pcm);
+        let finished = cached.as_ref().filter(|_| same).and_then(|c| c.finished).map(percent);
+        let (hit, spare) = match cached.filter(|c| c.lang == job.lang).map(|c| c.res) {
+            Some(res) if same => (Some(res), None),
+            other => (None, other),
         };
         let piece = (!job.draft).then(|| self.count.fetch_add(1, Ordering::SeqCst));
         let began = Instant::now();
@@ -122,7 +139,7 @@ impl Transcriber for LangTap {
             && !matches!(&res, Ok((text, _)) if text.is_empty())
             && let Ok(mut heard) = self.heard.lock()
         {
-            heard.push_back(Piece { n, lang: res.as_ref().ok().map(|r| r.1.clone()), lag: ms(job.behind), decode });
+            heard.push_back(Piece { n, lang: res.as_ref().ok().map(|r| r.1.clone()), lag: ms(job.behind), decode, finished });
         }
         res
     }
@@ -131,12 +148,17 @@ impl Transcriber for LangTap {
 impl LangTap {
     /// A speculative decode: no piece number, and its answer waits in the cache for the close.
     fn decode_early(&self, job: &Job, loud: u64) -> Result<(String, String), VoiceError> {
-        let res = self.inner.transcribe(job)?;
+        // Both hear the same audio at once, so the judge adds no wait.
+        let (res, finished) = std::thread::scope(|s| {
+            let judged = self.judge.as_ref().map(|j| s.spawn(|| j.finished(&job.pcm)));
+            (self.inner.transcribe(job), judged.and_then(|h| h.join().ok().flatten()))
+        });
+        let res = res?;
         if res.0.trim().is_empty() {
             return Ok(res);
         }
         if let Ok(mut early) = self.early.lock() {
-            *early = Some((job.pcm.clone(), job.lang.clone(), res.clone()));
+            *early = Some(Cached { pcm: job.pcm.clone(), lang: job.lang.clone(), res: res.clone(), finished });
         }
         // The words stop on a connective or a filler: the person is not done. Wait longer, and start no brain on them.
         if let Some(link) = self.hold.as_ref().filter(|_| trails_off(&namefix::fix(res.0.trim()))) {
