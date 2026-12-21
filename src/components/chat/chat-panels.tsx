@@ -17,7 +17,7 @@ type ComposerBase = Pick<
   ComponentProps<typeof Composer>,
   | "settings" | "lang" | "onSend" | "canSend" | "onStop" | "busy" | "fill" | "repo" | "onRefine" | "ghost" | "onDraft" | "onProbe"
   | "onAcceptChip" | "onDismissChip" | "skillMatches" | "slashEntries" | "commandTools" | "commandArgs" | "modelPicker"
-  | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
+  | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "plusExtras" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
   | "onFocusHere" | "autoFocus" | "queue" | "mentionModels" | "sessionId" | "history"
 >;
 
@@ -83,6 +83,9 @@ export function chatPanels(s: Bag21) {
       onOpen={() => void loadCommandModels(true)}
     />
   );
+  /** The plan this chat runs on, and Long: in the + menu, and under the box once changed. Not in a task's chat (it has Go long) or a film stage's. */
+  const shown = task || stageChat.current ? null : privChat;
+  const extrasProps = { isAr, priv: !!shown, repo: ctx.repo || null };
   /** The props both composers take (the home's and the chat's), built once. */
   const composerBase: ComposerBase = {
     settings: settingsProp,
@@ -109,6 +112,7 @@ export function chatPanels(s: Bag21) {
     onPickFormula: pickFormula,
     onAttachVideo: (p) => void attachVideo(p),
     plus: gear.plus,
+    plusExtras: shown === null ? undefined : (close) => <RunExtras {...extrasProps} menu={{ close }} />,
     onOpenSource: gear.openSource,
     chip: refineChip,
     // "@opus" in a message, "@session" without the chat itself, and ArrowUp recall of this chat's own prompts.
@@ -118,9 +122,7 @@ export function chatPanels(s: Bag21) {
     ...liveProps,
     autoFocus: true,
   };
-  /** Under both boxes: the plan this chat runs on, and Long. Not in a task's chat (it has Go long) or a film stage's. */
-  const shown = task || stageChat.current ? null : privChat;
-  const runExtras = shown === null ? null : <RunExtras isAr={isAr} priv={shown} repo={ctx.repo || null} />;
+  const runExtras = shown === null ? null : <RunExtras {...extrasProps} />;
   const longAsk = shown === null ? null : (
     <LongAsk isAr={isAr} priv={shown} own={pack?.data === "private"} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
   );

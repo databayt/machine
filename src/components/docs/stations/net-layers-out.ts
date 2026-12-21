@@ -5,7 +5,7 @@ import { LANES, MAP_TOOLS } from "./lanes-table.ts"
 import { layer, node, type NetLayer } from "./net-types.ts"
 
 const CHIP = { where: T("You change a chat's lane under the box, once a first message is sent.", "تغيّر مسار المحادثة تحت المربع بعد إرسال الرسالة الأولى.") }
-const BESIDE = T("It is under the box, from the first message.", "تجده تحت المربع من الرسالة الأولى.")
+const BESIDE = T("It is in the box's + menu, from the first message.", "تجده في قائمة + في المربع من الرسالة الأولى.")
 const FOLLOWS = { where: T("It follows the lane or the ready request.", "تتبع المسار أو الطلب الجاهز.") }
 const MODEL = "chat/pick.rs model_flags"
 const PICKS = "The route picks the model"

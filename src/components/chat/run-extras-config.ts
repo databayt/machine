@@ -1,7 +1,7 @@
-// chat — the words of the two selects beside the lane (run-extras.tsx), and of the question a long run asks first.
+// chat — the words of the two selects in the + menu (run-extras.tsx), and of the question a long run asks first.
 export const extras = {
   pay: { en: "Plan", ar: "الاشتراك" },
-  payAuto: { en: "Plan: as in Settings", ar: "الاشتراك: كما في الإعدادات" },
+  payAuto: { en: "As in Settings", ar: "كما في الإعدادات" },
   paid: { en: "Your plan", ar: "اشتراكك" },
   free: { en: "Free", ar: "مجاني" },
   length: { en: "Length", ar: "المدة" },

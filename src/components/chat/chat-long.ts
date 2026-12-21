@@ -1,4 +1,4 @@
-// chat — Long, chosen beside the lane: the next message is held as a goal and nothing starts until the person says yes (run-extras.tsx).
+// chat — Long, chosen in the + menu: the next message is held as a goal and nothing starts until the person says yes (run-extras.tsx).
 // Until another chat opens. Pure: no React, no IPC (node --test src/components/chat/chat-long.test.ts).
 
 /** A message held as a goal: its words alone, and the place it was sent from. */
