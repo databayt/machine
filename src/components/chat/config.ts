@@ -10,6 +10,7 @@ export const copy = {
   quick: { en: "Quick actions", ar: "إجراءات سريعة" },
   more: { en: "More", ar: "المزيد" },
   lane: { en: "Kind of request", ar: "نوع الطلب" },
+  laneDept: { en: "Department Kun chose", ar: "القسم الذي اختاره كن" },
   moreTitle: { en: "More quick actions", ar: "إجراءات سريعة أخرى" },
   send: { en: "Send", ar: "إرسال" },
   stop: { en: "Stop", ar: "إيقاف" },

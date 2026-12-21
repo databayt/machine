@@ -5,6 +5,7 @@ use tauri::{Runtime, ipc::Invoke};
 use super::{
     config::{POOL_LIMIT, POOL_MAX},
     lanes::LaneChoice,
+    moves,
     ledger::{self, Entry, Line},
     pool::PoolEntry,
     prepare::{Deps, run},
@@ -96,6 +97,13 @@ async fn record_edit(heard: String, sent: String, dept: String) -> Result<(), Ga
     .await
 }
 
+/// `record_move` — the person changed the department Kun chose for a message (`from` to `to`). Local only: the reader takes it
+/// as taught.
+#[tauri::command]
+async fn record_move(text: String, from: String, to: String) -> Result<(), GateError> {
+    off_thread(move || moves::keep(&moves::path_in(&machine()?), moves::moved(&text, &from, &to)?)).await
+}
+
 /// `pool` — entries that could complete `prefix`, the department's own first. The page ranks them.
 #[tauri::command]
 async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<PoolEntry>, GateError> {
@@ -126,5 +134,5 @@ async fn intent_lanes() -> Result<Vec<LaneChoice>, GateError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare, recent_traces, intent_lanes]
+    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, record_move, pool, prepare, recent_traces, intent_lanes]
 }

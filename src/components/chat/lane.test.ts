@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { IntentLane, LaneChoice } from "../gate/types.ts"
-import { choiceOf, chosenParts, laneRoute, laneRun, withOwn } from "./lane-pure.ts"
+import { choiceOf, chosenParts, formulaWords, laneRoute, laneRun, withOwn } from "./lane-pure.ts"
 import { emptyTrace, traceReduce } from "./trace-fold.ts"
 
 const choice = (id: string, route: string, mode: string, model: string, effort: string): LaneChoice => ({ id, en: id, ar: id, route, mode, model, effort })
@@ -44,4 +44,11 @@ test("a kind's model chosen in Settings stands over kun's", () => {
   const [ask, fix] = withOwn(lane.choices, { fix: { model: "sonnet", effort: null } })
   assert.deepEqual([ask!.model, fix!.model, fix!.effort], ["sonnet", "sonnet", "medium"])
   assert.deepEqual(withOwn(lane.choices, null), lane.choices)
+})
+
+test("a matched formula is said in words", () => {
+  assert.equal(formulaWords("marketing.post.publish"), "Post publish")
+  assert.equal(formulaWords("tech.fix-bug"), "Fix bug")
+  assert.equal(formulaWords("tech"), null)
+  assert.equal(formulaWords(null), null)
 })

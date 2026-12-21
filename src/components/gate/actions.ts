@@ -59,6 +59,16 @@ export async function gateCategories(): Promise<CategoryFile> {
   return categoriesCache
 }
 
+/** The person moved a message to another department: the reader remembers it, on this computer only. Never throws. */
+export async function recordMove(text: string, from: string, to: string): Promise<void> {
+  if (!isTauri()) return
+  try {
+    await invoke("plugin:gate|record_move", { text, from, to })
+  } catch {
+    // too short or too long to teach anything: the chat still moves
+  }
+}
+
 /** How a prompt's run ended. Never throws. */
 export async function gateFinish(
   id: string,

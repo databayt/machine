@@ -39,6 +39,12 @@ export function chosenParts(t: RunTrace | undefined): { who: string[]; plans: bo
   return { who: [...new Set([program, model && named(model), r.agent].filter((x): x is string => !!x))], plans: r.permission === "plan" }
 }
 
+/** The formula Kun matched, in words: `marketing.post.publish` reads "Post publish". Null when none matched. */
+export function formulaWords(id: string | null | undefined): string | null {
+  const words = (id ?? "").split(".").slice(1).join(" ").replace(/[-_]/g, " ").trim()
+  return words ? named(words) : null
+}
+
 /** kun's kinds with the model and effort the person chose for each in Settings standing over kun's own. */
 export const withOwn = (all: LaneChoice[], own: Partial<Record<string, { model?: string | null; effort?: string | null }>> | null | undefined): LaneChoice[] =>
   all.map((c) => ({ ...c, model: own?.[c.id]?.model ?? c.model, effort: own?.[c.id]?.effort ?? c.effort }))

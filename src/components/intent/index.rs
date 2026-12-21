@@ -11,7 +11,7 @@ use super::{
     slots::{self, Formula, Kind, Outcome, Seen, Slot, evaluate, kind_of, lookup, picked},
     types::{IntentError, OptionsRequest, Reading, Request},
 };
-use crate::{root, gate::{self, vocab}, pack, profile};
+use crate::{root, gate::{self, moves, vocab}, pack, profile};
 
 /// One request analysed: the gate, the task, and the state of the slots.
 pub struct Analysis<'i> {
@@ -33,6 +33,9 @@ pub struct Index {
     pub(super) departments: Vec<String>,
     vocab_path: Option<PathBuf>,
     vocab_mtime: Option<SystemTime>,
+    /// The person's own corrections, folded with the vocabulary.
+    moves_path: Option<PathBuf>,
+    moves_mtime: Option<SystemTime>,
     built: Instant,
 }
 
@@ -44,7 +47,7 @@ impl Index {
     /// An index from parts already in hand (tests, and the disk build).
     #[must_use]
     pub fn new(engine: Engine, vocab: FVocab, formulas: HashMap<String, HashMap<String, Formula>>, departments: Vec<String>) -> Self {
-        Self { engine, vocab, formulas, departments, vocab_path: None, vocab_mtime: None, built: Instant::now() }
+        Self { engine, vocab, formulas, departments, vocab_path: None, vocab_mtime: None, moves_path: None, moves_mtime: None, built: Instant::now() }
     }
 
     /// Reads the packs, the vocabulary, the categories and the catalog this computer may use, the way the gate's own
@@ -52,6 +55,7 @@ impl Index {
     #[must_use]
     pub fn from_disk() -> Self {
         let vocab_path = pack::machine_dir().ok().map(|m| vocab::path_beside(&m));
+        let moves_path = pack::machine_dir().ok().map(|m| moves::path_in(&m));
         let resolved = profile::current().ok();
         let allowed: Vec<String> = resolved.as_ref().map(|r| r.profile.departments.iter().map(|d| d.name.clone()).collect()).unwrap_or_default();
         let (packs, formulas) = pack::kun_dir().map(|kun| load_packs(&kun, &allowed)).unwrap_or_default();
@@ -68,15 +72,19 @@ impl Index {
             Ok(kun) => engine.learn_from(&kun),
             Err(_) => engine,
         };
+        let (vocab_mtime, moves_mtime) = (mtime(vocab_path.as_ref()), mtime(moves_path.as_ref()));
         let vocab_file = vocab_path.as_deref().map(vocab::cached).unwrap_or_default();
+        let vocab_file = match &moves_path {
+            Some(path) => moves::with_moves(vocab_file, path),
+            None => vocab_file,
+        };
         let vocab = engine.fold_vocab(&vocab_file);
-        let vocab_mtime = mtime(vocab_path.as_ref());
-        Self { engine, vocab, formulas, departments: allowed, vocab_path, vocab_mtime, built: Instant::now() }
+        Self { engine, vocab, formulas, departments: allowed, vocab_path, vocab_mtime, moves_path, moves_mtime, built: Instant::now() }
     }
 
     /// Old, or the vocabulary file changed since it was folded.
     pub(super) fn stale(&self) -> bool {
-        self.built.elapsed() > STALE || mtime(self.vocab_path.as_ref()) != self.vocab_mtime
+        self.built.elapsed() > STALE || mtime(self.vocab_path.as_ref()) != self.vocab_mtime || mtime(self.moves_path.as_ref()) != self.moves_mtime
     }
 
     /// The gate, the task and the slots for one request.

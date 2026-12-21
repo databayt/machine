@@ -164,6 +164,10 @@ export default function ChatContent(props: ChatProps) {
       {!s.empty && (
         <ChatFooter
           startView={s.startView}
+          ctx={s.ctx}
+          pinned={s.pinned}
+          setPinned={s.setPinned}
+          sessionDept={s.sessionDept}
           isAr={s.isAr}
           t={s.t}
           starter={s.starter}

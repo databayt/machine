@@ -7,6 +7,8 @@ import { BlockedCard } from "./blocked-card";
 import type { Message } from "./message";
 import { Composer } from "./composer";
 import { LaneChip } from "./lane-chip";
+import { gatePacks, recordMove } from "../gate/actions";
+import { departmentsFor } from "./repos";
 import { SubmitWork, Wizard } from "./chat-cards";
 import { UsageBar } from "./usage-bar";
 import { copy } from "./config";
@@ -15,10 +17,10 @@ import type { Bag } from "./chat-bag";
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
   composerBase, suggested, keepEnd, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
-  retry, sendOn, busy,
+  retry, sendOn, busy, ctx, pinned, setPinned, sessionDept,
 }: Pick<
   Bag,
-  | "retry" | "sendOn" | "busy"
+  | "retry" | "sendOn" | "busy" | "ctx" | "pinned" | "setPinned" | "sessionDept"
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
   | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "longAsk" | "contextLine" | "task"
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
@@ -26,6 +28,16 @@ export function ChatFooter({
   const [closed, setClosed] = useState<Message | null>(null);
   const blocked = !busy && lastTurn?.blocked && !lastTurn.streaming && closed?.blocked !== lastTurn.blocked ? lastTurn.blocked : null;
   const asked = blocked ? messages.findLast((m) => m.role === "user" && !m.local) : undefined;
+  const run = messages.findLast((m) => m.trace?.route)?.trace;
+  // The person says where the message belongs: the chat goes on there from the next message, and the same words go there next time.
+  const moveDept = (from: string, to: string) => {
+    sessionDept.current = to;
+    void gatePacks().then((all) => {
+      const pack = all.find((p) => p.department === to);
+      if (sessionDept.current === to) setPinned({ dept: to, routes: pack?.routes ?? [], defaultRoute: pack?.default_route ?? null });
+    });
+    if (run?.gate && !privChat) void recordMove(run.gate.raw, from, to);
+  };
   const heldText = asked && !asked.private && !privChat ? asked.text : null;
   return (
     <div data-chat-column className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
@@ -73,7 +85,7 @@ export function ChatFooter({
         onMenuFlow={keepEnd}
         menuPlacement="flow"
       />
-      <LaneChip intent={intent} trace={messages.findLast((m) => m.trace?.route)?.trace} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
+      <LaneChip intent={intent} trace={run} chosen={chosen} setRouteId={setRouteId} dept={pinned?.dept ?? run?.gate?.usedDept ?? null} departments={departmentsFor(ctx.profile, ctx.repo)} moveDept={moveDept} isAr={isAr} />
       {longAsk}
       {contextLine}
       <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />
