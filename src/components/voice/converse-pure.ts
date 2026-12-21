@@ -10,6 +10,7 @@ export type ConverseEvent = { session: number } & (
   | { kind: "thinking"; turn: number }
   | { kind: "reply_delta"; turn: number; text: string }
   | { kind: "reply_audio"; turn: number; seq: number; sample_rate: number; pcm: string }
+  | { kind: "output"; playing: boolean; level: number }
   | { kind: "reply_done"; turn: number; source: "haiku" | "local" | "none" }
   | { kind: "barge_in"; turn: number; heard?: string | null }
   | { kind: "handed_off"; turn: number; dept: string; text: string }
@@ -110,6 +111,7 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
       return { ...s, handoff: { dept: ev.dept, text: ev.text, turn: ev.turn } }
     case "silent_input":
       return { ...s, silent: true }
+    case "output":
     case "notice":
       return s // shown by the page, not part of the transcript
     case "error":

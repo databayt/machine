@@ -44,6 +44,8 @@ mod reply;
 pub mod screen;
 #[path = "converse_io.rs"]
 pub mod io;
+#[path = "converse_sound.rs"]
+mod sound;
 #[path = "converse_split.rs"]
 pub mod split;
 #[path = "converse_tap.rs"]
@@ -61,6 +63,7 @@ use tap::LangTap;
 use super::{
     ear::{Ear, Slot},
     session::{SessionConfig, SessionHandle, vad},
+    sound::Sound,
     turn_judge::Judge,
     turnlog::TurnRow,
     types::{ChatTurn, ConverseEvent, SessionEvent},
@@ -114,6 +117,9 @@ impl ConverseConfig {
 enum Cmd {
     Pcm(Vec<f32>),
     Playing(bool),
+    /// The conversation has a microphone and a speaker of its own, and how loud Kun is on it (`converse_sound.rs`).
+    Sound(Box<dyn Sound>),
+    Loud(f32),
     Mute(bool),
     Interrupt,
     Stop,
@@ -155,6 +161,7 @@ struct Actor {
     barge: vad::Vad,
     ear: Ear,
     playing: bool,
+    sound: Option<Box<dyn Sound>>,
     muted: bool,
     barged: bool,
     stopping: bool,
@@ -183,15 +190,11 @@ impl Actor {
         for cmd in rx {
             match cmd {
                 Cmd::Pcm(pcm) => self.on_pcm(pcm),
-                Cmd::Playing(on) => {
-                    self.playing = on;
-                    self.spoken.playing(on, Instant::now());
-                    let row = self.track.playing(on, Instant::now());
-                    self.logged(row);
-                    self.mic.playing(on);
-                }
+                Cmd::Playing(on) => self.on_playing(on),
+                Cmd::Sound(sound) => self.on_sound(sound),
+                Cmd::Loud(level) => self.on_loud(level),
                 Cmd::Mute(on) => {
-                    self.muted = on;
+                    self.on_mute(on);
                     if on {
                         self.drop_spec();
                         self.floor.answered();
@@ -199,17 +202,12 @@ impl Actor {
                     }
                 }
                 Cmd::Interrupt => {
+                    self.hush();
                     if self.reply.is_some() {
                         self.cut_off(clock::CutBy::Tap);
                     }
                 }
-                Cmd::Stop => {
-                    self.stopping = true;
-                    self.drop_spec();
-                    self.drop_reply();
-                    self.flush_log();
-                    self.session.stop();
-                }
+                Cmd::Stop => self.on_stop(),
                 Cmd::Cancel => {
                     self.drop_spec();
                     self.drop_reply();

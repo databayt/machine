@@ -76,6 +76,23 @@ reply was cut before any of it was heard, mostly because the person had only pau
   turn; "yeah", "okay", "أيوه" over Kun's voice let it go on, unless Kun had just asked a question. A nod longer than the 400 ms
   that cut a reply by sound still cuts it: its words come back too late.
 
+## The microphone and the speaker in Rust (`sound.rs`, machine#300)
+`{"audio": "native"}` in `~/.kun/machine/voice.json` (or `KUN_VOICE_AUDIO=native` for one run) gives a conversation the
+devices themselves. The default is still `page`.
+- **How it starts.** After `voice_converse_start` the page calls `voice_converse_sound`. `true`: Rust has the sound, and the
+  page only draws. `false` (the setting, no device, one that did not open in 4 s): the page opens its own, with its own
+  messages, as before.
+- **What changes on the wire.** `reply_audio` comes with an empty `pcm`; `output {playing, level}` moves the orb;
+  `voice_converse_feed` and `voice_converse_playback` are not called. Mute closes the microphone.
+- **Inside.** `cpal` callbacks (`sound_device.rs`) only move samples through lock-free rings (`sound_wire.rs`). The engine
+  (`sound_engine.rs`) keeps the speaker 60 ms ahead (`sound_play.rs`), gives the canceller what was really played, silence
+  too (`sound_clean.rs`: `sonora`, WebRTC's echo canceller and noise suppression in Rust), and passes on 50 ms at a time.
+  A stop fades in 12 ms. No automatic gain: it lifted the rest of Kun's own voice by up to 15 dB.
+- **Devices that change.** The system's devices are compared once a second, because WASAPI does not tell. A new headset, an
+  error, or a second without samples opens them again and the sentence goes on. Meanwhile the conversation gets silence, so
+  "I can't hear you" comes as it does today.
+- **The real room**, by hand: `KUN_ROOM_CLIPS=<folder of 16 kHz clips> cargo test --lib real_room -- --ignored --nocapture`.
+
 ## The voice (machine#210)
 - **Voice pick** (`speaker_av.rs`, `tts::pick_voice`): the best installed voice by quality (premium, then enhanced, then
   compact), then a well-known name, then a usual region. Novelty voices, the Eloquence and old speech-synthesis voices, and

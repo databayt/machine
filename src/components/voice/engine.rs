@@ -21,7 +21,7 @@ mod limit;
 #[path = "engine_remote.rs"]
 mod remote;
 
-pub use config::{EngineSetting, VoiceConfig, load_config, load_config_in, save_engine, wants_vibevoice};
+pub use config::{AudioSetting, EngineSetting, VoiceConfig, load_config, load_config_in, save_engine, wants_vibevoice};
 pub use detect::{Tongue, detect_blocking, set_gpu};
 pub use limit::{Limit, label as limit_label, max_tokens, set as set_limit, set_flash};
 pub use remote::{VibeVoiceRemote, encode_wav, job_params, parse_output};

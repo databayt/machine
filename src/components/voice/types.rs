@@ -187,6 +187,9 @@ pub enum ConverseEvent {
     ReplyDelta { session: u32, turn: u32, text: String },
     /// One spoken sentence: base64 of little-endian i16 mono PCM. Play in `seq` order.
     ReplyAudio { session: u32, turn: u32, seq: u32, sample_rate: u32, pcm: String },
+    /// Kun's voice on the computer's own speaker, about 20 times a second while it is audible and once when it stops
+    /// (machine#300). Only when Rust has the sound: then `reply_audio` carries no samples.
+    Output { session: u32, playing: bool, level: f32 },
     /// No more deltas or audio for this turn.
     ReplyDone { session: u32, turn: u32, source: ReplySource },
     /// The reply of `turn` was cut off (the user spoke over it, a new turn began, or an interrupt): stop playback now

@@ -100,6 +100,18 @@ pub(super) async fn voice_converse_start(
     }))
 }
 
+/// `voice_converse_sound` — gives the open conversation the computer's own microphone and speaker when `voice.audio` says
+/// so. `false`: the page opens its own, as before. Off the main thread: a headset takes a second or more to open.
+#[tauri::command(async)]
+pub(super) fn voice_converse_sound(session: u32) -> bool {
+    if super::engine::load_config().audio != super::engine::AudioSetting::Native {
+        return false;
+    }
+    let mut handle = None;
+    CURRENT.with(session, |h| handle = Some(h.clone()));
+    handle.is_some_and(|h| h.take_sound(super::sound::open))
+}
+
 /// `voice_converse_feed` — raw body: little-endian f32 mono samples; headers `x-session` and `x-rate`.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // tauri hands the request over by value

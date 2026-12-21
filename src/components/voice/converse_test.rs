@@ -591,6 +591,8 @@ mod join_rig;
 mod floor_rig;
 
 #[cfg(test)]
+#[path = "converse_sound_test.rs"]
+mod sound_rig;
 #[path = "converse_ear_rig_test.rs"]
 mod ear_rig;
 

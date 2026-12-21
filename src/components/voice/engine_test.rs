@@ -11,7 +11,7 @@ impl SttEngine for Fake {
 }
 
 fn cfg(engine: EngineSetting, remote: bool) -> VoiceConfig {
-    VoiceConfig { engine, remote }
+    VoiceConfig { engine, remote, ..VoiceConfig::default() }
 }
 
 #[test]

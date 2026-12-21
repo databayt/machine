@@ -206,7 +206,7 @@ fn the_folder_is_the_argument_then_the_environment_then_the_default() {
 fn the_engine_stays_local_with_the_remote_one_configured() {
     let path = PathBuf::from("/m/ggml-small.bin");
     for engine in [EngineSetting::Auto, EngineSetting::Whisper, EngineSetting::Vibevoice] {
-        let local = local_engine(VoiceConfig { engine, remote: true }, path.clone());
+        let local = local_engine(VoiceConfig { engine, remote: true, ..VoiceConfig::default() }, path.clone());
         assert_eq!(local.path, path);
         assert!(!local.partial, "a full pass, not a draft");
     }

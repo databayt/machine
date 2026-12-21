@@ -39,6 +39,11 @@ export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent
   })
 }
 
+/** Asks Rust to open the microphone and the speaker for the conversation; false: the page opens its own. */
+export async function converseSound(session: number): Promise<boolean> {
+  return invoke<boolean>("plugin:voice|voice_converse_sound", { session }).catch(() => false)
+}
+
 /** Mic samples (mono f32) at the capture context's rate; same raw-body shape as `transcribe`. */
 export async function converseFeed(session: number, pcm: Float32Array, sampleRate: number): Promise<void> {
   const body = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)

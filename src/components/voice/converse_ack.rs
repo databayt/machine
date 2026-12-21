@@ -116,7 +116,7 @@ impl Actor {
         self.ack.acked = Some(turn);
         self.spoken.sent(String::new(), clip.secs());
         self.track.ack(Instant::now() + Duration::from_secs_f64(clip.secs()));
-        self.emit(super::floor::audio_event(self.id, turn, seq, &clip));
+        self.send_clip(turn, seq, clip);
     }
 }
 

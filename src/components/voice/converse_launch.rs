@@ -55,6 +55,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         barge: vad::Vad::new(vad::VadConfig { early: 0, ..cfg.session.vad }),
         ear: cfg.ear.take(),
         playing: false,
+        sound: None,
         muted: false,
         barged: false,
         floor: super::floor::Floor::new(cfg.notes, &cfg.look),

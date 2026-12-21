@@ -35,6 +35,7 @@ mod queries;
 mod read_aloud;
 mod say_names;
 pub mod session;
+pub mod sound;
 mod speaker;
 #[cfg(target_os = "macos")]
 mod speaker_av;

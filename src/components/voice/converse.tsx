@@ -9,7 +9,7 @@ import { MicIcon, MicOffIcon, XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, voiceStatus } from "./actions"
-import { converseChat, converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
+import { converseChat, converseInterrupt, converseMute, converseSound, converseStart, converseStop } from "./converse-actions"
 import { createSpeaker, startMic, type Mic, type Speaker } from "./converse-audio"
 import { ensureModel, fetchLabel, type ModelFetch } from "./converse-model"
 import { START, chatSignature, finalLines, initialState, reduce, screenOf, type ConverseEvent, type ConverseLine } from "./converse-pure"
@@ -71,6 +71,8 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
   const speaker = useRef<Speaker | null>(null)
   const mic = useRef<Mic | null>(null)
   const micLevel = useRef(0)
+  // Kun's level when Rust has the sound (no `speaker`, no `mic` here); null when silent.
+  const outLevel = useRef<number | null>(null)
   const linesRef = useRef<ConverseLine[]>([])
   const closed = useRef(false)
   const live = useRef({ onHandoff, onLines, onClose, chat })
@@ -118,6 +120,10 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
         case "barge_in":
           sp?.stop() // the reply is dropped on this machine too, at once
           break
+        case "output":
+          setPlaying(e.playing)
+          outLevel.current = e.playing ? e.level : null
+          break
         case "handed_off":
           live.current.onHandoff(e.dept, e.text)
           break
@@ -140,13 +146,12 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
         const screenName = screenOf(window.location.pathname)
         const privateChat = live.current.chat ? now === null : false
         const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, screen: screenName, chat: now ?? null, privateChat }, onEvent)
-        if (dead) {
-          void converseStop(id).catch(() => {})
-          return
-        }
+        if (dead) return void converseStop(id).catch(() => {})
         session.current = id
-        speaker.current = createSpeaker(id, setPlaying)
-        try {
+        const native = await converseSound(id)
+        if (dead) return // `finish` stopped the session, and its devices with it
+        if (!native) speaker.current = createSpeaker(id, setPlaying)
+        if (!native) try {
           const m = await startMic(
             id,
             (err) => setFault(String(err)),
@@ -157,10 +162,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
               else setFault((cur) => (cur === say("no_sound") || cur === say("missing") ? null : cur))
             },
           )
-          if (dead) {
-            void m.stop().catch(() => {})
-            return
-          }
+          if (dead) return void m.stop().catch(() => {})
           mic.current = m
         } catch (err) {
           const name = errorNameOf(err)
@@ -216,7 +218,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
   }, [available, finish])
 
   // The orb's level is read every frame, never through React.
-  const level = useCallback(() => (speaker.current?.playing() ? speaker.current.level() : micLevel.current), [])
+  const level = useCallback(() => outLevel.current ?? (speaker.current?.playing() ? speaker.current.level() : micLevel.current), [])
 
   if (!available) return null
 
@@ -255,9 +257,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
         </p>
         {(notice || voiceNote) && (
           <p dir="auto" className="max-w-md text-balance text-center text-xs text-muted-foreground/80">
-            {notice}
-            {notice && voiceNote ? " " : ""}
-            {voiceNote}
+            {[notice, voiceNote].filter(Boolean).join(" ")}
           </p>
         )}
         {/* Voice only: the words are not shown here (they go to the chat). A reply with no audio is the exception. */}

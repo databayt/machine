@@ -153,20 +153,17 @@ impl Actor {
         }
         let Some(r) = self.reply.as_mut() else { return };
         let turn = r.turn;
-        for (text, speech) in std::mem::take(&mut r.held) {
-            let seq = r.audio_seq;
-            r.audio_seq += 1;
+        let (held, first) = (std::mem::take(&mut r.held), r.audio_seq);
+        r.audio_seq += u32::try_from(held.len()).unwrap_or(0);
+        for (seq, (text, speech)) in (first..).zip(held) {
             self.spoken.sent(text, speech.secs());
-            let event = audio_event(self.id, turn, seq, &speech);
-            if self.active.load(std::sync::atomic::Ordering::Acquire) == self.id {
-                (self.sink)(event);
-            }
+            self.send_clip(turn, seq, speech);
         }
         self.maybe_finish(turn);
     }
 }
 
-/// One clip as the page takes it: base64 of little-endian i16.
+/// One clip as the page takes it: base64 of little-endian i16, empty when the clip plays in Rust.
 pub(super) fn audio_event(session: u32, turn: u32, seq: u32, speech: &Speech) -> ConverseEvent {
     let bytes: Vec<u8> = speech.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
     let pcm = base64::engine::general_purpose::STANDARD.encode(bytes);
