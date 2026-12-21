@@ -32,6 +32,7 @@ mod preview;
 mod opening;
 mod prompt;
 mod refine;
+mod rehearse;
 mod repo;
 mod run;
 mod running;

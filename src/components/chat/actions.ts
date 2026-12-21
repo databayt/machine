@@ -199,3 +199,12 @@ export async function readyTargets(fresh = false): Promise<Ready[]> {
   if (!isTauri()) throw new Error("not in the machine app")
   return invoke<Ready[]>("plugin:chat|ready", { fresh })
 }
+
+/** The messages a developer's build is asked to send by itself (rehearse.rs); null everywhere else. */
+export async function rehearsal(): Promise<unknown> {
+  return isTauri() ? invoke("plugin:chat|rehearsal").catch(() => null) : null
+}
+
+export async function rehearsed(line: Record<string, unknown>): Promise<void> {
+  if (isTauri()) await invoke("plugin:chat|rehearsed", { line }).catch(() => {})
+}

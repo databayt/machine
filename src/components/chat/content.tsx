@@ -6,6 +6,7 @@ import { ChatFooter } from "./chat-footer";
 import { ChatHome } from "./chat-home";
 import { ChatLoading } from "./loading";
 import { ChatTurns } from "./chat-turns";
+import { Rehearsal } from "./rehearsal";
 import { OpenInMachine } from "../shell/content";
 import { ConverseHost } from "../voice/converse-host";
 import { grow } from "./chat-bag";
@@ -192,6 +193,7 @@ export default function ChatContent(props: ChatProps) {
           setRouteId={s.setRouteId}
         />
       )}
+      <Rehearsal messages={s.messages} busy={s.busy} dept={s.ctx.dept} ready={!!s.gateKit} newChat={s.newChat} submit={(text, source) => void s.submitText(text, source)} stop={() => void s.stopJob()} />
       <ConverseHost lang={s.lang} context={s.composerBase.voice} onHandoff={(text) => s.composerBase.onSend(text, "voice")} onLines={s.voiceLines} />
     </div>
   );
