@@ -9,7 +9,7 @@ pub use super::points::{
     PICK_MIN_SCORE, PROBE_MIN_WORDS, REPO_POINTS, SINGLE_WORD_MAX, SKILL_MIN_SCORE,
 };
 pub use super::inputs::{Pack, PackFormula, PackSub, Route, SkillItem, Terms};
-pub use super::folded::{FPack, FVocab};
+pub use super::folded::{FPack, FVocab, Taught};
 pub use super::shapes::{Gate, GateInput, Scores, SkillMatch};
 pub use super::categories::{
     ATTACHMENT_SATISFIES, Categories, Category, Missing, Require, classify, missing_info,

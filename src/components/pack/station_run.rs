@@ -108,12 +108,29 @@ fn starts_work(dept: &str, id: &str, text: &str) -> bool {
 
 /// Typed text to a formula. Never fails: a failure is "no match".
 pub async fn match_text(dept: &str, text: &str, repo: Option<&str>, focus: &StationFocus) -> Match {
+    // A message the person moved is matched in the department they put it in, and nowhere else.
+    let asked = text.to_owned();
+    let home = tauri::async_runtime::spawn_blocking(move || crate::gate::moves::home_of(&asked)).await.ok().flatten().filter(|h| h != dept);
+    let (from, no_focus) = (dept, StationFocus::default());
+    let (dept, focus) = home.as_deref().map_or((from, focus), |h| (h, &no_focus));
     let Ok(Some(args)) = match_args(dept, text, repo, focus) else {
         return Match::default();
     };
     match run_station(args, MATCH_TIMEOUT).await {
         Ok(out) => {
-            let m = parse_match(&out);
+            let mut m = parse_match(&out);
+            if let Some(h) = &home {
+                if m.dept.as_ref().is_some_and(|d| d != h) {
+                    return Match::default();
+                }
+                m.dept = Some(h.clone());
+            }
+            if let Some(id) = &m.id {
+                // What the station itself took from the sentence stands.
+                for (slot, value) in crate::intent::details::in_text(m.dept.as_deref().unwrap_or(dept), id, text).await {
+                    m.set.entry(slot).or_insert(value);
+                }
+            }
             if m.id.as_deref().is_some_and(|id| starts_work(m.dept.as_deref().unwrap_or(dept), id, text)) { Match { read: m.read, ..Match::default() } } else { m }
         }
         Err(e) => {

@@ -610,3 +610,11 @@ fn compose_sends_the_sub_on_screen_and_nothing_for_all() {
     assert!(!compose_args("marketing", None, None, Some(""), &none).unwrap().contains(&"--sub".to_owned()));
     assert!(compose_args("marketing", None, None, Some("bad sub"), &none).is_err());
 }
+
+/// The sentence that was met with "how many students?", through this computer's own kun.
+#[tokio::test]
+#[ignore = "runs kun's station from the checkout on this computer"]
+async fn the_real_station_gets_the_details_the_sentence_gave() {
+    let m = match_text("tech", "quote a price for a school with 300 students, one line, change nothing", None, &StationFocus::default()).await;
+    assert_eq!((m.id.as_deref(), m.dept.as_deref(), m.set.get("students").map(String::as_str)), (Some("sales.quote.school"), Some("sales"), Some("300")), "{m:?}");
+}

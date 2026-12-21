@@ -71,8 +71,8 @@ pub struct Slot {
     pub default_by_repo: BTreeMap<String, String>,
     /// The app fills it from its own context (`context`): never asked.
     pub context: bool,
-    /// It asks for a number ("the number of students"): any number in the text answers it.
-    pub number: bool,
+    /// What it counts ("the number of students": `students`): the figure beside that word in the text answers it.
+    pub counts: Option<String>,
 }
 
 /// What to ask next, as the page reads it.
@@ -97,6 +97,8 @@ pub struct Outcome {
 /// The text as it was typed and as it was corrected: a word in either counts as said.
 #[derive(Debug, Clone, Copy)]
 pub struct Seen<'a> {
+    /// The words as typed, unfolded: a figure is read here, since folding splits "1,200".
+    pub text: &'a str,
     pub raw: &'a Folded,
     pub corrected: &'a Folded,
 }

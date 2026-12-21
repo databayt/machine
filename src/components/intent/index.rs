@@ -33,7 +33,7 @@ pub struct Index {
     pub(super) departments: Vec<String>,
     vocab_path: Option<PathBuf>,
     vocab_mtime: Option<SystemTime>,
-    /// The person's own corrections, folded with the vocabulary.
+    /// The person's own corrections, kept beside the vocabulary.
     moves_path: Option<PathBuf>,
     moves_mtime: Option<SystemTime>,
     built: Instant,
@@ -74,11 +74,8 @@ impl Index {
         };
         let (vocab_mtime, moves_mtime) = (mtime(vocab_path.as_ref()), mtime(moves_path.as_ref()));
         let vocab_file = vocab_path.as_deref().map(vocab::cached).unwrap_or_default();
-        let vocab_file = match &moves_path {
-            Some(path) => moves::with_moves(vocab_file, path),
-            None => vocab_file,
-        };
-        let vocab = engine.fold_vocab(&vocab_file);
+        let mut vocab = engine.fold_vocab(&vocab_file);
+        vocab.taught = moves_path.as_deref().map(moves::taught).unwrap_or_default();
         Self { engine, vocab, formulas, departments: allowed, vocab_path, vocab_mtime, moves_path, moves_mtime, built: Instant::now() }
     }
 
@@ -108,7 +105,7 @@ impl Index {
         let cats = self.engine.categories();
         let category = classify(&corrected, cats);
         let formula = gate.formula.as_deref().and_then(|id| self.formulas.get(&gate.used_dept)?.get(id));
-        let seen = Seen { raw: &raw, corrected: &corrected };
+        let seen = Seen { text: &req.text, raw: &raw, corrected: &corrected };
         let outcome = evaluate(formula, cats, category, &task.missing, &seen, &req.picks, &req.skipped);
         // A pick that still stands fills its slot, so the task no longer lists it as missing.
         task.missing.retain(|m| !picked(&m.id, &req.picks, &seen));
@@ -162,7 +159,7 @@ impl Index {
         let a = self.analyze(&req.request)?;
         let (slot, kind) = self.slot_and_kind(&a, &req.slot);
         let src = sources(&a, kind);
-        let seen = Seen { raw: &a.raw, corrected: &a.corrected };
+        let seen = Seen { text: &req.request.text, raw: &a.raw, corrected: &a.corrected };
         Ok(options::build(
             &options::Query { id: &req.slot, slot: slot.as_ref(), kind, cats: self.engine.categories(), category: a.category, typed: &req.request.text, seen: &seen },
             &src,

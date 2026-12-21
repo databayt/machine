@@ -116,7 +116,7 @@ impl Engine {
             .collect();
         phrases.sort_by_key(|p| std::cmp::Reverse(p.words.len()));
         let misroutes = v.misroutes.iter().filter(|m| self.known.contains(&m.from)).map(|m| FMisroute { raw: m.phrase.clone(), from: m.from.clone(), words: words_of(&m.phrase) }).filter(|m| !m.words.is_empty()).collect();
-        FVocab { raw_dictionary: v.dictionary.clone(), dict: FoldedDict::new(&v.dictionary), phrases, misroutes }
+        FVocab { raw_dictionary: v.dictionary.clone(), dict: FoldedDict::new(&v.dictionary), phrases, misroutes, taught: super::folded::Taught::new() }
     }
 
     /// The pack of a department.

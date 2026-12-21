@@ -64,7 +64,7 @@ fn ms(from: Instant, to: Instant) -> u64 {
 /// The slots the person picked from the options whose words are still in the text (as typed or as corrected).
 fn live_slots(i: &PrepareInput, texts: [&str; 2]) -> Vec<String> {
     let (a, b) = (Folded::new(texts[0]), Folded::new(texts[1]));
-    let seen = Seen { raw: &a, corrected: &b };
+    let seen = Seen { text: texts[0], raw: &a, corrected: &b };
     i.picks.iter().filter(|p| seen.has(&words_of(&p.value))).map(|p| p.slot.clone()).collect()
 }
 

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::{fold::{FoldedDict, words_of}, inputs::{Pack, Route, Terms}};
 
@@ -129,7 +129,12 @@ pub struct FVocab {
     /// Known departments only, finite weights only, the longest phrase first.
     pub(super) phrases: Vec<FPhrase>,
     pub(super) misroutes: Vec<FMisroute>,
+    /// Whole messages this person moved to a department, folded.
+    pub taught: Taught,
 }
+
+/// A message's folded words and the department it belongs to.
+pub type Taught = HashMap<Vec<String>, String>;
 
 impl FVocab {
     /// The vocabulary minus the dictionary fixes the person undid (`from→to` keys), as `withoutRejected` does.
@@ -145,6 +150,6 @@ impl FVocab {
             .filter(|(from, to)| !set.contains(format!("{from}→{to}").as_str()) && !set.contains(format!("{}→{}", from.to_lowercase(), to.to_lowercase()).as_str()))
             .map(|(a, b)| (a.clone(), b.clone()))
             .collect();
-        Self { dict: FoldedDict::new(&kept), raw_dictionary: kept, phrases: self.phrases.clone(), misroutes: self.misroutes.clone() }
+        Self { dict: FoldedDict::new(&kept), raw_dictionary: kept, phrases: self.phrases.clone(), misroutes: self.misroutes.clone(), taught: self.taught.clone() }
     }
 }

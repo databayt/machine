@@ -1,5 +1,6 @@
 //! What the person corrected on the line under the box: this sentence belongs to that department. Kept on this computer only,
-//! in `~/.kun/machine/moves.jsonl`, never in the ledger the hub reads. The reader takes each one as a taught phrase.
+//! in `~/.kun/machine/moves.jsonl`, never in the ledger the hub reads. It holds for that message, word for word: a longer one
+//! that has the same words inside it is read as before.
 
 use std::{
     fs,
@@ -8,17 +9,13 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use super::{
-    types::GateError,
-    vocab::{Misroute, Phrase, Vocab},
-};
+use super::{refs::split_references, types::GateError};
+use crate::intent::{fold::words_of, read::Taught};
 
 /// The newest this many are kept.
 const KEEP: usize = 200;
 /// The longest sentence worth remembering whole (bytes): a longer one is never typed the same way twice.
 const MAX_TEXT: usize = 400;
-/// Above any score words can add up to, below an address (`@sales …`).
-const WEIGHT: f64 = 60.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Move {
@@ -79,14 +76,17 @@ pub(super) fn keep(path: &Path, new: Move) -> Result<(), GateError> {
     fs::rename(&tmp, path).map_err(io)
 }
 
-/// The vocabulary with this person's corrections in it.
+/// Every message this person moved, folded, with the department it belongs to.
 #[must_use]
-pub(crate) fn with_moves(mut vocab: Vocab, path: &Path) -> Vocab {
-    for m in read(path) {
-        vocab.misroutes.push(Misroute { phrase: m.text.clone(), from: m.from, to: m.to.clone() });
-        vocab.phrases.push(Phrase { phrase: m.text, dept: m.to, weight: WEIGHT, count: 1 });
-    }
-    vocab
+pub(crate) fn taught(path: &Path) -> Taught {
+    read(path).into_iter().map(|m| (words_of(&m.text), m.to)).filter(|(w, _)| !w.is_empty()).collect()
+}
+
+/// Where the person said `text` belongs, when they moved this very message before. Blocking.
+#[must_use]
+pub(crate) fn home_of(text: &str) -> Option<String> {
+    let body = split_references(text).map_or_else(|| text.to_owned(), |r| r.body);
+    taught(&path_in(&crate::pack::machine_dir().ok()?)).remove(&words_of(&body))
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@
 //! The packs, vocabulary, categories and catalog are folded once into an [`Index`] and kept for a couple of minutes;
 //! it is rebuilt when it is old and when the vocabulary file changes. Nothing here logs a text, an option or a name.
 
+pub mod details;
 pub mod fold;
 pub mod options;
 pub mod question;

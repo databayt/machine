@@ -26,17 +26,11 @@ pub fn picked(id: &str, picks: &[Pick], seen: &Seen<'_>) -> bool {
     picks.iter().any(|p| p.slot == id && seen.has(&words_of(&p.value)))
 }
 
-/// Whether the text holds a figure, in either digits: "300", "1,200", "٣٠٠".
-fn has_number(seen: &Seen<'_>) -> bool {
-    let figure = |w: &String| w.chars().any(char::is_numeric) && w.chars().all(|c| c.is_numeric() || ".,٫٬".contains(c));
-    seen.corrected.toks.iter().any(figure)
-}
-
 /// What is filled and what to ask next.
 ///
 /// A matched formula (`formula` is its slots) uses its own slots, required ones first and then the optional ones, each
 /// group in the order written; with no formula the category's requirements are the slots. A slot is filled when:
-/// a pick for it is still in the text; it asks for a number and the text holds one; a choice slot's text holds one of its values or Arabic labels; or, for the first
+/// a pick for it is still in the text; it asks for a count and the text gives it; a choice slot's text holds one of its values or Arabic labels; or, for the first
 /// free-text slot, which has no reliable word test, the text goes on past the formula's phrase ([`Formula::goes_on`]). The
 /// category's own word test is not used for a formula: "page" in "fix the page" would pass for the symptom.
 /// A slot in `skipped` stays open but is not asked.
@@ -63,7 +57,7 @@ pub fn evaluate(formula: Option<&Formula>, cats: &Categories, category: Option<&
     for s in &slots {
         let free = formula.is_some() && s.required && kind_of(&s.id, Some(s), cats) == Kind::Text;
         let spoken = free && std::mem::take(&mut spare);
-        let answered = spoken || (s.number && has_number(seen));
+        let answered = spoken || s.counts.as_deref().is_some_and(|n| super::details::count_in(seen.text, n).is_some());
         if answered || is_filled(s) {
             filled.push(s.id.clone());
             continue;

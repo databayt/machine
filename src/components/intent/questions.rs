@@ -136,7 +136,7 @@ impl Index {
         let kind = kind_of(&s.id, Some(s), cats);
         let ar = req.lang == "ar";
         let nothing = Folded::new("");
-        let seen = Seen { raw: &nothing, corrected: &nothing };
+        let seen = Seen { text: "", raw: &nothing, corrected: &nothing };
         let query = options::Query { id: &s.id, slot: Some(s), kind, cats, category: None, typed: "", seen: &seen };
         let mut options: Vec<Choice> = options::build_n(&query, &sources(kind), usize::MAX)
             .into_iter()

@@ -24,9 +24,17 @@ impl Engine {
         let f = Folded::new(&corrected.text);
         let addr = self.address_of(&corrected.text);
         let mut s = self.score_depts(&f, v, addr);
+        // This very message, word for word, was moved by the person: it goes where they put it, unless it names an address.
+        let taught = v.taught.get(&f.toks).or_else(|| v.taught.get(&words_of(i.raw))).filter(|d| addr.is_none() && self.pack(d).is_some());
+        if let Some(d) = taught {
+            s.why = vec!["taught".to_owned()];
+            (s.score, s.margin) = (s.score.max(PICK_MIN_SCORE), s.margin.max(PICK_MIN_MARGIN));
+            s.dept = Some(d.clone());
+        }
         // The whole sentence, weighed by what kun's labelled questions teach. Never past an address, nor past what this
         // person taught: a learned phrase that led here, or a department marked wrong for these words.
         if addr.is_none()
+            && taught.is_none()
             && !s.why.iter().any(|w| w.starts_with("phrase:"))
             && let Some(d) = self.learned.instead(&words_of(&corrected.text), s.dept.as_deref(), without)
             && !v.misroutes.iter().any(|m| m.from == d && f.has(&m.words))

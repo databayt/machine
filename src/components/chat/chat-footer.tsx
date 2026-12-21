@@ -9,6 +9,7 @@ import { Composer } from "./composer";
 import { LaneChip } from "./lane-chip";
 import { gatePacks, recordMove } from "../gate/actions";
 import { departmentsFor } from "./repos";
+import { splitReferences } from "./attach";
 import { SubmitWork, Wizard } from "./chat-cards";
 import { UsageBar } from "./usage-bar";
 import { copy } from "./config";
@@ -36,7 +37,10 @@ export function ChatFooter({
       const pack = all.find((p) => p.department === to);
       if (sessionDept.current === to) setPinned({ dept: to, routes: pack?.routes ?? [], defaultRoute: pack?.default_route ?? null });
     });
-    if (run?.gate && !privChat) void recordMove(run.gate.raw, from, to);
+    // The chat's first message is the one Kun placed. A formula's run is sent filled, so its card holds the words that were typed.
+    const first = messages.find((m) => m.role === "user" && !m.local);
+    const words = first?.card?.sentence ?? first?.text ?? "";
+    if (first && !first.private && !privChat) void recordMove(splitReferences(words)?.body ?? words, from, to);
   };
   const heldText = asked && !asked.private && !privChat ? asked.text : null;
   return (
@@ -85,7 +89,7 @@ export function ChatFooter({
         onMenuFlow={keepEnd}
         menuPlacement="flow"
       />
-      <LaneChip intent={intent} trace={run} chosen={chosen} setRouteId={setRouteId} dept={pinned?.dept ?? run?.gate?.usedDept ?? null} departments={departmentsFor(ctx.profile, ctx.repo)} moveDept={moveDept} isAr={isAr} />
+      <LaneChip intent={intent} trace={run} chosen={chosen} setRouteId={setRouteId} dept={pinned?.dept ?? ctx.dept} departments={departmentsFor(ctx.profile, ctx.repo)} moveDept={moveDept} isAr={isAr} />
       {longAsk}
       {contextLine}
       <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />

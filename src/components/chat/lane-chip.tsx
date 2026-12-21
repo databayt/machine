@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { LayoutGridIcon, RouteIcon } from "lucide-react";
 import { intentLanes } from "../gate/actions";
 import type { IntentLane } from "../gate/types";
-import type { Route } from "../pack/types";
+import { formulas } from "../pack/actions";
+import type { FormulaMeta, Route } from "../pack/types";
 import { loadSettings } from "../settings/actions";
 import { MenuSelect } from "./department-select";
 import { chosenParts, formulaWords, laneRoute, choiceOf, withOwn } from "./lane-pure";
@@ -15,6 +16,20 @@ import { copy, tr } from "./config";
 import { STOP_LINE } from "./permission-pure";
 import type { RunTrace } from "./trace-pure";
 import type { ChatIntent } from "./use-chat-lane";
+
+/** The matched formula's own title in the person's language; its id in words until the list is here, or when it is not in it. */
+function useFormulaTitle(id: string | null, isAr: boolean): string | null {
+  const [list, setList] = useState<FormulaMeta[]>([]);
+  const dept = id?.split(".")[0] ?? "";
+  useEffect(() => {
+    if (!dept) return;
+    let alive = true;
+    void formulas(dept).then((all) => alive && setList(all));
+    return () => void (alive = false);
+  }, [dept]);
+  const own = list.find((f) => f.id === id);
+  return (own && (isAr ? own.label_ar || own.label_en : own.label_en || own.label_ar)) || formulaWords(id);
+}
 
 /** Every kind, for a chat whose first message named none. */
 function useKinds(wanted: boolean): IntentLane | null {
@@ -39,7 +54,7 @@ export function LaneChip({ intent, trace, chosen, setRouteId, dept, departments,
   const kinds = useKinds(sent && !read);
   const lane = read ?? kinds;
   const { who, plans } = chosenParts(trace);
-  const formula = sent ? formulaWords(trace?.gate?.formula) : null;
+  const formula = useFormulaTitle(sent ? (trace?.gate?.formula ?? null) : null, isAr);
   if (!lane && !sent) return null;
   const label = t(copy.lane);
   const deptIcon = <LayoutGridIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
