@@ -174,6 +174,7 @@ fn profile(code: CodeAccess) -> MachineProfile {
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),
+                home: None,
 
             })
             .into(),
@@ -185,6 +186,7 @@ fn profile(code: CodeAccess) -> MachineProfile {
             engine: false,
         },
         hidden: Vec::new(),
+        repo_departments: Vec::new(),
     }
 }
 

@@ -118,6 +118,7 @@ fn resolved(driver: DriverKind, locked: bool) -> Resolved {
             repos: vec!["kun".into(), "mkan".into()],
             access: Access::FULL,
             hidden: Vec::new(),
+            repo_departments: Vec::new(),
         },
         secrets: Vec::new(),
         driver_locked: locked,
@@ -137,6 +138,7 @@ fn the_gate_may_pick_only_a_department_the_profile_authorizes() {
         skills: Vec::new(),
         cards: Vec::new(),
         repos: Vec::new(),
+        home: None,
     };
     let mut r = resolved(DriverKind::Claude, false);
     r.profile.departments = vec![dept("tech"), dept("sales")];
@@ -1862,4 +1864,13 @@ fn every_agent_here_gets_the_public_facts_and_only_claude_the_full_block() {
     }
     assert_eq!(b.pick(DriverKind::Web, Brain::Claude, true), None);
     assert_eq!(AwareBlocks::default().pick(DriverKind::Codex, Brain::Claude, true), None);
+}
+
+#[test]
+fn a_run_in_a_repos_own_department_says_what_to_read_first() {
+    use super::prompt::with_guest;
+    let line = with_guest(context_line("studio", Some("one"), Some("bizra"), None, None), "studio", Some("one")).unwrap();
+    assert!(line.starts_with("Context: studio › one\nBefore you start, read in the bizra repository"), "{line}");
+    let tech = context_line("tech", Some("web"), Some("bizra"), None, None);
+    assert_eq!(with_guest(tech.clone(), "tech", Some("web")), tech);
 }

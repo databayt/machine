@@ -95,10 +95,16 @@ pub(super) fn prepare_run(
     } else if resolved.explicit {
         let ws = pack::workspace(&resolved.profile)?;
         let names = repo.map_or_else(|| resolved.profile.repos.clone(), |r| vec![r.to_owned()]);
+        // A repo that brings a department also brings its rules, skills and agents to the workspace folder.
+        pack::guest::link_tools(&ws.dir, repo)?;
+        let mut env = profile::secret_env(&OsStore, resolved)?;
+        if repo.is_some_and(|r| pack::guest::department_of_repo(r).is_some()) {
+            env.extend(code_env());
+        }
         (
             ws.dir.display().to_string(),
             job_extras(kind, &names, &ws),
-            profile::secret_env(&OsStore, resolved)?,
+            env,
         )
     } else {
         let extras = match repo {

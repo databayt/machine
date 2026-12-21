@@ -8,6 +8,7 @@
 //
 // Loading: the lane's last list shows at once (this session's from memory, the last run's from the Rust snapshot)
 // and the fresh one swaps in behind it. Until there is one, a skeleton of the same shape, never another view.
+import { departmentNamed } from "../chat/repos"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
@@ -149,7 +150,7 @@ export function MenuHome({
   if (profileRead && !profile?.departments.length) return <p className={quiet}>{t(copy.noDept)}</p>
   if (!profile || !here) return <IssuesSkeleton />
 
-  const current = profile.departments.find((d) => d.name === dept)
+  const current = departmentNamed(profile, dept)
   const deptTitle = (isAr && current?.title_ar) || current?.title || dept
   const laneName = here.repo ? `${deptTitle} · ${here.repo}` : deptTitle
   const needs = needsCount > 0 && (

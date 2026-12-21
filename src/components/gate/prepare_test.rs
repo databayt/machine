@@ -555,3 +555,10 @@ fn a_preview_names_the_lane_and_its_scores_as_a_send_would() {
     assert_eq!((lane_of(&shown), &shown.lane_scores, &shown.route), (lane_of(&real), &real.lane_scores, &real.route));
     assert!(shown.line.is_none(), "a preview leaves no line");
 }
+
+#[test]
+fn the_front_layer_is_not_asked_in_a_department_a_repo_brings() {
+    let asks = |dept: &str| !matches!(run(&input(&json!({ "front": { "name": "fake" }, "raw": OPEN, "selectedDept": dept })), &Fake::new()), Step::Done { .. });
+    assert!(asks("tech"));
+    assert!(!asks("studio"));
+}

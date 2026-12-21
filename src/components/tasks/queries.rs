@@ -61,7 +61,10 @@ pub(super) fn work_dir() -> Result<PathBuf, TaskError> {
 
 pub(super) fn departments_to_search() -> Vec<String> {
     let mut out = Vec::new();
-    if let Ok(s) = settings::load_effective() {
+    // kun's queue refuses a department it does not know, and one refusal ends the search: a repo's own is never asked for.
+    if let Ok(s) = settings::load_effective()
+        && pack::guest::repo_of_department(&s.department).is_none()
+    {
         out.push(s.department);
     }
     if let Ok(r) = profile::current() {

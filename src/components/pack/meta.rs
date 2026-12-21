@@ -8,6 +8,7 @@ use crate::driver::DriverKind;
 use super::{
     config::{MAX_LINE_CHARS, MAX_LIST, MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS},
     folder::item_names,
+    guest,
     formulas::parse_formula,
     health,
     lanes::{parse_run, read_lanes},
@@ -21,8 +22,9 @@ use super::{
 struct RawSub {
     #[serde(default)]
     name: String,
+    /// Text, or `{ar, en}` as a repo's own pack writes it.
     #[serde(default)]
-    title: String,
+    title: Value,
     #[serde(default)]
     title_ar: Option<String>,
     #[serde(default)]
@@ -121,8 +123,9 @@ pub(super) struct RawPack {
     data: Option<String>,
 }
 
-pub(super) fn read_pack(kun: &Path, dept: &str) -> RawPack {
-    fs::read_to_string(kun.join("departments").join(dept).join("pack.json"))
+/// `pack.json` of `dept` under `root` (kun, or the clone a repo's own department lives in).
+pub(super) fn read_pack(root: &Path, dept: &str) -> RawPack {
+    fs::read_to_string(root.join("departments").join(dept).join("pack.json"))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
@@ -148,23 +151,33 @@ fn parse_keywords(raw: Option<&Value>) -> Keywords {
     Keywords { en: list("en"), ar: list("ar") }
 }
 
-/// Reads `departments/<dept>/pack.json`. A missing file gives an empty meta.
+/// A title's English and Arabic: plain text is English, `{ar, en}` gives both.
+fn titles_of(title: &Value) -> (Option<String>, Option<String>) {
+    let text = |v: &Value| v.as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    match title {
+        Value::Object(o) => (o.get("en").and_then(text), o.get("ar").and_then(text)),
+        other => (text(other), None),
+    }
+}
+
+/// Reads `departments/<dept>/pack.json`, from kun or from the repo that brings the department. A missing file gives an empty meta.
 ///
 /// # Errors
 /// On a bad name.
 pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
+    meta_from(&guest::source_of(kun, dept), kun, dept)
+}
+
+/// [`meta_in`] with the pack read under `root`; the lanes are always kun's.
+///
+/// # Errors
+/// On a bad name.
+pub fn meta_from(root: &Path, kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
     if !valid_name(dept) {
         return Err(PackError::BadName);
     }
-    let raw = read_pack(kun, dept);
-    let pick = |key: &str| match &raw.title {
-        Value::Object(o) => o.get(key).and_then(Value::as_str).map(str::to_owned),
-        _ => None,
-    };
-    let plain = match &raw.title {
-        Value::String(s) => Some(s.clone()),
-        _ => None,
-    };
+    let raw = read_pack(root, dept);
+    let (title_en, title_ar) = titles_of(&raw.title);
     let run = parse_run(raw.run.as_ref());
     let lanes = read_lanes(kun);
     let (routes, default_route) =
@@ -181,8 +194,8 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
         keywords: parse_keywords(raw.keywords.as_ref()),
         constraints: clean_lines(&raw.constraints, MAX_LINE_CHARS),
         gather: clean_lines(&raw.gather, MAX_LINE_CHARS),
-        title_ar: raw.title_ar.clone().or_else(|| pick("ar")),
-        title_en: pick("en").or(plain),
+        title_ar: raw.title_ar.clone().or(title_ar),
+        title_en,
         skills: item_names(&raw.items),
         default_driver: raw.default_driver,
         cards: raw.cards.iter().filter(|c| valid_name(c)).cloned().collect(),
@@ -196,13 +209,16 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
         subs: raw
             .subs
             .into_iter()
-            .filter(|s| valid_name(&s.name) && !s.title.trim().is_empty())
-            .map(|s| Sub {
-                name: s.name,
-                title: s.title.trim().to_owned(),
-                title_ar: s.title_ar.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()),
-                default: s.default,
-                agent: s.agent.map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()),
+            .filter(|s| valid_name(&s.name))
+            .filter_map(|s| {
+                let (en, ar) = titles_of(&s.title);
+                Some(Sub {
+                    name: s.name,
+                    title: en.or_else(|| ar.clone())?,
+                    title_ar: s.title_ar.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()).or(ar),
+                    default: s.default,
+                    agent: s.agent.map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()),
+                })
             })
             .collect(),
         quick_actions: raw
@@ -232,7 +248,7 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
 /// On a bad name.
 pub fn info_in(kun: &Path, dept: &str) -> Result<PackInfo, PackError> {
     let meta = meta_in(kun, dept)?;
-    let raw = read_pack(kun, dept);
+    let raw = read_pack(&guest::source_of(kun, dept), dept);
     let formula = parse_formula(raw.formula.as_ref());
     let fallback = raw.name.unwrap_or_else(|| dept.to_owned());
     Ok(PackInfo {

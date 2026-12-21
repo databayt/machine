@@ -11,6 +11,23 @@ export function pickRepo(saved: string | undefined, entries: readonly RepoEntry[
   return entries[0]?.name ?? ""
 }
 
+interface Dept {
+  name: string
+  home: string | null
+}
+
+/** Every department a person may pick: the company's, then the one the chosen repo brings (Studio while `bizra` is chosen). */
+export const departmentsFor = <D extends Dept>(p: { departments: D[]; repo_departments: D[] } | null, repo: string): D[] =>
+  p ? [...p.departments, ...p.repo_departments.filter((d) => d.home === repo)] : []
+
+/** The department by name, the company's or one a repo brings. */
+export const departmentNamed = <D extends Dept>(p: { departments: D[]; repo_departments: D[] } | null, name: string): D | undefined =>
+  p ? [...p.departments, ...p.repo_departments].find((d) => d.name === name) : undefined
+
+/** The repo in play: the one that brings the department, else the one remembered for it. */
+export const repoFor = (home: string | null | undefined, saved: string | undefined, entries: readonly RepoEntry[]): string =>
+  home && entries.some((e) => e.name === home) ? home : pickRepo(saved, entries)
+
 /** The entries other than `current` that match a search (by name or word, case-insensitive). */
 export function filterRepos(entries: readonly RepoEntry[], current: string, query: string): RepoEntry[] {
   const q = query.trim().toLowerCase()

@@ -337,6 +337,7 @@ fn profile_for(depts: &[&str], catalog: CatalogAccess) -> MachineProfile {
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),
+                home: None,
             })
             .collect(),
         repos: Vec::new(),
@@ -345,6 +346,7 @@ fn profile_for(depts: &[&str], catalog: CatalogAccess) -> MachineProfile {
             ..Access::FULL
         },
         hidden: Vec::new(),
+        repo_departments: Vec::new(),
     }
 }
 

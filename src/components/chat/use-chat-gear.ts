@@ -6,6 +6,7 @@ import { fillSlots } from "../production/pure";
 import { getRefineTarget, setRefineTarget, useRefineTarget } from "../social/refine-target";
 import { copy as socialCopy } from "../social/config";
 import { stationFocus } from "./focus";
+import { departmentNamed } from "./repos";
 import { useEffect, useRef } from "react";
 import { useGear } from "../gear/content";
 import type { Bag8 } from "./chat-bag";
@@ -19,7 +20,7 @@ export function useChatGear(s: Bag8) {
   // It is a hook, so it sits above the early returns; the stage handler is defined further down.
   const onStageRef = useRef<(name: string) => void>(() => {});
   // The sub-department and block selects lead the gear's first row (moved out of the line under the composer).
-  const deptNow = ctx.profile?.departments.find((d) => d.name === ctx.dept);
+  const deptNow = departmentNamed(ctx.profile, ctx.dept);
   // The pack's default sub: the select has no "All of ..." row for it, and it stands in for a sub not yet read.
   const defaultSub = deptNow?.subs.find((x) => x.default)?.name ?? "";
   const gearFocus: GearFocus = {

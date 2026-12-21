@@ -56,10 +56,7 @@ impl Settings {
     /// [`SettingsError::Unauthorized`] when the department is not in the profile's list.
     pub fn authorized_for(&self, profile: &MachineProfile) -> Result<(), SettingsError> {
         if self.department.is_empty()
-            || profile
-                .departments
-                .iter()
-                .any(|d| d.name == self.department)
+            || profile.department_named(&self.department).is_some()
         {
             Ok(())
         } else {

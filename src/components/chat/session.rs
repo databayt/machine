@@ -30,7 +30,7 @@ pub(super) fn same_agent(owner: Option<DriverKind>, kind: DriverKind) -> bool {
 /// Settings (itself resolved against the profile).
 pub(crate) fn department_for(profile: &profile::MachineProfile, saved: &str, pick: Option<&str>) -> String {
     match pick {
-        Some(d) if profile.departments.iter().any(|x| x.name == d) => d.to_owned(),
+        Some(d) if profile.department_named(d).is_some() => d.to_owned(),
         _ => profile::effective_department(profile, saved),
     }
 }

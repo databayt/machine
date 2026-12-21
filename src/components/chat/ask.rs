@@ -28,7 +28,7 @@ use super::notice::{
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
-    Around, add_system, compose, context_line, handoff_block, memory_for, route_line_for, with_context,
+    Around, add_system, compose, context_line, handoff_block, memory_for, route_line_for, with_context, with_guest,
 };
 use super::repo::{block_path_here, validate_repo};
 use super::opening::opening_blocks;
@@ -128,7 +128,7 @@ pub(super) async fn ask_turn(
         .flatten(),
         _ => None,
     };
-    let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
+    let context = with_guest(context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref()), &department, sub.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone(), permission: permission.as_deref().and_then(PermissionMode::chosen).unwrap_or(settings.permission) };
     let configured = match route_for(pay.as_deref(), settings.brain, session.as_deref(), is_arabic(&prompt)).await {

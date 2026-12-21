@@ -6,6 +6,7 @@ import { CheckIcon, ChevronDownIcon, CloudIcon, LoaderIcon, SearchIcon } from "l
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { onReposFresh } from "@/lib/fresh";
+import { forget } from "@/lib/once";
 import type { Locale } from "@/components/local/config";
 import { copy as menuCopy } from "../menu/config";
 import { loadRepos } from "../menu/data";
@@ -17,7 +18,7 @@ import type { DeptHealth } from "../pack/health";
 import { listBlocks, repoMenu } from "./actions";
 import { tr, type Copy } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
-import { cloneWhy, filterRepos, pickRepo, repoLabel } from "./repos";
+import { cloneWhy, departmentNamed, departmentsFor, filterRepos, repoFor, repoLabel } from "./repos";
 import { RepoIcon } from "./repo-logo";
 import type { BlockEntry, RepoEntry } from "./types";
 
@@ -92,20 +93,28 @@ export function useWorkingContext(enabled: boolean): {
     };
   }, [enabled, dept, profile]);
 
-  const repo = pickRepo(saved[dept], repos);
+  // A department a repo brings has that repo, always.
+  const current = departmentNamed(profile, dept);
+  const repo = repoFor(current?.home, saved[dept], repos);
 
   const setRepo = useCallback(
     async (next: string) => {
       if (local && !local.has(next)) {
         await cloneRepo(next);
         await readLocal();
+        // A repo cloned just now may bring a department.
+        forget("profile");
+        await getProfile().then(setProfile).catch(() => {});
       }
-      setSaved((all) => ({ ...all, [dept]: next }));
+      // Another repo has no place in a department its own repo brings: the person goes back to their default one.
+      const at = current?.home && current.home !== next ? (profile?.department ?? "") : dept;
+      if (at !== dept && !(await choose(at))) return;
+      setSaved((all) => ({ ...all, [at]: next }));
       const now = await loadSettings();
       if (!now) return;
-      await saveSettings({ ...now, repo_by_department: { ...now.repo_by_department, [dept]: next } }).catch(() => {});
+      await saveSettings({ ...now, repo_by_department: { ...now.repo_by_department, [at]: next } }).catch(() => {});
     },
-    [dept, local, readLocal],
+    [dept, local, readLocal, current, profile, choose],
   );
 
   // Sub-department and block: remembered per department / repo; default: the pack's default sub, else none (the whole department / repo).
@@ -113,7 +122,7 @@ export function useWorkingContext(enabled: boolean): {
   const [blocks, setBlocks] = useState<BlockEntry[]>([]);
   const [block, setBlockState] = useState("");
 
-  const subs = profile?.departments.find((d) => d.name === dept)?.subs;
+  const subs = current?.subs;
   useEffect(() => {
     const saved = remembered(`kun.sub.${dept}`);
     // No remembered (or a no longer valid) sub opens the pack's default one (Sales: Deals), else the whole department.
@@ -200,8 +209,8 @@ export function ContextLine({
   const [query, setQuery] = useState("");
   const [cloning, setCloning] = useState<string | null>(null);
   const [failed, setFailed] = useState<Copy | null>(null);
-  const departments = profile?.departments ?? [];
-  const current = departments.find((d) => d.name === dept);
+  const current = departmentNamed(profile, dept);
+  const departments = departmentsFor(profile, current?.home || repo);
   if (!current) return null;
   const others = filterRepos(repos, repo, query);
   const shownRepo = repos.find((e) => e.name === repo);

@@ -86,6 +86,8 @@ pub struct Department {
     /// The repos this department works in, each with its feature blocks (the tag cloud's
     /// repository keywords), from `public/r/kun/repos.json`.
     pub repos: Vec<RepoTag>,
+    /// The repo that brings this department: it is shown only while that repo is chosen. `None` for the company's own.
+    pub home: Option<String>,
 }
 
 /// A repository and its feature blocks, as published in `public/r/kun/repos.json`.
@@ -121,6 +123,9 @@ pub struct MachineProfile {
     pub os: String,
     pub driver: DriverKind,
     pub departments: Vec<Department>,
+    /// Departments the allowed, cloned repos bring with them. Apart from `departments`, which kun's API and the task queue
+    /// read and which only ever holds the company's own.
+    pub repo_departments: Vec<Department>,
     /// The default department: the registry's `department` when it is one of `departments`, else
     /// the first. Empty only when the machine has no department at all.
     pub department: String,
@@ -129,6 +134,14 @@ pub struct MachineProfile {
     /// Catalog ids this machine never sees, even inside its packs (e.g. `skill:edit` on a machine
     /// where that lane is Mac-only). Filtered from the menu, the catalog and the workspace.
     pub hidden: Vec<String>,
+}
+
+impl MachineProfile {
+    /// The department `name`, the company's or one a repo brings.
+    #[must_use]
+    pub fn department_named(&self, name: &str) -> Option<&Department> {
+        self.departments.iter().chain(&self.repo_departments).find(|d| d.name == name)
+    }
 }
 
 /// A loaded profile plus what the UI never sees.

@@ -55,6 +55,23 @@ fn remove_link(path: &Path) -> io::Result<()> {
 /// Makes `dest/<name>` point at `src/<name>` for every wanted name that exists, and removes
 /// our own stale links (links into `src` that are no longer wanted). Real files are never touched.
 pub(super) fn link_skills(src: &Path, dest: &Path, wanted: &[String]) -> Result<(), PackError> {
+    place_skills(src, dest, wanted)?;
+    sweep_skills(src, dest, wanted)
+}
+
+/// Removes every link of `dest` that points into `src`; anything else stays. A missing `dest` is fine.
+pub(super) fn unlink_from(src: &Path, dest: &Path) -> Result<(), PackError> {
+    for entry in fs::read_dir(dest).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if fs::read_link(&path).is_ok_and(|t| t.starts_with(src)) {
+            remove_link(&path).map_err(io_err(&path))?;
+        }
+    }
+    Ok(())
+}
+
+/// The first half of [`link_skills`]: the links, with nothing removed that another source put there.
+pub(super) fn place_skills(src: &Path, dest: &Path, wanted: &[String]) -> Result<(), PackError> {
     fs::create_dir_all(dest).map_err(io_err(dest))?;
     for name in wanted {
         let target: PathBuf = src.join(name);
@@ -77,6 +94,10 @@ pub(super) fn link_skills(src: &Path, dest: &Path, wanted: &[String]) -> Result<
         }
         symlink(&target, &link).map_err(io_err(&link))?;
     }
+    Ok(())
+}
+
+fn sweep_skills(src: &Path, dest: &Path, wanted: &[String]) -> Result<(), PackError> {
     for entry in fs::read_dir(dest).map_err(io_err(dest))?.flatten() {
         let path = entry.path();
         let keep = wanted

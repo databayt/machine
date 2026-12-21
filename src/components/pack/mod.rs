@@ -15,6 +15,7 @@ mod actions;
 mod config;
 mod folder;
 mod formulas;
+pub mod guest;
 pub mod health;
 mod knowledge;
 mod lanes;
@@ -49,7 +50,7 @@ pub use paths::{kun_dir, machine_dir, pack_dirs, pack_dirs_in, valid_name, works
 pub use folder::{
     ask_protocol, brain_rule, company_brief, ending_rule, ensure_in, mcp_env_vars, mcp_servers, workdir,
 };
-pub use meta::{departments_in, info_in, meta_in};
+pub use meta::{departments_in, info_in, meta_from, meta_in};
 pub use lanes::{LaneSpec, Lanes, parse_lanes, read_lanes};
 pub use routes::{find_route, route_flags, route_flags_for, turn_agent, with_agent, with_override};
 pub use formulas::{data_class, formula_data, formula_files, formula_header, formula_path, formulas_in, parse_formula};

@@ -1,4 +1,4 @@
-use std::{fs, io, path::Path};
+use std::{fs, io, path::{Path, PathBuf}};
 
 use super::{
     raw::{HomeFile, RawProfile, ReposFile},
@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     driver::DriverKind,
-    pack::{self, PackError},
+    pack::{self, PackError, PackMeta},
     settings,
 };
 
@@ -48,7 +48,22 @@ fn skill_ref(kun: &Path, name: &str) -> Option<SkillRef> {
 }
 
 fn department(kun: &Path, name: &str, hidden: &[String]) -> Result<Department, PackError> {
-    let meta = pack::meta_in(kun, name)?;
+    Ok(department_of(kun, name, pack::meta_in(kun, name)?, hidden))
+}
+
+/// The departments the profile's repos bring: only a repo the profile allows and `clone_of` finds on this computer.
+pub(super) fn repo_departments(kun: &Path, p: &MachineProfile, clone_of: impl Fn(&str) -> Option<PathBuf>) -> Vec<Department> {
+    pack::guest::repos()
+        .filter(|r| repo_allowed(p, r))
+        .filter_map(|r| {
+            let (dept, root) = (pack::guest::department_of_repo(r)?, clone_of(r)?);
+            let meta = pack::meta_from(&root, kun, dept).ok()?;
+            Some(Department { home: Some(r.to_owned()), ..department_of(kun, dept, meta, &p.hidden) })
+        })
+        .collect()
+}
+
+fn department_of(kun: &Path, name: &str, meta: PackMeta, hidden: &[String]) -> Department {
     let home = home_cards(kun);
     let cards = meta.cards.iter().filter_map(|id| home.iter().find(|c| &c.id == id).cloned()).collect();
     let all_repos = repo_tags(kun);
@@ -57,7 +72,8 @@ fn department(kun: &Path, name: &str, hidden: &[String]) -> Result<Department, P
         .iter()
         .map(|r| all_repos.iter().find(|t| &t.name == r).cloned().unwrap_or_else(|| RepoTag { name: r.clone(), blocks: Vec::new() }))
         .collect();
-    Ok(Department {
+    Department {
+        home: None,
         cards,
         repos,
         name: name.to_owned(),
@@ -71,7 +87,7 @@ fn department(kun: &Path, name: &str, hidden: &[String]) -> Result<Department, P
             .filter(|s| !hidden.contains(&format!("skill:{s}")))
             .filter_map(|s| skill_ref(kun, s))
             .collect(),
-    })
+    }
 }
 
 fn default_os() -> String {
@@ -102,6 +118,7 @@ pub fn resolve_in(
                 driver: fallback_driver,
                 department: departments.first().map(|d| d.name.clone()).unwrap_or_default(),
                 departments,
+                repo_departments: Vec::new(),
                 repos: Vec::new(),
                 access: Access::FULL,
                 hidden: Vec::new(),
@@ -166,6 +183,7 @@ pub fn resolve_in(
             driver: raw.driver.unwrap_or(fallback_driver),
             department: default_department,
             departments,
+            repo_departments: Vec::new(),
             repos: raw.repos,
             access: Access {
                 code: a.code,
@@ -185,7 +203,7 @@ pub fn resolve_in(
 /// profile's default (a stored value that is no longer authorized falls back).
 #[must_use]
 pub fn effective_department(profile: &MachineProfile, saved: &str) -> String {
-    if !saved.is_empty() && profile.departments.iter().any(|d| d.name == saved) {
+    if !saved.is_empty() && profile.department_named(saved).is_some() {
         saved.to_owned()
     } else {
         profile.department.clone()
@@ -198,7 +216,9 @@ pub fn effective_department(profile: &MachineProfile, saved: &str) -> String {
 /// See [`resolve_in`]; also when settings cannot be read.
 pub fn current() -> Result<Resolved, ProfileError> {
     let s = settings::load()?;
-    let mut r = resolve_in(&pack::kun_dir()?, &s.login, s.driver)?;
+    let kun = pack::kun_dir()?;
+    let mut r = resolve_in(&kun, &s.login, s.driver)?;
+    r.profile.repo_departments = repo_departments(&kun, &r.profile, pack::guest::clone_of);
     let guarded = dirs::home_dir().is_some_and(|h| guard_installed(&h, cfg!(windows)));
     r.profile.access.code = code_here(r.profile.access.code, r.explicit, guarded);
     Ok(r)

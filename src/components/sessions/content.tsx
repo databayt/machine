@@ -9,6 +9,7 @@ import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
 import { listBlocks } from "../chat/actions"
 import { deptIcon } from "../chat/department-select"
+import { departmentNamed } from "../chat/repos"
 import { DEPARTMENTS } from "../plugins/registry"
 import { listCliSessions, listSessions, removeSession, setSessionContext } from "./actions"
 import { terminalOnly } from "./cli-pure"
@@ -142,11 +143,11 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const deptTitle = (name: string) => {
     const d = DEPARTMENTS.find((x) => x.name === name)
     if (d) return t(d.title)
-    const p = profile?.departments.find((x) => x.name === name)
+    const p = departmentNamed(profile, name)
     return p ? (isAr && p.title_ar) || p.title : name
   }
   const subTitle = (dept: string, sub: string) => {
-    const x = profile?.departments.find((d) => d.name === dept)?.subs?.find((y) => y.name === sub)
+    const x = departmentNamed(profile, dept)?.subs?.find((y) => y.name === sub)
     return x ? (isAr && x.title_ar) || x.title : sub
   }
 

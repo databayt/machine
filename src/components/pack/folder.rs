@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::{
     config::{ASK_FALLBACK, BRAIN_FALLBACK, ENDING_FALLBACK},
-    link,
+    guest, link,
     meta::read_pack,
     paths::{io_err, kun_dir, machine_dir, valid_name, write_if_changed},
     types::PackError,
@@ -96,14 +96,17 @@ pub fn ensure_in(kun: &Path, machine: &Path, dept: &str) -> Result<PathBuf, Pack
     if !valid_name(dept) {
         return Err(PackError::BadName);
     }
-    let prompt_path = kun.join("departments").join(dept).join("prompt.md");
+    let root = guest::source_of(kun, dept);
+    let prompt_path = root.join("departments").join(dept).join("prompt.md");
     let prompt = fs::read_to_string(&prompt_path)
         .map_err(|_| PackError::Missing(dept.to_owned(), prompt_path.display().to_string()))?;
     let dir = machine.join(dept);
     fs::create_dir_all(&dir).map_err(io_err(&dir))?;
 
     let rules = kun.join("CLAUDE.md");
-    let body = prompt.trim_end();
+    // A repo's own department brings the repo's rules, for the agents that do not start in the clone.
+    let own = guest::repo_of_department(dept).map(|_| format!("\n\nThis repository's own rules come first: read {} before you start.", root.join("AGENTS.md").display()));
+    let body = format!("{}{}", prompt.trim_end(), own.unwrap_or_default());
     let ask = ask_protocol(kun);
     let company = format!("{}\n---\n\n{}\n\n{}\n", company_section(kun), brain_rule(kun), ending_rule(kun));
     write_if_changed(
@@ -121,7 +124,7 @@ pub fn ensure_in(kun: &Path, machine: &Path, dept: &str) -> Result<PathBuf, Pack
         ),
     )?;
 
-    let pack = read_pack(kun, dept);
+    let pack = read_pack(&root, dept);
     let wanted = item_names(&pack.items);
     link::link_skills(
         &kun.join(".claude/skills"),

@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the context vector: one key for what the home reads, the spelling kit and the scored options
+import { departmentsFor } from "./repos";
 import { type HomeOption, MAX_OPTIONS } from "./options";
 import { type ScoredOption, explain, rank } from "./score";
 import type { SpellKit } from "./live-pure";
@@ -50,13 +51,13 @@ export function useChatVector(s: Bag9) {
       hidden: hidden ?? [],
       repos: ctx.repos,
       blocks: ctx.blocks,
-      depts: ctx.profile?.departments ?? [],
+      depts: departmentsFor(ctx.profile, ctx.repo),
       people: [ctx.profile?.login ?? "", ...(ctx.profile?.name ?? "").split(/\s+/)].filter((x) => x.length > 2),
       vocab,
       // Dictation knows the titles of the sprint's tasks, except a private one's.
       sprintTitles: sprintWords(sprintNow?.tasks),
     }),
-    [catalog, hidden, ctx.repos, ctx.blocks, ctx.profile, vocab, sprintNow],
+    [catalog, hidden, ctx.repos, ctx.repo, ctx.blocks, ctx.profile, vocab, sprintNow],
   );
   const detect = useMemo(() => detectSources(termInputs), [termInputs]);
   detectRef.current = detect;

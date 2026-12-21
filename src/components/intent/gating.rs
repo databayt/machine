@@ -8,6 +8,7 @@ use super::{
     shapes::{Gate, GateInput},
     task::{TaskCategory, TaskDepartment, TaskFormula, TaskInput, TaskRepo, TaskSource, TaskSpec},
 };
+use crate::pack::guest;
 
 impl Engine {
     /// Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate.
@@ -34,6 +35,14 @@ impl Engine {
             (s.score, s.margin) = (s.score.max(PICK_MIN_SCORE), s.margin.max(PICK_MIN_MARGIN));
             s.dept = Some(d.to_owned());
         }
+        // A department a repo brings has no words of its own to score, so any word would move the message out of it: what is
+        // typed there stays there.
+        let held = guest::repo_of_department(i.selected_dept).is_some();
+        if held {
+            (s.dept, s.score, s.margin) = (None, Default::default(), Default::default());
+            s.why.clear();
+            s.scores.0.clear();
+        }
         let used = s.dept.clone().unwrap_or_else(|| i.selected_dept.to_owned());
         let pack = self.pack(&used);
         let formula = pack.and_then(|p| match_formula(&f, p));
@@ -42,7 +51,7 @@ impl Engine {
         let skills = self.match_skills(&corrected.text, &used, i.hidden).into_iter().take(3).map(|m| m.name).collect();
         let work_repo = i.repo.filter(|r| !r.is_empty()).map(str::to_owned);
         let sub = self.pick_sub(&f, &used, formula.map(|fm| fm.id.as_str()), addr);
-        let loose = js_words(&corrected.text).count() < PROBE_MIN_WORDS || s.dept.is_none();
+        let loose = js_words(&corrected.text).count() < PROBE_MIN_WORDS || (s.dept.is_none() && !held);
         Gate {
             source: i.source.to_owned(),
             raw: i.raw.to_owned(),

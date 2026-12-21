@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { cloneWhy, filterRepos, pickRepo, repoLabel } from "./repos.ts"
+import { cloneWhy, departmentNamed, departmentsFor, filterRepos, pickRepo, repoFor, repoLabel } from "./repos.ts"
 
 const menu = [
   { name: "hogwarts", word: null },
@@ -35,4 +35,18 @@ test("a clone without access says who to ask; any other failure says to try agai
   assert.match(cloneWhy(failure("git: fatal: repository 'https://github.com/databayt/x.git/' not found")).en, /do not have access/)
   assert.match(cloneWhy(failure("git: fatal: unable to access 'https://github.com/': Could not resolve host")).en, /Check the connection/)
   assert.match(cloneWhy("anything").ar, /تعذّر/)
+})
+
+test("a department a repo brings shows with that repo only, and always has it", () => {
+  type D = { name: string; home: string | null }
+  const p: { departments: D[]; repo_departments: D[] } = { departments: [{ name: "tech", home: null }], repo_departments: [{ name: "studio", home: "bizra" }] }
+  assert.deepEqual(departmentsFor(p, "bizra").map((d) => d.name), ["tech", "studio"])
+  assert.deepEqual(departmentsFor(p, "hogwarts").map((d) => d.name), ["tech"])
+  assert.deepEqual(departmentsFor({ ...p, repo_departments: [] }, "bizra").map((d) => d.name), ["tech"])
+  assert.deepEqual(departmentsFor(null, "bizra"), [])
+  assert.equal(departmentNamed(p, "studio")?.home, "bizra")
+  const entries = [...menu, { name: "bizra", word: null }]
+  assert.equal(repoFor("bizra", "kun", entries), "bizra")
+  assert.equal(repoFor(null, "kun", entries), "kun")
+  assert.equal(repoFor("bizra", undefined, menu), "hogwarts")
 })

@@ -110,12 +110,14 @@ fn profile_of(names: &[&str]) -> MachineProfile {
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),
+                home: None,
             })
             .collect(),
         department: names.first().map(|n| (*n).to_owned()).unwrap_or_default(),
         repos: Vec::new(),
         access: Access::FULL,
         hidden: Vec::new(),
+        repo_departments: Vec::new(),
     }
 }
 

@@ -120,6 +120,12 @@ pub(super) fn context_line(department: &str, sub: Option<&str>, repo: Option<&st
     Some(format!("Context: {body}"))
 }
 
+/// The context line, and under it what a run in a repo's own department reads first.
+pub(super) fn with_guest(line: Option<String>, department: &str, sub: Option<&str>) -> Option<String> {
+    let Some(first) = crate::pack::guest::read_first(department, sub) else { return line };
+    Some(line.map_or_else(|| first.clone(), |l| format!("{l}\n{first}")))
+}
+
 /// `{context}\n\n{prompt}`; the prompt unchanged when there is no context line.
 pub(super) fn with_context(prompt: String, line: Option<&str>) -> String {
     match line {

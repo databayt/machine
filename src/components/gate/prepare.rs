@@ -129,7 +129,8 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
         let loose_refine = gate.loose && i.refine && !i.preview && !already_formula(&gate.corrected);
         // The front layer reads what the gate left open, once, and a loose text's brief is asked for in the same wait. The
         // gate's own department and formula stand; anything it cannot use leaves `front` as "run on".
-        let source = i.front.as_ref().filter(|_| had_reading && !i.preview);
+        // A department a repo brings is not one of the eight the front layer knows: nobody is asked.
+        let source = i.front.as_ref().filter(|_| had_reading && !i.preview && crate::pack::guest::repo_of_department(&i.selected_dept).is_none());
         let table = deps.lanes();
         let outcome = match plan(&gate, source, loose_refine) {
             Plan::Done(o) => o,

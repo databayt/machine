@@ -1,5 +1,6 @@
 "use client"
 
+import { departmentNamed } from "../chat/repos"
 import { useEffect, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
@@ -45,7 +46,7 @@ export function DepartmentSection({ lang }: { lang: Locale }) {
             label={t(copy.department)}
             onSelect={(name) => void choose(name)}
           />
-          <SubsLine isAr={isAr} subs={profile.departments.find((d) => d.name === dept)?.subs ?? []} />
+          <SubsLine isAr={isAr} subs={departmentNamed(profile, dept)?.subs ?? []} />
           <p className="text-sm text-muted-foreground">{t(copy.departmentPick)}</p>
         </>
       )}

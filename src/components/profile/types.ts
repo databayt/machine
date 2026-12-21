@@ -23,7 +23,11 @@ cards: Array<HomeCard>,
  * The repos this department works in, each with its feature blocks (the tag cloud's
  * repository keywords), from `public/r/kun/repos.json`.
  */
-repos: Array<RepoTag>, };
+repos: Array<RepoTag>, 
+/**
+ * The repo that brings this department: it is shown only while that repo is chosen. `None` for the company's own.
+ */
+home: string | null, };
 
 /**
  * One card of the kun.databayt.org home grid, as published in `public/r/kun/home.json`.
@@ -46,6 +50,11 @@ export type MachineProfile = { login: string,
  * The GitHub login: the profile's `github`, else the kun login.
  */
 github: string, name: string, os: string, driver: DriverKind, departments: Array<Department>, 
+/**
+ * Departments the allowed, cloned repos bring with them. Apart from `departments`, which kun's API and the task queue
+ * read and which only ever holds the company's own.
+ */
+repo_departments: Array<Department>, 
 /**
  * The default department: the registry's `department` when it is one of `departments`, else
  * the first. Empty only when the machine has no department at all.
