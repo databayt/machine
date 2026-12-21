@@ -164,7 +164,8 @@ export const GABRIEL: Page[] = [
         head: T("After it is open", "بعد الفتح"),
         items: [
           T("The card shows each step's state: closed, needs the owner, running, in review, blocked or ready.", "تُظهر البطاقة حالة كل خطوة: مغلقة أو تحتاج المالك أو قيد التنفيذ أو قيد المراجعة أو متوقفة أو جاهزة."),
-          T("Accept and run does the steps one after another, and Stop ends the one that is running. Leaving the chat does not stop it. If you close the app, the running step finishes and no other starts.", "يشغّل «اقبل وشغّل» الخطوات واحدة بعد أخرى، ويُنهي «إيقاف» الخطوة العاملة. ومغادرة المحادثة لا توقفها. وإن أغلقت التطبيق انتهت الخطوة العاملة ولم تبدأ غيرها."),
+          T("Accept and run does the steps one after another. Leaving the chat does not stop them. Stop ends the running one.", "يشغّل «اقبل وشغّل» الخطوات واحدة بعد أخرى. ومغادرة المحادثة لا توقفها. ويُنهي «إيقاف» الخطوة العاملة."),
+          T("If you close the app, the running step finishes and no other starts.", "إن أغلقت التطبيق انتهت الخطوة العاملة ولم تبدأ غيرها."),
           T("The chat's mode is the limit. Plan mode opens the issues only, ask first and accept edits wait for a press before each step, auto and bypass run through.", "وضع المحادثة هو الحد. وضع الخطة يفتح القضايا فقط، والسؤال أولاً وقبول التعديلات ينتظران ضغطة قبل كل خطوة، والتلقائي والتجاوز يكملان حتى النهاية."),
           T("A finished step is judged at once: its box is ticked, its commit is there and CI is green. If not, the run stops and the card says what is missing.", "يُحكم على الخطوة المنتهية فوراً: خانتها مؤشرة، والتزامها موجود، وفحوص CI ناجحة. وإلا توقف التشغيل وتقول البطاقة ما الناقص."),
           T("A parent closes when all its steps close. Plan sweep does it on every maintain tick.", "يُغلق الأب حين تُغلق كل خطواته. ويفعل plan sweep ذلك في كل نبضة صيانة."),
