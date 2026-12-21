@@ -207,7 +207,7 @@ export const FALLBACKS_PAGES: Page[] = [
           R("Free is one stop of shift+tab, and a client record takes it away", "المجاني محطة واحدة من shift+tab، ويزيلها وجود سجل عميل", "chat/mode-line.tsx ModeLine", "works"),
           R("A refusal is words only, and Retry brings the same line back", "الرفض كلمات فقط، وإعادة المحاولة تعيد السطر نفسه", "chat/notice.rs private_refusal", "gap"),
           R("Ask names a free route but cannot run it", "«اسأل» يسمّي مساراً مجانياً ولا يستطيع تشغيله", "chat/notice.rs fallback_stop", "gap"),
-          R("With no lane read, the chip is hidden, so none can be picked", "حين لا يُقرأ مسار تُخفى الشارة فلا يمكن اختيار واحد", "chat/lane-chip.tsx LaneChip", "gap"),
+          R("After a send, one line says the kind, model and agent, and the kind can be picked even when none was read", "بعد الإرسال يقول سطر واحد النوع والنموذج والوكيل، ويمكن اختيار النوع حتى إن لم يُقرأ", "chat/lane-chip.tsx LaneChip", "works"),
           R("Every stop offers its way out as a button", "كل محطة توقف تعرض مخرجها زراً", "machine#233", "planned"),
           R("The box warns before a send that cannot run on the chosen route", "ينبّه المربع قبل إرسال لا يمكن تشغيله على المسار المختار", "machine#233", "planned"),
         ],

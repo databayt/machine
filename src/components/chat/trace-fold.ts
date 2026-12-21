@@ -3,6 +3,9 @@
 // trace-steps.ts. Pure: no React, no IPC (node --test src/components/chat/trace-pure.test.ts).
 import type { FrontNote } from "../front/types.ts"
 
+/** A run that ended badly and gave no reason, said so in the ledger: an empty reason reads as a lost one. */
+const NO_REASON = "the agent stopped without giving a reason"
+
 /** A driver event as the trace reads it: tolerant, so an older driver's `tool` without a summary still folds. */
 export interface TraceEvent {
   kind: string
@@ -149,7 +152,7 @@ export function traceReduce(trace: RunTrace, event: TraceEvent, at?: number): Ru
     case "done":
       if (event.ok !== false) return { ...t, session: str(event.session) ?? t.session, ok: true }
       // A run that ended badly says why in its result; an error event that came first is the better reason.
-      return { ...t, session: str(event.session) ?? t.session, ok: false, error: t.error ?? str(event.result)?.slice(0, 500) ?? t.error }
+      return { ...t, session: str(event.session) ?? t.session, ok: false, error: t.error || str(event.result)?.trim().slice(0, 500) || NO_REASON }
     case "error":
     case "blocked":
       return { ...t, ok: false, error: str(event.message) ?? "error" }

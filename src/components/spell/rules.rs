@@ -69,6 +69,11 @@ pub(super) fn short_fix(lower: &str) -> Option<&'static str> {
 }
 
 impl Lexicon {
+    /// The words the top 30k leaves out.
+    pub(super) fn members(&self) -> impl Iterator<Item = &'static str> {
+        self.members.iter().copied()
+    }
+
     /// `in_index` answers for the top-30k index, which owns those words.
     fn is_word(&self, w: &str, in_index: &dyn Fn(&str) -> bool) -> bool {
         in_index(w) || self.members.contains(w)

@@ -12,6 +12,12 @@ async fn spell_fix(word: String) -> Option<String> {
         .flatten()
 }
 
+/// `words` — every word the bundled lists hold, one per line: the page never changes one of these while it is typed.
+#[tauri::command]
+async fn words() -> String {
+    tauri::async_runtime::spawn_blocking(|| corrector::real_words().join("\n")).await.unwrap_or_default()
+}
+
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![spell_fix]
+    tauri::generate_handler![spell_fix, words]
 }

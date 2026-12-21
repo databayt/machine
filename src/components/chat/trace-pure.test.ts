@@ -202,6 +202,7 @@ test("a run that ended badly keeps its reason, and an earlier error is the bette
   assert.equal(ended.error, "usage limit reached")
   const first = traceReduce(traceReduce(emptyTrace(), { kind: "error", message: "no login" }), { kind: "done", session: null, ok: false, result: "exit 1" })
   assert.equal(first.error, "no login")
+  for (const result of [null, "", "  "]) assert.match(traceReduce(emptyTrace(), { kind: "done", session: null, ok: false, result }).error ?? "", /without giving a reason/)
   assert.equal(traceReduce(emptyTrace(), { kind: "done", session: "s", ok: true, result: "fine" }).error, emptyTrace().error)
 })
 

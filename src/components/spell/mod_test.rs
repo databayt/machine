@@ -87,3 +87,13 @@ fn print_fixes_for_a_word_list() {
         }
     }
 }
+
+#[test]
+fn a_real_word_is_known_and_a_typo_is_not() {
+    for w in ["were", "main", "cost", "reads", "Recorded", "lanes", "refacing"] {
+        assert!(is_real(w), "{w}");
+    }
+    for w in ["promt", "desgin", "teh", "hogwart", "", "\u{645}\u{62f}\u{631}\u{633}\u{629}"] {
+        assert!(!is_real(w), "{w}");
+    }
+}

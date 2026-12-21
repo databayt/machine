@@ -228,13 +228,14 @@ fn a_missing_or_damaged_vocab_is_empty_and_the_cache_follows_the_file() {
     assert_eq!(vocab::read(&path), Vocab::default());
     fs::write(
         &path,
-        json!({"version":1,"dictionary":{"promt":"prompt"},"phrases":[{"phrase":"prompt pipeline","dept":"tech","weight":2,"count":4}],
+        json!({"version":1,"dictionary":{"promt":"prompt","reads":"ready","Lives":"lines"},"phrases":[{"phrase":"prompt pipeline","dept":"tech","weight":2,"count":4}],
                "misroutes":[],"intents":[{"text":"quote for a school","dept":"sales","count":3}],"hotwords":["Hogwarts"]})
         .to_string(),
     )
     .unwrap();
     let v = vocab::read(&path);
     assert_eq!(v.dictionary["promt"], "prompt");
+    assert_eq!(v.dictionary.len(), 1, "a word spelled right is never replaced");
     assert_eq!(v.phrases[0].dept, "tech");
     assert_eq!(v.intents[0].count, 3);
     assert_eq!(vocab::path_beside(std::path::Path::new("/h/.kun/machine")), std::path::Path::new("/h/.kun/gate-vocab.json"));

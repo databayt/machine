@@ -9,7 +9,7 @@ export const copy = {
   placeholder: { en: "Ask Kun", ar: "اسأل كن" },
   quick: { en: "Quick actions", ar: "إجراءات سريعة" },
   more: { en: "More", ar: "المزيد" },
-  lane: { en: "Lane", ar: "المسار" },
+  lane: { en: "Kind of request", ar: "نوع الطلب" },
   moreTitle: { en: "More quick actions", ar: "إجراءات سريعة أخرى" },
   send: { en: "Send", ar: "إرسال" },
   stop: { en: "Stop", ar: "إيقاف" },

@@ -51,6 +51,13 @@ function inCase(word: string, fix: string): string {
   return fix
 }
 
+/** Ordinary English words, spelled right: none of them is ever changed. Empty until the app hands its list over. */
+let real: ReadonlySet<string> = new Set()
+export const setRealWords = (words: Iterable<string>): void => {
+  real = new Set(words)
+}
+export const hasRealWords = (): boolean => real.size > 0
+
 export interface WordFix {
   to: string
   how: "dictionary" | "fold" | "edit"
@@ -60,12 +67,12 @@ export interface WordFix {
  * A fix for one word, or null. In order: the gate dictionary (exact), Arabic/Latin folding onto a known term, then a
  * Damerau-Levenshtein neighbour among the known terms (1 edit for 4-6 letters, 2 for 7 or more, the one best match only;
  * never under 4 letters; substitutions only from 7 letters; the first letter and the word's stem must agree). A word that
- * is itself known, a number, or one with digits is never touched.
+ * is itself known, an ordinary English word, a number, or one with digits is never touched.
  */
 export function fixWord(word: string, vocab: Vocab, known: KnownTerms): WordFix | null {
   if (!word || !isWordy(word)) return null
   const n = normWord(word)
-  if (!n || known.has(n)) return null
+  if (!n || known.has(n) || real.has(word.toLowerCase())) return null
   const dict = correct(word, vocab)
   if (dict.text !== word) return { to: dict.text, how: "dictionary" }
 

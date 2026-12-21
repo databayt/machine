@@ -94,3 +94,20 @@ fn the_context_is_the_last_request_against_the_talking_models_window() {
     assert_eq!(pct(serde_json::json!({ "a": model(400_000, 200_000), "b": model(300_000, 1_000_000) })), None, "either could be it");
     assert_eq!(pct(serde_json::Value::Null), None);
 }
+
+#[test]
+fn a_failed_run_with_no_text_says_why_from_its_errors_or_its_name() {
+    let end = |v: serde_json::Value| match super::events(&v).pop() {
+        Some(Event::Done { result, .. }) => result,
+        other => panic!("{other:?}"),
+    };
+    let base = |more: serde_json::Value| {
+        let mut v = serde_json::json!({ "type": "result", "is_error": true, "session_id": "s" });
+        v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        v
+    };
+    assert_eq!(end(base(serde_json::json!({ "subtype": "error_during_execution", "errors": ["No conversation found", ""] }))).as_deref(), Some("No conversation found"));
+    assert_eq!(end(base(serde_json::json!({ "subtype": "error_max_turns", "result": "" }))).as_deref(), Some("error max turns"));
+    assert_eq!(end(base(serde_json::json!({ "subtype": "success", "result": "", "api_error_status": 529 }))).as_deref(), Some("API error 529"));
+    assert_eq!(end(base(serde_json::json!({ "subtype": "success", "result": "limit reached" }))).as_deref(), Some("limit reached"));
+}

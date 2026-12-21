@@ -73,7 +73,7 @@ export function ChatFooter({
         onMenuFlow={keepEnd}
         menuPlacement="flow"
       />
-      <LaneChip intent={intent} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
+      <LaneChip intent={intent} trace={messages.findLast((m) => m.trace?.route)?.trace} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
       {longAsk}
       {contextLine}
       <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />

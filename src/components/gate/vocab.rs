@@ -68,13 +68,16 @@ pub fn path_beside(machine: &Path) -> PathBuf {
     machine.parent().unwrap_or(machine).join("gate-vocab.json")
 }
 
-/// Parses the file; missing or damaged gives the empty defaults.
+/// Parses the file; missing or damaged gives the empty defaults. A learned fix for a word that is spelled right is dropped:
+/// it would put another word in the request ("reads" as "ready").
 #[must_use]
 pub fn read(path: &Path) -> Vocab {
-    fs::read_to_string(path)
+    let mut vocab: Vocab = fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).map_err(|e| tracing::warn!("gate vocab: {e}")).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    vocab.dictionary.retain(|typo, _| !crate::spell::is_real(typo));
+    vocab
 }
 
 type Cached = Option<(PathBuf, Option<SystemTime>, Vocab)>;

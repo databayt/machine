@@ -4,6 +4,7 @@ import { test } from "node:test"
 
 import { EMPTY_VOCAB } from "./pure.ts"
 import { completeTerm, detectTerms, distance, fixLast, fixWord, knownTerms, wordDiff } from "./spell.ts"
+import { setRealWords } from "./spell-fix.ts"
 import type { Vocab } from "./types.ts"
 
 const vocab = (dictionary: Record<string, string> = {}): Vocab => ({ ...EMPTY_VOCAB, dictionary })
@@ -171,4 +172,13 @@ test("an everyday skill word is never an edit target: chart stays chart", () => 
   const known = knownTerms({ skills: ["chat", "check"], repos: ["hogwarts"] })
   assert.equal(fixWord("chart", EMPTY_VOCAB, known), null)
   assert.equal(fixWord("hogwrts", EMPTY_VOCAB, known)?.to, "hogwarts")
+})
+
+test("fixWord: a word spelled right is never changed, whatever was learned", () => {
+  const terms = knownTerms({ team: ["Mazin"], hotwords: ["private", "design"], dictionary: { reads: "ready" } })
+  assert.equal(fixWord("main", vocab(), terms)?.to, "Mazin")
+  setRealWords(["main", "reads", "privacy"])
+  for (const w of ["main", "Main", "reads", "privacy"]) assert.equal(fixWord(w, vocab({ reads: "ready" }), terms), null, w)
+  assert.equal(fixWord("desgin", vocab(), terms)?.to, "design")
+  setRealWords([])
 })

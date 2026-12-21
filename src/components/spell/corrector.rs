@@ -204,6 +204,24 @@ pub fn fix(word: &str) -> Option<String> {
     })
 }
 
+/// Whether `word` is an ordinary English word as typed. Only the bundled lists answer: no compounds or endings are guessed.
+#[must_use]
+pub fn is_real(word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    real_words().binary_search(&lower.as_str()).is_ok()
+}
+
+/// Every word of the bundled lists, sorted.
+pub(super) fn real_words() -> &'static [&'static str] {
+    static WORDS_SORTED: OnceLock<Vec<&'static str>> = OnceLock::new();
+    WORDS_SORTED.get_or_init(|| {
+        let mut all: Vec<&'static str> = WORDS.lines().filter_map(|l| l.split_whitespace().next()).chain(lexicon().members()).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    })
+}
+
 /// The best candidate for an unknown lowercase word of five letters or more, already American.
 fn choose(ix: &Index, lower: &str, capital: bool) -> Option<String> {
     let first = lower.as_bytes()[0];

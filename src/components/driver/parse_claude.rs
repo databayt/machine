@@ -34,11 +34,27 @@ pub(super) fn events(v: &Value) -> Vec<Event> {
             if let Some(Event::Usage { context_pct, .. }) = out.first_mut() {
                 *context_pct = context_of(v);
             }
-            out.push(Event::Done { session: text_of(&v["session_id"]), ok: v["is_error"] == false, result: text_of(&v["result"]) });
+            out.push(Event::Done { session: text_of(&v["session_id"]), ok: v["is_error"] == false, result: result_of(v) });
             out
         }
         _ => Vec::new(),
     }
+}
+
+/// What the run ended with. A run that failed in the middle has no `result` text: its reason is in `errors`, else in how the
+/// CLI names the end (`error_during_execution`, `error_max_turns`). Pure.
+fn result_of(v: &Value) -> Option<String> {
+    let said = text_of(&v["result"]);
+    if v["is_error"] == false || said.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+        return said;
+    }
+    let errors: Vec<&str> = v["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|s| !s.trim().is_empty()).collect();
+    if !errors.is_empty() {
+        return Some(errors.join("; "));
+    }
+    let named = v["subtype"].as_str().filter(|s| !s.is_empty() && *s != "success");
+    let status = v["api_error_status"].as_u64().map(|n| format!("API error {n}"));
+    named.map(|s| s.replace('_', " ")).or(status)
 }
 
 /// How full the model's memory is, in percent: the last request of the run against the model's window. None when the CLI

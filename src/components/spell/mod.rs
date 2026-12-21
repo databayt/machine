@@ -9,7 +9,7 @@ mod actions;
 mod corrector;
 mod rules;
 
-pub use corrector::fix;
+pub use corrector::{fix, is_real};
 use tauri::{
     Runtime,
     plugin::{Builder, TauriPlugin},

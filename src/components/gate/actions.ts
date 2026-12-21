@@ -5,6 +5,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import * as voice from "../voice/actions"
 import { type PrepareInput, type Prepared, type PrepareStep, type PrepareWire, runPrepare } from "./prepare.ts"
 import { EMPTY_VOCAB } from "./pure.ts"
+import { realWords } from "../spell/actions"
+import { hasRealWords, setRealWords } from "./spell-fix.ts"
 import { EMPTY_CATEGORIES, saneCategories } from "./task.ts"
 import type { CategoryFile, GatePack, LaneChoice, Outcome, PoolEntry, RecentRun, Vocab } from "./types.ts"
 
@@ -21,6 +23,8 @@ export async function gateVocab(): Promise<Vocab> {
   if (!isTauri()) return EMPTY_VOCAB
   if (Date.now() - vocabAt < TTL_MS) return vocabCache
   try {
+    // The words come first: with no list yet, the fixer would change ordinary words.
+    if (!hasRealWords()) setRealWords(await realWords())
     vocabCache = await invoke<Vocab>("plugin:gate|vocab")
   } catch {
     vocabCache = EMPTY_VOCAB

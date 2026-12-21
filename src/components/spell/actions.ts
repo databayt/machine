@@ -11,3 +11,13 @@ export async function spellFix(word: string): Promise<string | null> {
     return null
   }
 }
+
+/** Every ordinary English word the app knows; empty outside the app. The typing fixer never changes one of these. */
+export async function realWords(): Promise<string[]> {
+  if (!isTauri()) return []
+  try {
+    return (await invoke<string>("plugin:spell|words")).split("\n").filter(Boolean)
+  } catch {
+    return []
+  }
+}
