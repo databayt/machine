@@ -36,3 +36,15 @@ export function workerChats(chats: Session[], lane: string, limit = 8): Session[
     .sort((a, b) => b.updated_at - a.updated_at)
     .slice(0, limit)
 }
+
+/** The terminals whose shell has not ended. */
+export const runningShells = (sessions: readonly { alive: boolean }[]): number => sessions.filter((s) => s.alive).length
+
+/** `4 shells`, as Claude Code counts them; Arabic has its own form for one, two, three to ten, and more. */
+export function shellsText(n: number, isAr: boolean): string {
+  if (!isAr) return n === 1 ? "1 shell" : `${n} shells`
+  if (n === 1) return "طرفية واحدة"
+  if (n === 2) return "طرفيتان"
+  const last = n % 100
+  return last >= 3 && last <= 10 ? `${n} طرفيات` : `${n} طرفية`
+}

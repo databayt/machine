@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { freshPart } from "./pure.ts"
+import { freshPart, runningShells, shellsText } from "./pure.ts"
 
 const b = (s: string) => new TextEncoder().encode(s)
 const t = (u: Uint8Array) => new TextDecoder().decode(u)
@@ -59,4 +59,10 @@ test("an origin is passed on only when Rust would take it", () => {
   assert.equal(safeOrigin("bad id"), undefined)
   assert.equal(safeOrigin("x".repeat(129)), undefined)
   assert.equal(safeOrigin(null), undefined)
+})
+
+test("the shell count leaves out ended terminals and is worded per language", () => {
+  assert.equal(runningShells([{ alive: true }, { alive: false }, { alive: true }]), 2)
+  assert.deepEqual([1, 4].map((n) => shellsText(n, false)), ["1 shell", "4 shells"])
+  assert.deepEqual([1, 2, 4, 11].map((n) => shellsText(n, true)), ["طرفية واحدة", "طرفيتان", "4 طرفيات", "11 طرفية"])
 })

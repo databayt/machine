@@ -44,7 +44,7 @@ export function ModeLine({ isAr, lang, repo, onCycle }: { isAr: boolean; lang: L
   const stop = stopOf(now, pay === "free", long);
   return (
     <>
-    <button type="button" onClick={onCycle} title={t(STOP_NOTE[stop])} dir={isAr ? "rtl" : "ltr"} className="inline-flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-foreground/5">
+    <button type="button" onClick={onCycle} title={`${t(STOP_NOTE[stop])} ${t(STOP_HINT)}`} dir={isAr ? "rtl" : "ltr"} className="inline-flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-foreground/5">
       <span aria-hidden className={cn("shrink-0 rtl:-scale-x-100", TONE[stop])}>{stop === "plan" ? "\u23F8\uFE0E" : "\u23F5\u23F5"}</span>
       <span role="status" className={cn("truncate", TONE[stop])}>
         {t(STOP_LINE[stop])}
