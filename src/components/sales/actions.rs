@@ -8,6 +8,8 @@ use super::{
     funding,
     lanes_cmd,
     line_cmd,
+    new_cmd,
+    out_cmd,
     parse::bad,
     queries::{
         client, companies_where, hogwarts_dir, open_companies, read_state, twenty_get, twenty_key,
@@ -21,6 +23,7 @@ use super::{
     types::{Approved, Company, Draft, Logged, Me, Opened, Rendered, SalesError, SalesState},
     validation::{ids_filters, phone_digits, valid_company_id, wa_url_text},
     watch,
+    words_cmd,
 };
 use crate::{network::api::HttpApi, profile};
 
@@ -57,11 +60,13 @@ async fn sales_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
     watch::state(&app, on);
 }
 
-/// `sales_me` — the profile's login and whether the sales files are kun's (a teammate), so "Mine" can default on for teammates.
+/// `sales_me` — the person's login and whether the sales files are kun's (a teammate): "Mine" defaults on for teammates.
 #[tauri::command]
 async fn sales_me() -> Result<Me, SalesError> {
-    Ok(Me { login: login()?, teammate: remote() })
+    Ok(me_of(login()?, remote()))
 }
+/// `Me` for a profile login: the person's, the one kun answers under (also for an aliased computer).
+pub(super) fn me_of(login: String, teammate: bool) -> Me { Me { login, teammate } }
 
 /// `sales_names` — the names (and stages) of the given companies, read from Twenty now; nothing is stored.
 #[tauri::command]
@@ -291,5 +296,5 @@ async fn sales_crm_watch<R: Runtime>(app: AppHandle<R>, on: bool, repo: String, 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, edit_cmd::sales_edit_message, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch, line_cmd::sales_line, line_cmd::sales_line_act, line_cmd::sales_line_watch, line_cmd::sales_chats, line_cmd::sales_chats_watch, line_cmd::sales_chat_messages, line_cmd::sales_chat_act, doors_cmd::sales_doors, doors_cmd::sales_door_answer, lanes_cmd::sales_lanes]
+    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, edit_cmd::sales_edit_message, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch, line_cmd::sales_line, line_cmd::sales_line_act, line_cmd::sales_line_watch, line_cmd::sales_chats, line_cmd::sales_chats_watch, line_cmd::sales_chat_messages, line_cmd::sales_chat_act, doors_cmd::sales_doors, doors_cmd::sales_door_answer, lanes_cmd::sales_lanes, out_cmd::sales_out, new_cmd::sales_new, words_cmd::sales_funnel_text, words_cmd::sales_openers, words_cmd::sales_suggestions, words_cmd::sales_suggest, words_cmd::sales_suggest_decide, words_cmd::sales_suggest_remove]
 }

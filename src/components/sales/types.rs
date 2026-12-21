@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::metrics::Metrics;
+use super::{metrics::Metrics, out::OutToday};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SalesError {
@@ -133,6 +133,8 @@ pub struct SalesState {
     /// Every wave, oldest first: the app shows the ones still to approve or to send.
     pub waves: Vec<Wave>,
     pub metrics: Metrics,
+    /// What goes out today, from kun's pushed state; `None` on the Mac's own files and for a kun that has none (see `sales_out`).
+    pub out: Option<OutToday>,
 }
 
 // ---------------------------------------------------------------------------------------------

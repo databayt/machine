@@ -97,6 +97,7 @@ pub fn parse_remote_state(text: &str) -> SalesState {
         today: doc("today").map(|t| parse_today(&t)).unwrap_or_default(),
         waves,
         metrics: doc("metrics").map(|t| parse_metrics(&t)).unwrap_or_default(),
+        out: v.get("out").and_then(super::out::parse_out),
     }
 }
 

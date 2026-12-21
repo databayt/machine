@@ -7,7 +7,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::{
-    parse::{count, list, parse_json, text_of},
+    parse::{count, list, opt_text, parse_json, text_of},
     types::Wave,
 };
 
@@ -16,6 +16,19 @@ pub(super) const LANES: &str = include_str!("lanes.fixture.json");
 /// A lane with nothing moving for this many days is stalled.
 pub(super) const STALLED_DAYS: u32 = 7;
 const DAY: u64 = 86_400;
+
+/// What switches a lane: the outreach loop of a brand's network (`kind` `loop`, with `brand` and `network`), or a team job (`kind` `job`,
+/// with `key`). A lane that nothing runs yet has no control.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct LaneControl {
+    /// `loop` or `job`.
+    pub kind: String,
+    pub brand: Option<String>,
+    pub network: Option<String>,
+    pub key: Option<String>,
+}
 
 /// One lane of one brand, ready to draw.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
@@ -40,6 +53,21 @@ pub struct LaneRow {
     pub progress: Option<String>,
     /// No progress for [`STALLED_DAYS`] days or more, and the lane is not parked.
     pub stalled: bool,
+    /// What switches the lane on and off; `None` when nothing runs it yet.
+    pub control: Option<LaneControl>,
+}
+
+/// The `control` of a lane in the file: a known kind with its words, else none.
+fn control_of(l: &serde_json::Value) -> Option<LaneControl> {
+    let c = l.get("control").filter(|c| c.is_object())?;
+    let kind = text_of(c, "kind");
+    let word = |k: &str| opt_text(c, k).filter(|w| w.len() <= 64 && w.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | ':')));
+    let control = LaneControl { kind, brand: word("brand"), network: word("network"), key: word("key") };
+    match control.kind.as_str() {
+        "loop" if control.brand.is_some() && control.network.is_some() => Some(control),
+        "job" if control.key.is_some() => Some(control),
+        _ => None,
+    }
 }
 
 /// `YYYY-MM-DD[T..]` as seconds since the epoch (the zone is ignored: the rule counts whole days); `None` for anything else or before 2000.
@@ -111,6 +139,7 @@ pub(super) fn lane_rows(doc: &str, waves: &[Wave], sent_today: Option<u32>, now:
                 daily_cap: count(l, "dailyCap"),
                 idle_days,
                 progress: event.map(|(_, what)| what.to_owned()),
+                control: control_of(l),
             })
         })
         .collect()

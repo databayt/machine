@@ -38,18 +38,29 @@ mod line_cmd;
 mod remote_crm;
 mod remote_line;
 mod metrics;
+mod new_cmd;
+mod new_today;
+mod out;
+mod out_cmd;
 mod parse;
 mod queries;
 mod scorecard;
+mod suggest;
 mod scripts;
 mod today;
 mod types;
 mod validation;
 mod waves;
 mod watch;
+mod words;
+mod words_cmd;
 
 pub use doors::{DoorWeek, DoorsState, OpenLead};
-pub use lanes::LaneRow;
+pub use lanes::{LaneControl, LaneRow};
+pub use new_today::{NewBrand, NewDay, NewRow, NewSource, NewToday};
+pub use out::{OutLane, OutNext, OutSent, OutStatus, OutToday};
+pub use suggest::{SuggestTarget, Suggestion};
+pub use words::{Bilingual, FunnelBrand, FunnelPart, FunnelStage, Opener};
 pub use line::{ChatAction, ChatMessage, ChatRow, LineAction, LineState, MAX_CAP, mask_phone, parse_chats, parse_line, parse_messages};
 pub use figures::{bar_width, conv_line, interval, pct, rate_line, step_rate};
 pub use scorecard::{Scorecard, scorecard, scored};
@@ -98,3 +109,11 @@ mod doors_tests;
 #[cfg(test)]
 #[path = "lanes_test.rs"]
 mod lanes_tests;
+
+#[cfg(test)]
+#[path = "out_test.rs"]
+mod out_tests;
+
+#[cfg(test)]
+#[path = "words_test.rs"]
+mod words_tests;

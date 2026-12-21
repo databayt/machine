@@ -27,7 +27,7 @@ pub fn read_state(claude: &Path, hogwarts: &Path) -> SalesState {
     let metrics = read_small(&data.join("sales-metrics.json")).map(|t| parse_metrics(&t)).unwrap_or_default();
     let variants = read_small(&hogwarts.join("scripts/funnel/templates/variants.json"));
     let waves = proposals(&data.join("waves")).into_iter().map(|w| with_previews(w, variants.as_deref())).collect();
-    SalesState { today, waves, metrics }
+    SalesState { today, waves, metrics, out: None }
 }
 
 pub(super) fn twenty_base() -> String {

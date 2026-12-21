@@ -34,7 +34,12 @@
       ],
       "dailyCap": 3,
       "state": "active",
-      "why": "The only lane that emails today: a list, a wave a person approves, and openers that were already sending."
+      "why": "The only lane that emails today: a list, a wave a person approves, and openers that were already sending.",
+      "control": {
+        "kind": "loop",
+        "brand": "hogwarts",
+        "network": "email"
+      }
     },
     {
       "brand": "hogwarts",
@@ -57,7 +62,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of school owners with several schools yet."
+      "why": "There is no list of school owners with several schools yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -80,7 +86,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of nurseries yet."
+      "why": "There is no list of nurseries yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -103,7 +110,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of institutes yet."
+      "why": "There is no list of institutes yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -126,7 +134,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of colleges yet, and the platform is built for schools."
+      "why": "There is no list of colleges yet, and the platform is built for schools.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -149,7 +158,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "A person must choose each ministry and approve the message by hand."
+      "why": "A person must choose each ministry and approve the message by hand.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -172,7 +182,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of charities that run schools yet."
+      "why": "There is no list of charities that run schools yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -195,7 +206,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+      "why": "They are recruited one at a time, and the paid terms must be filled in first.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -218,7 +230,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list of partner firms yet."
+      "why": "There is no list of partner firms yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -241,7 +254,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no press list yet."
+      "why": "There is no press list yet.",
+      "control": null
     },
     {
       "brand": "hogwarts",
@@ -265,7 +279,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten.",
+      "control": {
+        "kind": "job",
+        "key": "sales-funding"
+      }
     },
     {
       "brand": "hogwarts",
@@ -289,7 +307,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten.",
+      "control": {
+        "kind": "job",
+        "key": "sales-funding"
+      }
     },
     {
       "brand": "mkan",
@@ -314,7 +336,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "Drafts are written to an outbox and a person reads each one."
+      "why": "Drafts are written to an outbox and a person reads each one.",
+      "control": {
+        "kind": "job",
+        "key": "sales-hosts"
+      }
     },
     {
       "brand": "mkan",
@@ -339,7 +365,11 @@
       ],
       "dailyCap": 2,
       "state": "waiting-for-person",
-      "why": "The directory and the price ask exist, and a person sends at most two a day with value first."
+      "why": "The directory and the price ask exist, and a person sends at most two a day with value first.",
+      "control": {
+        "kind": "job",
+        "key": "hermes:mkan-price-ask"
+      }
     },
     {
       "brand": "mkan",
@@ -364,7 +394,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "The job asks a person before it messages anyone."
+      "why": "The job asks a person before it messages anyone.",
+      "control": {
+        "kind": "job",
+        "key": "hermes:mkan-demand-match"
+      }
     },
     {
       "brand": "mkan",
@@ -387,7 +421,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -410,7 +445,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -433,7 +469,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -456,7 +493,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+      "why": "They are recruited one at a time, and the paid terms must be filled in first.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -479,7 +517,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -502,7 +541,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -525,7 +565,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "mkan",
@@ -548,7 +589,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -571,7 +613,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -594,7 +637,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -617,7 +661,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -640,7 +685,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -663,7 +709,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+      "why": "They are recruited one at a time, and the paid terms must be filled in first.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -686,7 +733,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -709,7 +757,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -732,7 +781,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "kun",
@@ -755,7 +805,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list yet, and the message needs traction we can prove."
+      "why": "There is no list yet, and the message needs traction we can prove.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -779,7 +830,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "A person approves every first touch before it goes out."
+      "why": "A person approves every first touch before it goes out.",
+      "control": {
+        "kind": "job",
+        "key": "sales-businesses"
+      }
     },
     {
       "brand": "databayt",
@@ -802,7 +857,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -825,7 +881,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -848,7 +905,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -871,7 +929,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+      "why": "They are recruited one at a time, and the paid terms must be filled in first.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -894,7 +953,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet."
+      "why": "There is no list for this lane yet.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -917,7 +977,8 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-list",
-      "why": "There is no list for this lane yet."
+      "why": "There is no list for this lane yet.",
+      "control": null
     },
     {
       "brand": "databayt",
@@ -941,7 +1002,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten.",
+      "control": {
+        "kind": "job",
+        "key": "sales-funding"
+      }
     },
     {
       "brand": "databayt",
@@ -965,7 +1030,11 @@
       ],
       "dailyCap": 0,
       "state": "waiting-for-person",
-      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten.",
+      "control": {
+        "kind": "job",
+        "key": "sales-funding"
+      }
     }
   ]
 }

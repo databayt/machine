@@ -7,6 +7,11 @@ export type Approval = { by: string, at: string, };
  */
 export type Approved = { stdout: string, };
 
+/**
+ * The same words in Arabic and English.
+ */
+export type Bilingual = { ar: string, en: string, };
+
 export type Bottleneck = { stage: string, conv: number | null, prior: number | null, score: number, leverEn: string, leverAr: string, action: string, };
 
 export type Cash = { quotedSar: number, collectedSar: number, pipelineSar: number, probSource: string, };
@@ -139,9 +144,46 @@ scorecard: Scorecard, };
 export type FundingWave = { id: string, approved: FundingApproval | null, programIds: Array<string>, };
 
 /**
+ * A brand's funnel, newest version.
+ */
+export type FunnelBrand = { brand: string, version: number, stages: Array<FunnelStage>, };
+
+/**
+ * One piece of text of a funnel stage: its `path` is what a suggestion points at.
+ */
+export type FunnelPart = { 
+/**
+ * `<stage>.<ar|en>`, `<stage>.silence.<i>.<ar|en>` or `<stage>.branch.<i>.<ar|en>`.
+ */
+path: string, label: Bilingual, 
+/**
+ * `ar` or `en`.
+ */
+lang: string, text: string, };
+
+/**
+ * One stage of a brand's funnel.
+ */
+export type FunnelStage = { id: string, goal: Bilingual, 
+/**
+ * Who sends it: a person or the loop.
+ */
+owner: string, parts: Array<FunnelPart>, };
+
+/**
  * A request waiting for the Mac (`id` is kun's; `by` is a login).
  */
 export type JobRequest = { id: string, key: string, verb: string, by: string, at: string, };
+
+/**
+ * What switches a lane: the outreach loop of a brand's network (`kind` `loop`, with `brand` and `network`), or a team job (`kind` `job`,
+ * with `key`). A lane that nothing runs yet has no control.
+ */
+export type LaneControl = { 
+/**
+ * `loop` or `job`.
+ */
+kind: string, brand: string | null, network: string | null, key: string | null, };
 
 /**
  * One lane of one brand, ready to draw.
@@ -178,7 +220,11 @@ progress: string | null,
 /**
  * No progress for [`STALLED_DAYS`] days or more, and the lane is not parked.
  */
-stalled: boolean, };
+stalled: boolean, 
+/**
+ * What switches the lane on and off; `None` when nothing runs it yet.
+ */
+control: LaneControl | null, };
 
 /**
  * The sales line and its math (hogwarts `src/lib/funnel/line.ts` computes it).
@@ -256,6 +302,59 @@ bottlenecks: Array<Bottleneck>,
 line: Line | null, };
 
 /**
+ * One brand's workspace.
+ */
+export type NewBrand = { 
+/**
+ * `hogwarts`, `mkan` or `databayt`.
+ */
+brand: string, total: number, 
+/**
+ * Oldest day first.
+ */
+byDay: Array<NewDay>, 
+/**
+ * Most records first.
+ */
+bySource: Array<NewSource>, reachable: number, 
+/**
+ * Newest first, at most 50.
+ */
+rows: Array<NewRow>, 
+/**
+ * There were more than the rows shown.
+ */
+capped: boolean, 
+/**
+ * Why this workspace could not be read; the others still answer.
+ */
+error: string | null, };
+
+/**
+ * Records created on one day (`YYYY-MM-DD`).
+ */
+export type NewDay = { day: string, n: number, };
+
+/**
+ * One new record.
+ */
+export type NewRow = { id: string, name: string, stage: string, source: string, city: string | null, createdAt: string, 
+/**
+ * It has a phone or an email.
+ */
+reachable: boolean, };
+
+/**
+ * Records that came from one source (`facebook`, `unknown`, ...).
+ */
+export type NewSource = { source: string, n: number, };
+
+/**
+ * The answer: `days` days back from `as_of`.
+ */
+export type NewToday = { asOf: string, days: number, brands: Array<NewBrand>, };
+
+/**
  * A lead nobody has answered: its id, the door it came through and how long it has waited.
  */
 export type OpenLead = { id: string, door: string, ageMinutes: number, };
@@ -268,6 +367,72 @@ export type Opened = { withText: boolean, wave: string | null, touch: number | n
  * Why the text is missing when rendering failed (the chat was still opened without it).
  */
 renderError: string | null, };
+
+/**
+ * One opener (a first message).
+ */
+export type Opener = { brand: string, lane: string, id: string, lang: string, channel: string, angle: string | null, 
+/**
+ * Whether it is in use; `None` when the lane does not say.
+ */
+active: boolean | null, text: string, };
+
+/**
+ * One lane on one channel today.
+ */
+export type OutLane = { brand: string, lane: string, 
+/**
+ * `email` or `whatsapp`.
+ */
+channel: string, 
+/**
+ * Whether the lane is switched on; `None` when unknown.
+ */
+on: boolean | null, cap: number, sentToday: number, status: OutStatus | null, sent: Array<OutSent>, 
+/**
+ * In the order the clock sends them, at most 20.
+ */
+next: Array<OutNext>, 
+/**
+ * Checked schools with no first email yet.
+ */
+ready: number, };
+
+/**
+ * One message the clock would send next.
+ */
+export type OutNext = { companyId: string, variant: string, 
+/**
+ * `opener` or `followup`.
+ */
+kind: string, };
+
+/**
+ * One message sent today.
+ */
+export type OutSent = { companyId: string, variant: string, 
+/**
+ * `opener` or `followup`.
+ */
+kind: string, at: string, 
+/**
+ * `sent`, `failed` or `bounced`.
+ */
+status: string, };
+
+/**
+ * What a lane's clock said last: `do` is `send`, `wait`, `digest` or whatever the clock wrote.
+ */
+export type OutStatus = { do: string, why: string, needsPerson: boolean, at: string, };
+
+/**
+ * What goes out today, as hogwarts counted it at `as_of`.
+ */
+export type OutToday = { asOf: string, tz: string, 
+/**
+ * `YYYY-MM-DD` in `tz`.
+ */
+day: string, lanes: Array<OutLane>, };
 
 /**
  * The message a wave sends: one variant's body, as the sender will see it.
@@ -296,7 +461,11 @@ export type SalesState = { today: Today,
 /**
  * Every wave, oldest first: the app shows the ones still to approve or to send.
  */
-waves: Array<Wave>, metrics: Metrics, };
+waves: Array<Wave>, metrics: Metrics, 
+/**
+ * What goes out today, from kun's pushed state; `None` on the Mac's own files and for a kun that has none (see `sales_out`).
+ */
+out: OutToday | null, };
 
 /**
  * The wave's programs by status.
@@ -304,6 +473,29 @@ waves: Array<Wave>, metrics: Metrics, };
 export type Scorecard = { submitted: number, interview: number, accepted: number, claimed: number, };
 
 export type StageStat = { id: string, labelEn: string, labelAr: string, count: number, conv: Conv | null, };
+
+/**
+ * What a suggestion is about: an opener (`email-ar@4`) or a part of a funnel stage of one brand (`<stage>.<ar|en>`,
+ * `<stage>.silence.<i>.<ar|en>`, `<stage>.branch.<i>.<ar|en>`).
+ */
+export type SuggestTarget = { "kind": "opener", id: string, } | { "kind": "funnel", brand: string, path: string, };
+
+/**
+ * One suggestion as kun keeps it.
+ */
+export type Suggestion = { id: string, target: SuggestTarget, 
+/**
+ * The words when it was suggested.
+ */
+before: string, body: string, note: string | null, 
+/**
+ * The login of who suggested it.
+ */
+by: string, at: string, 
+/**
+ * `waiting`, `accepted` or `declined`.
+ */
+state: string, decidedBy: string | null, decidedAt: string | null, reason: string | null, };
 
 /**
  * One team job as the Mac last pushed it.

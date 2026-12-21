@@ -117,3 +117,20 @@ fn the_bundled_copy_is_kuns_file_when_kun_is_here() {
     let (ours, theirs): (Value, Value) = (serde_json::from_str(LANES).unwrap(), serde_json::from_str(&text).unwrap());
     assert_eq!(ours, theirs, "lanes.fixture.json differs from kun's lanes.json: copy it again");
 }
+
+#[test]
+fn a_lane_carries_the_control_that_switches_it() {
+    let rows = lane_rows(LANES, &[], None, NOW);
+    let control = |brand, id| row(&rows, brand, id).control.clone();
+    assert_eq!(control("hogwarts", "schools"), Some(LaneControl { kind: "loop".into(), brand: Some("hogwarts".into()), network: Some("email".into()), key: None }));
+    assert!(rows.iter().any(|r| r.control.as_ref().is_some_and(|c| c.kind == "job" && c.key.is_some())), "some lane runs as a team job");
+    assert!(rows.iter().any(|r| r.control.is_none()), "a lane nothing runs has none");
+    let doc = r#"{"lanes":[
+      {"brand":"a","id":"x","state":"active","control":{"kind":"job","key":"sales-funding"}},
+      {"brand":"a","id":"y","state":"active","control":{"kind":"job"}},
+      {"brand":"a","id":"z","state":"active","control":{"kind":"loop","brand":"a"}},
+      {"brand":"a","id":"w","state":"active","control":{"kind":"rm -rf","key":"k"}}]}"#;
+    let rows = lane_rows(doc, &[], None, NOW);
+    assert_eq!(rows[0].control.as_ref().and_then(|c| c.key.as_deref()), Some("sales-funding"));
+    assert!(rows[1..].iter().all(|r| r.control.is_none()), "an incomplete or unknown control is none");
+}

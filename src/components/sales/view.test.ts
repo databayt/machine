@@ -22,6 +22,7 @@ test("a view is a known name, and a gear source sales-<view> draws it", () => {
   assert.equal(viewOfSource("sales-bogus"), null)
   assert.equal(viewOfSource("crm"), null)
   assert.equal(viewOfSource(null), null)
+  for (const v of ["out", "new", "words"]) assert.equal(viewOfSource(`sales-${v}`), v)
 })
 
 test("money and dates", () => {
@@ -43,6 +44,7 @@ test("state helpers: ids and metrics presence", () => {
     today: { asOf: null, rows: [row("a", "reply", 1), row("b", "warm", 1)], due: [], byStep: {} },
     waves: [{ wave: "w", createdAt: null, lane: "", size: 0, rows: [{ companyId: "b", lane: "", segment: "", variantId: "", sent: false, market: "" }, { companyId: "c", lane: "", segment: "", variantId: "", sent: false, market: "" }], approved: null, previews: [], number: "w", sent: 0, open: true }],
     metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [], line: null },
+    out: null,
   } satisfies SalesState
   assert.deepEqual(idsOf(state).sort(), ["a", "b", "c"])
   assert.equal(hasMetrics(state), false)

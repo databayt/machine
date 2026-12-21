@@ -20,20 +20,27 @@ import { PipelineView } from "./pipeline-view"
 import { TemplatesView } from "./templates-view"
 import { TodayView } from "./today-view"
 import { QueueView } from "./queue-view"
+import { OutView } from "./out-view"
+import { NewView } from "./new-view"
+import { WordsView } from "./words-view"
+import type { JobSpec } from "./jobs"
 
 /** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Queue tab. */
 /** `repo` and `sub`: the gear's selection; the Due board follows them (hogwarts reads its payments, any other repo its own sub). */
-type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }
+type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void; /** The department's jobs from the settings (their confirm texts): the Queue's job switches and New today's lead jobs use them. */ jobs?: JobSpec[] }
 
 export function SalesPanel(props: Props) {
   // The outreach line, the live chats and the doors read kun's routes, not the loop's files: they never load the state.
   if (props.view === "line") return <LineView lang={props.lang} repo={props.repo} />
   if (props.view === "chats") return <ChatsView lang={props.lang} />
   if (props.view === "doors") return <DoorsView lang={props.lang} />
+  if (props.view === "out") return <OutView lang={props.lang} />
+  if (props.view === "new") return <NewView lang={props.lang} jobs={props.jobs ?? []} />
+  if (props.view === "words") return <WordsView lang={props.lang} />
   return <StatePanel {...props} />
 }
 
-function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave }: Props) {
+function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave, jobs }: Props) {
   const t = tr(lang === "ar")
   const { inApp, state, failed, names, owners, companies, namesError, reload } = useSales()
   const mine = useMine(companies, owners, !!inApp)
@@ -54,7 +61,7 @@ function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   const onChange = () => void reload()
   if (view === "today") return <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
-  if (view === "wave") return <QueueView state={state} names={names} owners={owners} lang={lang} repo={repo} onChange={onChange} onFormula={onFormula} />
+  if (view === "wave") return <QueueView state={state} names={names} owners={owners} lang={lang} repo={repo} onChange={onChange} onFormula={onFormula} jobs={jobs} />
   // The funnel: every step with its schools, the math, then which opener gets replies (once something was sent).
   if (view === "funnel") {
     const used = state.metrics.variants.filter((v) => v.sent > 0)

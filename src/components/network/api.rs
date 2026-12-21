@@ -57,6 +57,28 @@ pub trait Api: Send + Sync {
             "this transport cannot PUT".to_owned(),
         )))
     }
+    /// PATCH a JSON body (a provided method, like `put`).
+    ///
+    /// # Errors
+    /// As [`Api::put`].
+    fn patch(
+        &self,
+        _path: &str,
+        _body: String,
+    ) -> impl Future<Output = Result<String, ApiError>> + Send {
+        std::future::ready(Err(ApiError::Transport("this transport cannot PATCH".to_owned())))
+    }
+    /// DELETE with a JSON body (a provided method, like `put`).
+    ///
+    /// # Errors
+    /// As [`Api::put`].
+    fn delete(
+        &self,
+        _path: &str,
+        _body: String,
+    ) -> impl Future<Output = Result<String, ApiError>> + Send {
+        std::future::ready(Err(ApiError::Transport("this transport cannot DELETE".to_owned())))
+    }
     /// POST one file as `multipart/form-data` (the report block's voice note). A provided method, so a
     /// transport that never uploads (a test double) needs nothing; only [`HttpApi`] sends.
     ///
@@ -227,6 +249,16 @@ impl Api for HttpApi {
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(body);
         self.send(req).await
+    }
+
+    async fn patch(&self, path: &str, body: String) -> Result<String, ApiError> {
+        let url = format!("{}{path}", self.base);
+        self.send(self.client.patch(url).header(reqwest::header::CONTENT_TYPE, "application/json").body(body)).await
+    }
+
+    async fn delete(&self, path: &str, body: String) -> Result<String, ApiError> {
+        let url = format!("{}{path}", self.base);
+        self.send(self.client.delete(url).header(reqwest::header::CONTENT_TYPE, "application/json").body(body)).await
     }
 
     async fn post_multipart(

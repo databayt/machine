@@ -8,6 +8,7 @@ export const emptyState: SalesState = {
   today: { asOf: null, rows: [], due: [], byStep: {} },
   waves: [],
   metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [], line: null },
+  out: null,
 }
 
 /** The follow-up list, the waves and the funnel numbers; null outside the app or on any failure. */

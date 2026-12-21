@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 
 import { DESKTOP_QUERY } from "../report/config"
 import { useMediaQuery } from "../report/use-media"
+import { isSubmitKey } from "./keys"
 import { WaBubble } from "./wa-bubble"
 import { WaEditNote } from "./wa-edit-note"
 import { CopyDocs, Forward, Icon, MetaAi, More, Pencil, Reply, Trash } from "./wa-icons"
@@ -161,7 +162,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCo
               // Inside the chat box's React tree: no key of the editor's may reach it.
               onKeyDown={(e) => {
                 e.stopPropagation()
-                if (e.key === "Enter" && e.metaKey) save()
+                if (isSubmitKey(e)) save()
               }}
               className="min-w-0 flex-1 resize-none rounded-[18px] border-[0.5px] border-black/15 bg-white px-[12px] py-[4px] text-[17px] leading-[24px] text-[#0a0a0a] caret-[#1daa61] outline-none dark:border-white/10 dark:bg-[#1f2c33] dark:text-[#e9edef]"
             />

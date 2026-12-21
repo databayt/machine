@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { laneOf, progressAgo } from "./lanes-pure.ts"
 import type { LaneRow } from "./types.ts"
 
-const row = (brand: string, id: string, o: Partial<LaneRow> = {}): LaneRow => ({ brand, id, state: "active", sender: "sales@databayt.org", listState: "ready", next: "send", dailyCap: 3, idleDays: null, progress: null, stalled: false, ...o })
+const row = (brand: string, id: string, o: Partial<LaneRow> = {}): LaneRow => ({ brand, id, state: "active", sender: "sales@databayt.org", listState: "ready", next: "send", dailyCap: 3, idleDays: null, progress: null, stalled: false, control: null, ...o })
 
 test("a lane is its brand and its id", () => {
   const rows = [row("hogwarts", "universities"), row("kun", "universities", { state: "waiting-for-list" })]

@@ -5,12 +5,15 @@
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
+import type { JobSpec } from "./jobs"
+import { LaneSwitch } from "./lane-switch"
+import { switchCopy } from "./lane-switch-config"
 import { Num } from "./parts"
 import { laneCopy, nextStep, progressKind, waitsFor } from "./lanes-config"
 import { progressAgo } from "./lanes-pure"
 import type { LaneRow } from "./types"
 
-export function LaneFacts({ row, lang }: { row: LaneRow; lang: Locale }) {
+export function LaneFacts({ row, lang, jobs = [] }: { row: LaneRow; lang: Locale; /** The department's jobs from the settings: a job lane's switch takes its confirm text from here. */ jobs?: JobSpec[] }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const ago = progressAgo(row, isAr)
@@ -35,7 +38,10 @@ export function LaneFacts({ row, lang }: { row: LaneRow; lang: Locale }) {
       </Fact>
       <Fact label={t(laneCopy.next)}>
         {next ? t(next) : row.next}
-        {row.next === "send" && row.dailyCap > 0 ? <Num>{` · ${row.dailyCap}/${isAr ? "يوم" : "day"}`}</Num> : null}
+        {row.next === "send" && row.dailyCap > 0 ? ` · ${row.dailyCap}${isAr ? " في اليوم" : "/day"}` : null}
+      </Fact>
+      <Fact label={t(switchCopy.label)}>
+        <LaneSwitch key={`${row.brand}/${row.id}`} row={row} lang={lang} jobs={jobs} />
       </Fact>
     </dl>
   )

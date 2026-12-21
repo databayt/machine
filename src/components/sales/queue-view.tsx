@@ -19,15 +19,16 @@ import { laneCopy } from "./lanes-config"
 import { laneOf } from "./lanes-pure"
 import { MkanView } from "./mkan-view"
 import type { Owner } from "./owners"
+import type { JobSpec } from "./jobs"
 import { laneBody, programsOf, queueBrandOf, type QueueBrand } from "./queue-pure"
 import { QueueSchools } from "./queue-schools"
 import { useLanes } from "./use-lanes"
 import type { StartFormula } from "./row-actions"
 import type { SalesState } from "./types"
 
-type Props = { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue opens on its brand. */ repo: string; onChange: () => void; onFormula?: StartFormula }
+type Props = { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue opens on its brand. */ repo: string; onChange: () => void; onFormula?: StartFormula; /** The department's jobs, for a job lane's switch. */ jobs?: JobSpec[] }
 
-export function QueueView({ state, names, owners, lang, repo, onChange, onFormula }: Props) {
+export function QueueView({ state, names, owners, lang, repo, onChange, onFormula, jobs }: Props) {
   const t = tr(lang === "ar")
   const [pickedBrand, setBrand] = useState<QueueBrand | null>(null)
   const [pickedLane, setLane] = useState<string | null>(null)
@@ -52,7 +53,7 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
         ))}
       </NativeSelect>
       <Pills label={t({ en: "Lane", ar: "المسار" })} items={brand.audiences.map((a) => ({ id: a.id, label: t(a.title), flag: laneOf(lanes, brand.id, a.id)?.stalled ? t(laneCopy.stalled) : undefined }))} picked={lane.id} onPick={setLane} />
-      {facts ? <LaneFacts row={facts} lang={lang} /> : null}
+      {facts ? <LaneFacts row={facts} lang={lang} jobs={jobs} /> : null}
       {body === "schools" ? <QueueSchools state={state} names={names} owners={owners} lang={lang} onChange={onChange} /> : null}
       {body === "sponsors" || body === "funding" ? <FundingView key={`${brand.id}-${body}`} lang={lang} only={(all) => programsOf(all, brand.id, body)} /> : null}
       {body === "tenants" ? <CrmBoard repo="mkan" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}
