@@ -170,7 +170,7 @@ export const SALES_OUTREACH: Page[] = [
       taught: [
         T("The run listed Fable beside Sonnet: the advisor setting was leaking into headless runs. Every headless run now pins the advisor to Sonnet.", "أظهر التشغيل Fable بجانب Sonnet: إعداد المستشار كان يتسرب إلى التشغيل بلا واجهة. والآن يُثبَّت المستشار على Sonnet في كل تشغيل بلا واجهة."),
         T("The door marks a task for review even when the run committed nothing. Fixing that is next.", "الباب يضع المهمة للمراجعة حتى لو لم يودع التشغيل شيئاً. وإصلاح ذلك هو التالي."),
-        T("Before the loop sends from it, a person reads: the UAE and USD minimums (worked out as price × 250), the follow-up days, and the new wording for touches 3–4 and objections.", "قبل أن ترسل الحلقة منه يقرأ شخص: الحد الأدنى للإمارات والدولار (محسوباً كالسعر × 250)، وأيام المتابعة، والصياغة الجديدة للمحاولتين 3 و4 والاعتراضات."),
+        T("Before the loop sends from it, a person reads: the follow-up days, and the new wording for touches 3–4 and objections.", "قبل أن ترسل الحلقة منه يقرأ شخص: أيام المتابعة، والصياغة الجديدة للمحاولتين 3 و4 والاعتراضات."),
       ],
     },
     },

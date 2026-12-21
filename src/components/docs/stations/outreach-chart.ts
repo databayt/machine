@@ -73,7 +73,7 @@ const FUNNEL: Phase[] = [
         B("no", "لا", [
           K("Qualify: who they are and what they need", "التأهيل: من هم وماذا يحتاجون", ["Students, the system they use now, who decides.", "عدد الطلاب والنظام الحالي ومن يقرر."], "hogwarts#599"),
           K("Value and demo before a price", "القيمة والعرض قبل السعر", ["Show what changes for them, with a demo.", "يُرى ما يتغير لهم، بعرض تجريبي."], "hogwarts#599"),
-          K("Price from the approved list", "السعر من القائمة المعتمدة", ["The yearly total, the minimum and the instalments, as approved. No other number.", "الإجمالي السنوي والحد الأدنى والأقساط كما اعتُمدت. ولا رقم غيرها."], "kun#338"),
+          K("Price from the approved list", "السعر من القائمة المعتمدة", ["The yearly total and the instalments, as approved. There is no minimum. No other number.", "الإجمالي السنوي والأقساط كما اعتُمدت. ولا حد أدنى. ولا رقم غيرها."], "kun#338"),
           K("An objection is answered once", "الاعتراض يُجاب مرة", ["Honestly, with the real answer. A second objection goes to a person.", "بصدق وبالجواب الحقيقي. والاعتراض الثاني يذهب إلى شخص."], "hogwarts#599"),
           K("The close agrees the next step", "الإغلاق يتفق على الخطوة التالية", ["A date, a start, a name to send the papers to.", "موعد وبداية واسم يُرسل إليه الأوراق."], "hogwarts#599"),
           K("Payments are sent as instalments", "الدفعات تُرسل أقساطاً", ["The first instalment and the days of the next ones.", "القسط الأول وأيام الأقساط التالية."], "kun#338", "none", "end"),
