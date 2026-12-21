@@ -63,7 +63,7 @@ pub(super) fn find_transcript(projects: &Path, id: &str) -> Option<PathBuf> {
 }
 
 /// The transcript of session `id` on this computer.
-pub(super) fn transcript_of(id: &str) -> Option<PathBuf> {
+pub(crate) fn transcript_of(id: &str) -> Option<PathBuf> {
     find_transcript(&projects_dir()?, id)
 }
 

@@ -39,7 +39,7 @@ async fn a_run_nobody_started_is_refused_over_the_pipe_and_closing_it_ends_the_p
     // `cat` gives back what it is sent and ends when its input closes.
     let mut child = tokio::process::Command::new("cat").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
     let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
-    let pipe = Pipe::open(child.stdin.take().unwrap(), &job(&[PROMPT_FLAG, PIPE]));
+    let mut pipe = Pipe::open(child.stdin.take().unwrap(), &job(&[PROMPT_FLAG, PIPE]));
     assert!(out.next_line().await.unwrap().unwrap().contains("\"user\""));
     assert!(pipe.take(r#"{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"}}}"#));
     let back: Value = serde_json::from_str(&out.next_line().await.unwrap().unwrap()).unwrap();
@@ -61,4 +61,12 @@ fn kuns_servers_go_over_the_pipe_and_a_free_run_keeps_its_strict_file() {
     assert_eq!(line["request"]["subtype"], "mcp_set_servers");
     assert_eq!(line["request"]["servers"]["peers"]["env"]["KUN_BUS_RUN"], "tok1");
     assert!(add_servers(&file.replace("${KUN_BUS_RUN}", "${HOME}"), "tok1").is_none() && add_servers("not json", "t").is_none());
+}
+
+#[test]
+fn background_work_is_read_from_the_whole_list() {
+    let line = |tasks: &str| format!(r#"{{"type":"system","subtype":"background_tasks_changed","tasks":{tasks}}}"#);
+    assert_eq!(background(&line(r#"[{"task_id":"b1"}]"#)), Some(true));
+    assert_eq!(background(&line("[]")), Some(false));
+    assert_eq!(background(r#"{"type":"assistant","text":"\"background_tasks_changed\""}"#), None);
 }

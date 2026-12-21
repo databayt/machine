@@ -1,14 +1,16 @@
 use std::{path::Path, process::Stdio, time::Duration};
 
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
-    process::Command,
+    io::{AsyncBufReadExt, AsyncReadExt, BufReader, Lines},
+    process::{Child, ChildStdout, Command},
+    task::JoinHandle,
 };
 
 use super::{
     DriverError, DriverKind, Event, Job,
     args::{args_for, validate_extras},
     config::{DEFAULT_TIMEOUT_SECS, MAX_PROMPT_BYTES, SILENCE, STDERR_KEEP},
+    keep,
     locate::{command_for, find_driver, own_session_markers, run_path, search_dirs},
     parse::{hermes_events, parse_line},
     pipe::{Pipe, piped},
@@ -63,7 +65,15 @@ pub fn stderr_error(stderr: &str) -> Option<String> {
     Some(clean.chars().take(400).collect())
 }
 
-async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+/// A started agent and its ends.
+struct Started {
+    child: Child,
+    lines: Lines<BufReader<ChildStdout>>,
+    pipe: Option<Pipe>,
+    stderr: Option<JoinHandle<String>>,
+}
+
+fn start(job: &Job) -> Result<Started, DriverError> {
     let bin = find_driver(job.driver, &search_dirs())
         .ok_or(DriverError::NotInstalled(job.driver.binary()))?;
     let args = args_for(job)?;
@@ -93,14 +103,11 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
         .spawn()
         .map_err(|e| DriverError::Spawn(job.driver.binary(), e))?;
 
-    let mut pipe = child.stdin.take().map(|stdin| Pipe::open(stdin, job));
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or(DriverError::Invalid("no stdout"))?;
+    let pipe = child.stdin.take().map(|stdin| Pipe::open(stdin, job));
+    let stdout = child.stdout.take().ok_or(DriverError::Invalid("no stdout"))?;
     // At most 4 KB of stderr are kept, read beside stdout so a full pipe never stalls the agent; they are used only
     // when stdout stays empty (Hermes prints its sign-in error there).
-    let stderr_task = child.stderr.take().map(|mut err| {
+    let stderr = child.stderr.take().map(|mut err| {
         tokio::spawn(async move {
             let mut kept = Vec::new();
             let _ = (&mut err).take(STDERR_KEEP).read_to_end(&mut kept).await;
@@ -108,10 +115,29 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
             String::from_utf8_lossy(&kept).into_owned()
         })
     });
-    let mut lines = BufReader::new(stdout).lines();
+    Ok(Started { child, lines: BufReader::new(stdout).lines(), pipe, stderr })
+}
+
+async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    // The chat's own Claude may still be open from its last answer. One that ends without a word is started again.
+    if let Some(open) = keep::take(job).await {
+        open.pipe.next(&job.prompt);
+        let again = Started { child: open.child, lines: open.lines, pipe: Some(open.pipe), stderr: None };
+        if follow(job, again, true, &mut emit).await? {
+            return Ok(());
+        }
+    }
+    follow(job, start(job)?, false, &mut emit).await.map(|_| ())
+}
+
+/// Reads a run to its end. False only for a `reused` process that ended before it said anything.
+async fn follow(job: &Job, agent: Started, reused: bool, emit: &mut (impl FnMut(Event) + Send)) -> Result<bool, DriverError> {
+    let Started { mut child, mut lines, mut pipe, stderr: stderr_task } = agent;
     // A job that names its limit is cut at it; any other only when it goes silent.
     let quiet = job.timeout_secs.map_or(SILENCE, |s| Duration::from_secs(u64::from(s) + 1));
     let mut finished = false;
+    // The chat this process can take the next message of, once it has answered with nothing left running.
+    let mut keep_for: Option<String> = None;
     let read = async {
         let mut plain = String::new();
         let mut any_stdout = false;
@@ -122,16 +148,26 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
                 plain.push('\n');
                 continue;
             }
-            if pipe.as_ref().is_some_and(|p| p.take(&line)) {
+            if pipe.as_mut().is_some_and(|p| p.take(&line)) {
                 continue;
             }
             for event in parse_line(job.driver, &line) {
                 finished |= matches!(event, Event::Done { .. } | Event::Error { .. });
+                if let Event::Done { session: Some(id), ok: true, .. } = &event {
+                    keep_for = Some(id.clone());
+                }
                 emit(event);
             }
             if finished {
+                if keep_for.is_some() && pipe.as_ref().is_some_and(|p| !p.has_background()) {
+                    return Ok(true);
+                }
+                keep_for = None;
                 pipe = None; // the answer is complete: without this Claude would wait for a next message
             }
+        }
+        if reused && !any_stdout {
+            return Ok(false);
         }
         let status = tokio::time::timeout(quiet, child.wait()).await.map_err(|_| DriverError::Silent(quiet.as_secs() / 60))?;
         let stderr_line = match (any_stdout, stderr_task) {
@@ -157,12 +193,16 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
                 result: None,
             });
         }
-        Ok(())
+        Ok(true)
     };
-    match job.timeout_secs {
+    let said = match job.timeout_secs {
         Some(secs) => tokio::time::timeout(Duration::from_secs(u64::from(secs)), read).await.map_err(|_| DriverError::Timeout(secs))?,
         None => read.await,
+    }?;
+    if let (Some(session), Some(pipe)) = (keep_for, pipe) {
+        keep::park(child, lines, pipe, session, job);
     }
+    Ok(said)
 }
 
 /// The next line of a run's output, `None` at its end. An error when nothing came for `quiet`: the run is stuck.

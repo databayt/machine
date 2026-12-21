@@ -68,6 +68,15 @@ fn question(line: &str) -> Option<(String, String, Value)> {
     Some((id, tool, v["request"]["input"].take()))
 }
 
+/// Whether background work is running, when this line says so. Pure.
+fn background(line: &str) -> Option<bool> {
+    if !line.contains("\"background_tasks_changed\"") {
+        return None;
+    }
+    let v: Value = serde_json::from_str(line).ok()?;
+    (v["type"] == "system" && v["subtype"] == "background_tasks_changed").then(|| v["tasks"].as_array().is_none_or(|t| !t.is_empty()))
+}
+
 /// The answer to request `id`. Pure.
 fn reply(id: &str, decision: &Value) -> String {
     json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": decision } }).to_string()
@@ -79,6 +88,8 @@ pub(super) struct Pipe {
     writer: JoinHandle<()>,
     token: String,
     after: Option<String>,
+    /// Work the turn left running: its report is a later turn of the same process.
+    background: bool,
 }
 
 impl Pipe {
@@ -103,11 +114,28 @@ impl Pipe {
                 }
             }
         });
-        Self { lines, writer, token, after: env(crate::permit::AFTER_ENV) }
+        Self { lines, writer, token, after: env(crate::permit::AFTER_ENV), background: false }
+    }
+
+    /// The chat's next message, to a process that has answered the one before.
+    pub(super) fn next(&self, prompt: &str) {
+        let _ = self.lines.send(message(prompt));
+    }
+
+    pub(super) fn token(&self) -> &str {
+        &self.token
+    }
+
+    pub(super) const fn has_background(&self) -> bool {
+        self.background
     }
 
     /// Takes one line of output. True when it was a question: it is asked beside the run, which goes on reading.
-    pub(super) fn take(&self, line: &str) -> bool {
+    pub(super) fn take(&mut self, line: &str) -> bool {
+        if let Some(running) = background(line) {
+            self.background = running;
+            return true;
+        }
         let Some((id, tool, input)) = question(line) else { return false };
         let (lines, token, after) = (self.lines.clone(), self.token.clone(), self.after.clone());
         tokio::spawn(async move {

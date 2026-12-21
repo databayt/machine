@@ -15,7 +15,7 @@ pub mod suggest;
 mod actions;
 mod ask;
 mod blocked;
-mod carry;
+pub(crate) mod carry;
 pub(crate) mod carry_pure;
 mod class;
 mod clean;

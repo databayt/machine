@@ -120,10 +120,14 @@ impl Bus {
     /// Registers a run and returns the guard that holds its token.
     #[must_use]
     pub fn register(&self, rec: RunRecord) -> Option<RunGuard> {
-        let token = new_token()?;
+        Some(self.register_as(rec, new_token()?))
+    }
+
+    /// Registers a run under a token its process already holds.
+    fn register_as(&self, rec: RunRecord, token: String) -> RunGuard {
         let (tx, _rx) = watch::channel(());
         locked(&self.0.runs).insert(token.clone(), Entry { rec, gone: tx });
-        Some(RunGuard { bus: self.clone(), token })
+        RunGuard { bus: self.clone(), token }
     }
 
     /// The record behind a token, and a receiver that closes when the run ends.
@@ -166,9 +170,11 @@ impl Bus {
             settings: ctx.workspace.as_ref().filter(|(dir, _)| *dir == job.cwd).map(|(_, file)| file.clone()),
             depth: 0,
         };
-        let Some(guard) = self.register(rec) else {
+        // A chat whose Claude is still open goes on under the token that process was started with.
+        let Some(token) = crate::driver::kept_token(job).or_else(new_token) else {
             return (job.clone(), None);
         };
+        let guard = self.register_as(rec, token);
         let mut job = job.clone();
         job.env.push((BUS_ENV.to_owned(), guard.token().to_owned()));
         (job, Some(guard))

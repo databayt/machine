@@ -9,6 +9,7 @@ mod args;
 mod blocked;
 mod config;
 mod edit;
+mod keep;
 mod locate;
 mod models;
 mod parse;
@@ -24,6 +25,7 @@ mod unavailable;
 
 pub use args::{args_for, valid_effort, valid_model_id};
 pub(crate) use args::validate_extras;
+pub(crate) use keep::token as kept_token;
 pub(crate) use pipe::{PIPE, PROMPT_FLAG};
 pub(crate) use unavailable::may_be_unavailable;
 pub(crate) use config::{MAX_PROMPT_BYTES, PROSE_MAX, ALLOW_BYPASS, STRICT_MCP};
