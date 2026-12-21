@@ -40,6 +40,11 @@ whisper-rs = { version = "=0.16.0", optional = true, features = ["tracing_backen
 tract-onnx = { version = "=0.23.10", optional = true }
 # the model's input features; tract already brings this version.
 rustfft = { version = "=6.4.1", optional = true }
+# sonora: WebRTC's echo cancellation and noise suppression in plain Rust (BSD-3-Clause), for the microphone of a live
+# conversation (voice/sound_clean.rs). 0.3.0 of 2026-11-07.
+sonora = { version = "=0.3.0", optional = true }
+# rtrb: the lock-free rings between the audio callbacks and the rest (voice/sound_wire.rs).
+rtrb = { version = "=0.4.1", optional = true }
 # reqwest: the network feature talks to kun.databayt.org; voice reuses it for model downloads.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json", "multipart"] }
 # streams a file as a request body (work submissions): `stream::unfold` over a reader.
@@ -96,6 +101,8 @@ url = "=2.5.8"
 rusqlite = { version = "=0.41.1", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
+# cpal: the microphone and speaker of a live conversation (voice/sound_device.rs); the same version as on the Mac.
+cpal = { version = "=0.18.2", optional = true, default-features = false }
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
 junction = "=2.1.0"
 # the PATH as it is now, not as it was when the app started (driver::current_path_dirs).
@@ -145,14 +152,9 @@ objc2-screen-capture-kit = "=0.3.2"
 objc2-application-services = "=0.3.2"
 # block2: the completion blocks ScreenCaptureKit and NSWorkspace call back into (already in the lock through objc2).
 block2 = "=0.6.2"
-# cpal: the microphone for the talk key (dive/mic.rs), recorded in Rust so it works while Kun is hidden. 0.18.2 of
+# cpal: the microphone for the talk key (dive/mic.rs) and a live conversation's sound (voice/sound_device.rs), recorded in Rust so it works while Kun is hidden. 0.18.2 of
 # 2026-08-16; on a Mac it uses the objc2 0.3 family Kun already has.
 cpal = { version = "=0.18.2", optional = true, default-features = false }
-# sonora: WebRTC's echo cancellation and noise suppression in plain Rust (BSD-3-Clause), for the microphone of a live
-# conversation (voice/sound_clean.rs). 0.3.0 of 2026-11-07.
-sonora = { version = "=0.3.0", optional = true }
-# rtrb: the lock-free rings between the audio callbacks and the rest (voice/sound_wire.rs).
-rtrb = { version = "=0.4.1", optional = true }
 # objc2-avf-audio: AVSpeechSynthesizer for spoken replies, rendered in-process (voice/speaker_av.rs, machine#202). Same 0.3.2 family.
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["std", "block2", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 

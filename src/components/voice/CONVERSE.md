@@ -91,7 +91,10 @@ devices themselves. The default is still `page`.
 - **Devices that change.** The system's devices are compared once a second, because WASAPI does not tell. A new headset, an
   error, or a second without samples opens them again and the sentence goes on. Meanwhile the conversation gets silence, so
   "I can't hear you" comes as it does today.
+- **Only Kun's own voice is taken out.** The canceller's reference is what this conversation played: music or a video from
+  another app stays in the microphone, and only the speech gate stands between it and a turn. Test in a quiet room.
 - **The real room**, by hand: `KUN_ROOM_CLIPS=<folder of 16 kHz clips> cargo test --lib real_room -- --ignored --nocapture`.
+  `KUN_ROOM_OVER`, `KUN_ROOM_LOUD` and `KUN_ROOM_TAPE` add a second voice, its volume, and a copy of both sides.
 
 ## The voice (machine#210)
 - **Voice pick** (`speaker_av.rs`, `tts::pick_voice`): the best installed voice by quality (premium, then enhanced, then

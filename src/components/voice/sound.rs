@@ -1,5 +1,5 @@
-//! The microphone and Kun's voice in Rust (machine#300), on macOS and Windows with one path. A conversation that takes it
-//! gets clean 16 kHz audio and hears from the device when Kun is audible; the page only draws.
+//! The microphone and Kun's voice in Rust (machine#300), on macOS and Windows with one path; elsewhere the page has them.
+//! A conversation that takes it gets clean 16 kHz audio and hears from the device when Kun is audible; the page only draws.
 //!
 //! Three threads: the two device callbacks (`sound_device.rs`), which never lock, allocate or wait, and one engine
 //! (`sound_engine.rs`), which queues the sentences (`sound_play.rs`) and takes Kun's own voice out of the microphone
@@ -10,19 +10,19 @@
 
 use super::converse::io::Speech;
 
-#[cfg(feature = "voice")]
+#[cfg(all(feature = "voice", any(target_os = "macos", windows, test)))]
 #[path = "sound_clean.rs"]
 mod clean;
-#[cfg(feature = "voice")]
+#[cfg(all(feature = "voice", any(target_os = "macos", windows)))]
 #[path = "sound_device.rs"]
 mod device;
-#[cfg(feature = "voice")]
+#[cfg(all(feature = "voice", any(target_os = "macos", windows, test)))]
 #[path = "sound_engine.rs"]
 mod engine;
-#[cfg(feature = "voice")]
+#[cfg(all(feature = "voice", any(target_os = "macos", windows, test)))]
 #[path = "sound_play.rs"]
 mod play;
-#[cfg(feature = "voice")]
+#[cfg(all(feature = "voice", any(target_os = "macos", windows, test)))]
 #[path = "sound_wire.rs"]
 mod wire;
 
@@ -54,9 +54,9 @@ pub type Tell = Box<dyn FnMut(Heard) + Send>;
 /// # Errors
 /// They could not be opened, or this build has no sound of its own.
 pub fn open(tell: Tell) -> Result<Box<dyn Sound>, String> {
-    #[cfg(feature = "voice")]
+    #[cfg(all(feature = "voice", any(target_os = "macos", windows)))]
     return engine::open(Box::new(device::Devices::default()), tell);
-    #[cfg(not(feature = "voice"))]
+    #[cfg(not(all(feature = "voice", any(target_os = "macos", windows))))]
     {
         drop(tell);
         Err("this build has no sound of its own".into())

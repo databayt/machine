@@ -55,11 +55,17 @@ impl Clean {
     pub(super) fn run(&mut self, out: &mut Vec<f32>) {
         loop {
             let far = take(&mut self.far_in, self.far.num_frames(), &mut self.frame);
+            #[cfg(test)]
+            if far {
+                tape("far", &self.frame);
+            }
             if far && let Err(e) = self.apm.process_render_f32(&[&self.frame], &mut [&mut self.unused]) {
                 tracing::debug!("voice sound: the played side was refused: {e}");
             }
             let near = take(&mut self.mic_in, self.mic.num_frames(), &mut self.frame);
             if near {
+                #[cfg(test)]
+                tape("near", &self.frame);
                 let mut clean = [0.0; OUT];
                 let to = StreamConfig::new(WHISPER_HZ, 1);
                 match self.apm.process_capture_f32_with_config(&[&self.frame], &self.mic, &to, &mut [&mut clean]) {
@@ -71,6 +77,16 @@ impl Clean {
                 return;
             }
         }
+    }
+}
+
+/// The real-room test keeps both sides as they came, to try the canceller on them again: `$KUN_ROOM_TAPE.near` and `.far`.
+#[cfg(test)]
+fn tape(side: &str, frame: &[f32]) {
+    use std::io::Write as _;
+    if let Ok(to) = std::env::var("KUN_ROOM_TAPE") {
+        let bytes: Vec<u8> = frame.iter().flat_map(|s| s.to_le_bytes()).collect();
+        std::fs::File::options().create(true).append(true).open(format!("{to}.{side}")).unwrap().write_all(&bytes).unwrap();
     }
 }
 
