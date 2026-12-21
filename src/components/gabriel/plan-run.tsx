@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { tr } from "../chat/config"
-import { chatMode, modeStart } from "../chat/permission-mode"
+import { chatMode, modeStart, onChatMode } from "../chat/permission-mode"
 import { openExternal } from "../brainstorm/actions"
 import { gabrielRun, gabrielRunState, gabrielStatus, gabrielStop, type PlanOpened, type PlanPreview, type PlanRun, type PlanStatus } from "./actions"
 import { copy } from "./config"
@@ -18,11 +18,28 @@ const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transiti
 const ASK_MS = 2000
 
 /** How far a run may go now: the chat's mode, else the one Settings starts a chat in. */
-export const limitNow = async (): Promise<RunLimit> => limitOf(chatMode() ?? (await modeStart()).mode)
+const limitNow = async (): Promise<RunLimit> => limitOf(chatMode() ?? (await modeStart()).mode)
+
+/** The same, as the mode changes. Nothing may run until it is known. */
+export function useRunLimit(): RunLimit {
+  const [limit, setLimit] = useState<RunLimit>("open")
+  useEffect(() => {
+    let live = true
+    const read = () => void limitNow().then((l) => live && setLimit(l))
+    read()
+    const off = onChatMode(read)
+    return () => {
+      live = false
+      off()
+    }
+  }, [])
+  return limit
+}
 
 export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview; opened: PlanOpened; notRun: string | null; isAr: boolean }) {
   const t = tr(isAr)
   const { parent } = opened
+  const limit = useRunLimit()
   const [run, setRun] = useState<PlanRun | null>(null)
   const [status, setStatus] = useState<PlanStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -69,7 +86,7 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
       setError(String(e))
     }
   }
-  const start = () => act(async () => gabrielRun(parent, (await limitNow()) !== "all"))
+  const start = () => act(() => gabrielRun(parent, limit !== "all"))
 
   const done = !!status && status.total > 0 && status.closed === status.total
   const line = run && runLine(done ? { ...run, state: "done" } : run, isAr)
@@ -94,9 +111,14 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
           </button>
         ) : (
           <>
-            {!done && canRun(run) && (
+            {!done && canRun(run, limit) && (
               <button type="button" className={quiet} onClick={() => void start()}>
                 {t(runLabel(run))}
+              </button>
+            )}
+            {!done && run?.state === "busy" && (
+              <button type="button" className={quiet} onClick={() => void act(() => gabrielStop(parent))}>
+                {t(runCopy.free)}
               </button>
             )}
             <button type="button" className={quiet} disabled={busy} onClick={() => (setError(null), void refresh())}>

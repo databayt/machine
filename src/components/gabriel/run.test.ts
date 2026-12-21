@@ -14,10 +14,14 @@ test("the chat's mode is the limit of a plan's run", () => {
 })
 
 test("a run that goes on or is done has no button; every other state can go again", () => {
-  assert.deepEqual([canRun(run("running")), canRun(run("done"))], [false, false])
-  assert.ok(canRun(null) && canRun(run("held")) && canRun(run("stopped")))
+  assert.deepEqual([canRun(run("running"), "all"), canRun(run("done"), "all")], [false, false])
+  assert.ok(canRun(null, "all") && canRun(run("held"), "step") && canRun(run("stopped"), "all"))
   assert.equal(runLabel(run("waiting")).en, "Run the next step")
   assert.equal(runLabel(run("failed")).en, "Run again")
+})
+
+test("plan mode runs no step of a plan that is already open", () => {
+  assert.deepEqual([canRun(null, "open"), canRun(run("waiting"), "open"), canRun(run("failed"), "open")], [false, false, false])
 })
 
 test("a stop says why in both languages", () => {

@@ -10,7 +10,8 @@ export const limitOf = (mode: Mode): RunLimit => (mode === "plan" ? "open" : mod
 
 /** The states a press starts again from. */
 const AGAIN: readonly RunState[] = ["waiting", "failed", "held", "needs-owner", "busy", "blocked", "stopped"]
-export const canRun = (run: PlanRun | null): boolean => !run || AGAIN.includes(run.state)
+/** Plan mode runs nothing, before the issues are open and after. */
+export const canRun = (run: PlanRun | null, limit: RunLimit): boolean => limit !== "open" && (!run || AGAIN.includes(run.state))
 
 /** The button's words: the next step after one that finished, the same step again after one that did not. */
 export function runLabel(run: PlanRun | null): { en: string; ar: string } {

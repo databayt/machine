@@ -8,6 +8,8 @@ export const runCopy = {
   next: { en: "Run the next step", ar: "شغّل الخطوة التالية" },
   again: { en: "Run again", ar: "شغّل مرة أخرى" },
   stop: { en: "Stop", ar: "إيقاف" },
+  /** A step GitHub shows as running, that this app does not run. */
+  free: { en: "Nothing runs it, free it", ar: "لا شيء يشغّلها، حرّرها" },
   /** Under the buttons, before the press. */
   note: {
     all: { en: "The steps run one after another and push to main. Publishing, production, spending, messages and deleting still wait for you.", ar: "تعمل الخطوات واحدة بعد أخرى وتدفع إلى main. أما النشر والإنتاج والإنفاق والرسائل والحذف فتنتظرك." },
@@ -21,7 +23,7 @@ export const runCopy = {
     failed: { en: "The step failed.", ar: "فشلت الخطوة." },
     held: { en: "The step ran, but its acceptance does not hold yet.", ar: "عملت الخطوة، لكن شرط قبولها لم يتحقق بعد." },
     "needs-owner": { en: "What is left needs you.", ar: "ما بقي يحتاجك." },
-    busy: { en: "Another run has this plan's step.", ar: "تشغيل آخر يعمل على خطوة هذه الخطة." },
+    busy: { en: "A step of this plan is marked as running elsewhere.", ar: "خطوة من هذه الخطة معلّمة كأنها تعمل في مكان آخر." },
     blocked: { en: "Nothing can run yet.", ar: "لا شيء يمكن تشغيله بعد." },
     stopped: { en: "Stopped.", ar: "أُوقفت." },
   } satisfies Record<RunState, { en: string; ar: string }>,

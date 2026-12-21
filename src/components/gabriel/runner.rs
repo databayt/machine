@@ -104,6 +104,11 @@ fn tell(run: PlanRun) {
 
 /// Starts the plan, or gives back the run that is already going.
 pub(super) fn start(parent: &str, once: bool) -> PlanRun {
+    let name = parent.to_owned();
+    start_with(parent, once, move || plan_next(&name))
+}
+
+fn start_with(parent: &str, once: bool, command: impl Fn() -> Result<Command, GabrielError> + Send + Sync + 'static) -> PlanRun {
     let mut all = runs();
     let map = all.get_or_insert_with(HashMap::new);
     if let Some(e) = map.get(parent).filter(|e| e.run.state == RunState::Running) {
@@ -112,30 +117,42 @@ pub(super) fn start(parent: &str, once: bool) -> PlanRun {
     let run = PlanRun::of(parent, RunState::Running);
     let name = parent.to_owned();
     // The entry goes in under the same lock the task's first word needs, so nothing it says is lost.
-    let task = tauri::async_runtime::spawn(async move { drive(&name, once, || next_step(&name), tell).await });
+    let task = tauri::async_runtime::spawn(async move { drive(&name, once, || next_step(&name, command()), tell).await });
     map.insert(parent.to_owned(), Entry { run: run.clone(), abort: Some(task.inner().abort_handle()) });
     run
 }
 
-/// Ends the step that is running, with everything it started, and lets it run again.
+/// Ends the step that is running, with everything it started, and lets it run again. A busy plan has a step that GitHub shows as
+/// running and this app does not run: its run may have died with the computer, so the person can free it here too.
 pub(super) async fn stop(parent: &str) -> Option<PlanRun> {
-    let run = {
-        let mut all = runs();
-        let e = all.as_mut()?.get_mut(parent)?;
-        if e.run.state == RunState::Running {
+    let (run, freed) = end(parent)?;
+    for step in freed {
+        free(&step).await;
+    }
+    Some(run)
+}
+
+/// The run after a stop, and the steps that may run again.
+fn end(parent: &str) -> Option<(PlanRun, Vec<String>)> {
+    let mut all = runs();
+    let e = all.as_mut()?.get_mut(parent)?;
+    let freed = match e.run.state {
+        RunState::Running => {
             if let Some(a) = e.abort.take() {
                 a.abort();
             }
-            e.run.state = RunState::Stopped;
+            e.run.step.iter().map(|s| s.reference.clone()).collect()
         }
-        e.run.clone()
+        RunState::Busy => std::mem::take(&mut e.run.refs),
+        _ => return Some((e.run.clone(), Vec::new())),
     };
-    if run.state == RunState::Stopped
-        && let Some(step) = &run.step
-    {
-        let _ = run_script(stop_args(&step.reference), STATUS_TIMEOUT).await;
-    }
-    Some(run)
+    e.run.state = RunState::Stopped;
+    Some((e.run.clone(), freed))
+}
+
+/// Takes the running mark off a step whose run is dead. A failure leaves it, and the next run says the plan is busy.
+async fn free(step: &str) {
+    let _ = run_script(stop_args(step), STATUS_TIMEOUT).await;
 }
 
 /// Ends the group a step leads when it is dropped: the script waits on an agent, and killing the script alone leaves it working.
@@ -157,36 +174,54 @@ impl Drop for Group {
     }
 }
 
-/// One `plan next`. The line that names the step goes out as soon as it is read.
-async fn next_step(parent: &str) -> Result<Line, GabrielError> {
-    let _busy = crate::health::busy(); // a silent update waits for the step
+fn plan_next(parent: &str) -> Result<Command, GabrielError> {
     let (node, script, dirs) = node_and_script()?;
     let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.arg(script)
         .args(next_args(parent))
         .current_dir(crate::engine::kun_dir())
         .env("PATH", crate::driver::run_path(&dirs))
-        .env("NO_COLOR", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+        .env("NO_COLOR", "1");
+    Ok(cmd)
+}
+
+/// One `plan next`. A run that ended with no last word (too long, or killed) leaves its step marked as running: it is freed.
+async fn next_step(parent: &str, command: Result<Command, GabrielError>) -> Result<Line, GabrielError> {
+    let _busy = crate::health::busy(); // a silent update waits for the step
+    let mut started = None;
+    let end = run_step(parent, command?, &mut started).await;
+    if let (Err(_), Some(step)) = (&end, &started) {
+        free(&step.reference).await;
+    }
+    end
+}
+
+/// The line that names the step goes out as soon as it is read.
+async fn run_step(parent: &str, mut cmd: Command, started: &mut Option<RunStep>) -> Result<Line, GabrielError> {
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(unix)]
     cmd.process_group(0);
     let mut child = cmd.spawn().map_err(|e| GabrielError::Spawn(e.to_string()))?;
     let mut group = Group(child.id());
-    let said = read(parent, child.stdout.take(), child.stderr.take());
+    let said = read(parent, child.stdout.take(), child.stderr.take(), started);
     let (last, err) = tokio::time::timeout(STEP_TIMEOUT, said).await.map_err(|_| GabrielError::Timeout(STEP_TIMEOUT.as_secs()))?;
     let _ = child.wait().await;
     group.0 = None;
     last.ok_or_else(|| GabrielError::Failed(super::run::detail("", &err)))
 }
 
-async fn read(parent: &str, out: Option<tokio::process::ChildStdout>, err: Option<tokio::process::ChildStderr>) -> (Option<Line>, String) {
+async fn read(
+    parent: &str,
+    out: Option<tokio::process::ChildStdout>,
+    err: Option<tokio::process::ChildStderr>,
+    started: &mut Option<RunStep>,
+) -> (Option<Line>, String) {
     let errors = async {
         let mut text = Vec::new();
-        if let Some(e) = err {
-            let _ = e.take(64 * 1024).read_to_end(&mut text).await;
+        if let Some(mut e) = err {
+            let _ = (&mut e).take(64 * 1024).read_to_end(&mut text).await;
+            // The rest is read and dropped: a closed pipe would end the step in the middle.
+            let _ = tokio::io::copy(&mut e, &mut tokio::io::sink()).await;
         }
         String::from_utf8_lossy(&text).into_owned()
     };
@@ -197,6 +232,7 @@ async fn read(parent: &str, out: Option<tokio::process::ChildStdout>, err: Optio
         while let Ok(Some(text)) = lines.next_line().await {
             let Ok(line) = serde_json::from_str::<Line>(&text) else { continue };
             if line.event.as_deref() == Some("step") {
+                started.clone_from(&line.step);
                 tell(PlanRun { step: line.step, ..PlanRun::of(parent, RunState::Running) });
             } else if line.result.is_some() {
                 last = Some(line);

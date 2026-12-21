@@ -7,12 +7,10 @@ import { useEffect, useRef, useState } from "react"
 
 import { forget, shared } from "@/lib/once"
 import { tr } from "../chat/config"
-import { onChatMode } from "../chat/permission-mode"
 import { gabrielOpen, gabrielPlan, gabrielRun, type PlanOpened, type PlanPreview, type PlanStep } from "./actions"
 import { copy } from "./config"
-import { limitNow, PlanRunView } from "./plan-run"
+import { PlanRunView, useRunLimit } from "./plan-run"
 import { runCopy } from "./run-config"
-import type { RunLimit } from "./run-pure"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
 /** The planner takes 1 to 4000 characters. */
@@ -51,17 +49,7 @@ export function PlanCard({
   const [phase, setPhase] = useState<Phase>({ kind: "planning" })
   const [attempt, setAttempt] = useState(0)
   // How far Accept may go, as the chat's mode stands now.
-  const [limit, setLimit] = useState<RunLimit>("open")
-  useEffect(() => {
-    let live = true
-    const read = () => void limitNow().then((l) => live && setLimit(l))
-    read()
-    const off = onChatMode(read)
-    return () => {
-      live = false
-      off()
-    }
-  }, [])
+  const limit = useRunLimit()
   // Development runs effects twice: one plan (one model run) per attempt, whoever listens.
   const job = useRef<{ attempt: number; promise: Promise<PlanPreview> } | null>(null)
 
