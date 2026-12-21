@@ -73,7 +73,7 @@ reply was cut before any of it was heard, mostly because the person had only pau
   the person had not finished. `--voice-eval --latency` prints both groups. The scores of real talks set the limit under which
   the piece is held, as a trailing "and" is now. Published accuracy: English 94.7%, Arabic 89.1%, not on Sudanese speech.
 - **Cues** (`converse_cue.rs`), only when they are all that was said: "wait", "hold on", "لحظة", "استنى" quiet Kun and start no
-  turn; "yeah", "okay", "أيوه" over Kun's voice let it go on, unless Kun had just asked a question. A nod longer than the 400 ms
+  turn ("one minute" and "دقيقة" too, unless Kun had just asked a question); "yeah", "okay", "أيوه" over Kun's voice let it go on, unless Kun had just asked a question. A nod longer than the 400 ms
   that cut a reply by sound still cuts it: its words come back too late.
 
 ## The microphone and the speaker in Rust (`sound.rs`, machine#300)

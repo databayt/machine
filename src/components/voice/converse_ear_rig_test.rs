@@ -152,3 +152,17 @@ fn wait_quiets_kun_and_starts_no_turn() {
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!((user_finals(&r.events.lock().unwrap()), r.brain.seen.lock().unwrap().len()), (1, 1));
 }
+
+#[test]
+fn one_minute_is_a_wait_unless_kun_has_just_asked_something() {
+    let r = start(vec!["hello kun", "one minute"], "How long does it take? ");
+    r.playing();
+    r.feed(&[tone(0.3), room(1.2)].concat());
+    r.wait("the answer's turn", |e| user_finals(e) == 2);
+    let r = start(vec!["hello kun", "one minute"], "Sure thing. ");
+    r.playing();
+    r.feed(&[tone(0.3), room(1.2)].concat());
+    r.wait("the cut", |e| !barges(e).is_empty());
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(user_finals(&r.events.lock().unwrap()), 1);
+}

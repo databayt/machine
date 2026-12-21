@@ -260,3 +260,11 @@ names [base]: 71/100 (71%)
 
 A change is better when WER and names improve on the same clip set, without the s/clip getting worse than you
 can live with. Keep each run's `--json` output outside git, beside the date and the app version.
+
+## The turn judge and the native sound
+
+- `Kun --voice-eval --latency` prints two groups of the judge's percents: turns the person went on talking after, and turns
+  they had finished. The limit for holding a piece goes between them, per language, from real talk only (machine#299).
+- `cargo test --lib real_room -- --ignored --nocapture` runs a conversation on this computer's microphone and speakers
+  (machine#300; its variables are in `converse_sound_test.rs`). Use a silent room: another app's music counts as a person.
+  Read "pieces sent to the speech model" as well as the cuts: with Kun alone it must stay at 1.

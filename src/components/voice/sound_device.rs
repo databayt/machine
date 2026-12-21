@@ -22,12 +22,38 @@ fn now() -> Pair {
     (host.default_input_device().and_then(|d| d.id().ok()), host.default_output_device().and_then(|d| d.id().ok()))
 }
 
+/// Whether the person refused Kun the microphone. macOS still opens a refused one and gives zeros, so it is asked: the
+/// page then has the sound, and its message says where to allow it. `false` before macOS 14, which has no such question.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn refused() -> bool {
+    use objc2::{msg_send, rc::Retained, runtime::{AnyClass, NSObject}};
+    /// `AVAudioApplicationRecordPermissionDenied`.
+    const DENIED: isize = 0x6465_6e79;
+    let Some(class) = AnyClass::get(c"AVAudioApplication") else { return false };
+    // SAFETY: both are documented: `sharedInstance` gives an object that is never null, `recordPermission` an NSInteger.
+    unsafe {
+        let app: Retained<NSObject> = msg_send![class, sharedInstance];
+        let answer: isize = msg_send![&app, recordPermission];
+        answer == DENIED
+    }
+}
+
+/// Windows refuses to open it, with an error.
+#[cfg(not(target_os = "macos"))]
+fn refused() -> bool {
+    false
+}
+
 fn failed(what: &str) -> impl Fn(cpal::Error) -> String {
     move |e| format!("the {what} would not open: {e}")
 }
 
 impl Room for Devices {
     fn open(&mut self) -> Result<Ports, String> {
+        if refused() {
+            return Err("the microphone is not allowed".into());
+        }
         let host = cpal::default_host();
         self.0 = Some(now());
         let input = host.default_input_device().ok_or("there is no microphone")?;

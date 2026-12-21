@@ -103,7 +103,8 @@ fn real_room_kun_talks_and_only_a_person_stops_it() {
     cfg.session.interims = false;
     cfg.ear = crate::voice::ear::Slot::of(super::gate(&cfg.session.vad));
     let brain = FakeBrain::new(vec![turn(), BrainEvent::Done(ReplySource::Haiku)], false);
-    let h = spawn(cfg, FakeTr::new("en"), brain, Arc::new(Clips(clips.clone(), AtomicUsize::new(0))), sink);
+    let tr = FakeTr::new("en");
+    let h = spawn(cfg, tr.clone(), brain, Arc::new(Clips(clips.clone(), AtomicUsize::new(0))), sink);
     // The first turn is fed by hand; then the devices take over.
     let asked: Vec<f32> = clips[0].iter().map(|s| f32::from(*s) / 32_768.0).chain(room(1.2)).collect();
     asked.chunks(800).for_each(|c| h.feed(c.to_vec()));
@@ -143,6 +144,8 @@ fn real_room_kun_talks_and_only_a_person_stops_it() {
     loud.sort_by(f32::total_cmp);
     let p = |q: usize| loud[(loud.len() - 1) * q / 100];
     println!("ROOM {secs} s: cuts at {cuts:?}, finals {finals}, levels {spoke}, others spoke at {:?}", overs.iter().map(|(t, _)| at(*t)).collect::<Vec<_>>());
+    // The fake model finds no words in a quiet piece; the real one might. Every piece the gate let through counts.
+    println!("ROOM pieces sent to the speech model: {} (the first turn is one)", tr.decodes.lock().unwrap().len());
     println!("ROOM heard {:.1} s, level p50 {:.4} p90 {:.4} p99 {:.4} max {:.4}", kept.len() as f32 / 16_000.0, p(50), p(90), p(99), p(100));
     if let Some(out) = env("KUN_ROOM_OUT") {
         std::fs::write(out, kept.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
