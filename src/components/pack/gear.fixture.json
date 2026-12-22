@@ -1904,6 +1904,35 @@
     "jobs": [
       {
         "confirm": null,
+        "key": "outreach-clock",
+        "label": {
+          "ar": "رسائل المدارس",
+          "en": "School emails"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "outreach"
+        ]
+      },
+      {
+        "confirm": null,
+        "key": "mail-triage",
+        "label": {
+          "ar": "فرز البريد",
+          "en": "Mail sorting"
+        },
+        "repos": [
+          "hogwarts"
+        ],
+        "subs": [
+          "outreach",
+          "chat"
+        ]
+      },
+      {
+        "confirm": null,
         "key": "funnel",
         "label": {
           "ar": "الردود",
@@ -1931,14 +1960,11 @@
         ]
       },
       {
-        "confirm": {
-          "ar": "سيفتح هذا مسألة عامة بمقترح الدفعة. هل نتابع؟",
-          "en": "This files a public issue with the batch proposal. Go on?"
-        },
+        "confirm": null,
         "key": "sales-weekly",
         "label": {
-          "ar": "الدفعة القادمة",
-          "en": "Next batch"
+          "ar": "أرقام الأسبوع",
+          "en": "Weekly numbers"
         },
         "repos": [
           "hogwarts"
@@ -1966,8 +1992,8 @@
         "confirm": null,
         "key": "sales-businesses",
         "label": {
-          "ar": "مسودات الشركات",
-          "en": "Business drafts"
+          "ar": "رسائل واتصالات الشركات",
+          "en": "Business emails and calls"
         },
         "repos": [
           "kun"
