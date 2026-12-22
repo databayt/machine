@@ -247,3 +247,6 @@ async fn local(req: &BrainRequest, why: Why, emit: &mut dyn FnMut(BrainEvent)) {
 #[cfg(test)]
 #[path = "talk_test.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "talk_trial_test.rs"]
+mod trial_tests;
