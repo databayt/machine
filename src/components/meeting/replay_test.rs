@@ -1,4 +1,4 @@
-use super::{Row, lines_of, parse, parse_opts, score_play, tally};
+use super::{Row, as_heard, lines_of, parse, parse_opts, score_play, tally};
 use crate::meeting::summary::Item;
 
 const SCRIPT: &str = "# a comment\n00:01 | Ali | we ship on Sunday | d\n\n01:05 | Sara | I will write the notes | t\n01:09 | Ali | thank you\n";
@@ -41,4 +41,14 @@ fn something_must_be_asked_for() {
     let o = |l: &str| parse_opts(&l.split(' ').map(str::to_owned).collect::<Vec<_>>());
     assert!(o("--meeting /x").is_err() && o("--meeting /x --minutes opus").is_err());
     assert_eq!(o("--meeting /x --minutes haiku,sonnet --runs 2").unwrap().minutes.len(), 2);
+}
+
+#[test]
+fn the_heard_script_keeps_the_marks_and_takes_the_words_that_were_written() {
+    let r = rows();
+    let mut got: Vec<_> = lines_of(&r).into_iter().map(|l| (l, 0)).collect();
+    got[0].0.text = "we sheep on Sunday".into();
+    got.remove(2);
+    let h = as_heard(&r, &got);
+    assert_eq!(h.iter().map(|x| (x.words.as_str(), x.mark)).collect::<Vec<_>>(), [("we sheep on Sunday", Some('d')), ("I will write the notes", Some('t')), ("", None)]);
 }

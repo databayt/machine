@@ -319,5 +319,28 @@ a lie. The minutes, in 3 to 9 seconds:
 
 That is close to a tie. The marks were corrected once after the first answers were read: both models listed a decision the
 script had not marked, and "agreed" is as good a line to cite as the proposal. "Invented" means it cites a line without a
-mark. The minutes were written from the script's own words, not from a transcript with mistakes in it, and no real meeting
-has been played yet.
+mark. Written from what `small` heard of the first two scripts instead (12.8% of the Arabic words wrong), both models had 12
+of 12 decisions, 8 of 8 tasks and invented nothing.
+
+A crowd: eight people, 31 lines, someone new starting every second. `small` got 2.9% of the words wrong and `base` 8.7%, and
+neither lost a line. With a turbo decode running on the graphics chip all the while, `small` still lost none, but its words
+came late: 5.5 s after a line at the median, 15 s at worst, inside the 30 s the end of a meeting waits.
+
+All of it is computer voices. No real meeting has been played yet.
+
+## Live voice: kun's route against the person's own Claude
+
+`talk_trial_test.rs` (machine#318), 22 December 2026: 22 general questions with one known answer, each asked of both, turn
+about; kun warmed first, Sonnet in a new process a turn with a brief as long as the real one.
+
+| | First word, median / 90th | First sentence, median | Right |
+| --- | --- | --- | --- |
+| English, kun | 1.06 / 1.29 s | 1.13 s | 11 of 11 |
+| English, Sonnet | 0.82 / 0.93 s | 0.93 s | 11 of 11 |
+| Arabic, kun | 0.94 / 1.07 s | 1.10 s | 9 of 11 |
+| Arabic, Sonnet | 0.82 / 0.94 s | 1.03 s | 11 of 11 |
+
+In pairs Sonnet was 206 ms sooner at the median. Two earlier runs said 230 and 292 ms, but kun had not been warmed. kun's two
+misses came from reading a sum as a question about company money; Sonnet's brief was made up, so that is not a win. All 8
+requests for work or company facts were passed on as asked, but a question passed on to kun waits about 0.8 s first. Of the
+248 logged turns that say so, kun's search found company notes for 237, so most real turns could need that. Not built.

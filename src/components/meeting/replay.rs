@@ -7,7 +7,7 @@
 //!
 //! `--models` plays every speaker at once, at the speed of speech, on a track of their own, and prints the words wrong, the
 //! rows nothing was written for, the rows written for somebody else and how long after a row its words came. `--minutes`
-//! gives the script's own words to the model: an item is right when it cites a marked row, missed when no item cites the
+//! gives the script's own words to the model, or with `--models` the words that were heard: an item is right when it cites a marked row, missed when no item cites the
 //! row, and invented when it cites a row without that mark.
 
 use std::{
@@ -192,7 +192,17 @@ fn scripts(dir: &Path) -> Result<Vec<Script>, String> {
         .collect()
 }
 
-fn replayed(o: &Opts, (name, rows): &Script) -> Vec<String> {
+/// The script as the transcript wrote it: each row's words are the lines that began near it on its speaker's track.
+fn as_heard(rows: &[Row], got: &[Written]) -> Vec<Row> {
+    let words = |r: &Row| {
+        let near = got.iter().map(|g| &g.0).filter(|l| l.track == r.who && l.at_ms.abs_diff(r.at_ms) <= NEAR_MS);
+        near.map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ")
+    };
+    rows.iter().map(|r| Row { words: words(r), ..r.clone() }).collect()
+}
+
+/// The scores of a played script, and the script as each model heard it.
+fn replayed(o: &Opts, (name, rows): &Script, heard: &mut Vec<Script>) -> Vec<String> {
     let sounds: Result<Vec<Vec<f32>>, String> = (1..=rows.len()).map(|i| read_wav(&o.dir.join(format!("{name}-{i:02}.wav"))).map(|(s, _)| s).map_err(|e| e.to_string())).collect();
     let Ok(sounds) = sounds else { return vec![format!("{name}: no sound beside the script, not played")] };
     let lang = if rows.iter().any(|r| r.words.chars().any(|c| ('ا'..='ي').contains(&c))) { "ar" } else { "en" };
@@ -203,7 +213,9 @@ fn replayed(o: &Opts, (name, rows): &Script) -> Vec<String> {
             if !model::is_ready(&path, *m) || crate::voice::engine::warm(&path).is_err() {
                 return format!("{name} [{}]: not on this computer", m.id());
             }
-            format!("{name} [{}]: {}", m.id(), score_play(rows, &sounds, &play(rows, &sounds, path, lang)))
+            let got = play(rows, &sounds, path, lang);
+            heard.push((format!("{name} as {} heard it", m.id()), as_heard(rows, &got)));
+            format!("{name} [{}]: {}", m.id(), score_play(rows, &sounds, &got))
         })
         .collect()
 }
@@ -245,9 +257,15 @@ pub fn main(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let mut out: Vec<String> = if o.models.is_empty() { vec![] } else { all.iter().flat_map(|s| replayed(&o, s)).collect() };
+    let mut heard = Vec::new();
+    let mut out: Vec<String> = Vec::new();
+    if !o.models.is_empty() {
+        out.extend(all.iter().flat_map(|s| replayed(&o, s, &mut heard)).collect::<Vec<_>>());
+    }
+    // With a played meeting the minutes come from what was heard, mistakes and all.
+    let source = if heard.is_empty() { &all } else { &heard };
     if let Ok(rt) = tokio::runtime::Builder::new_multi_thread().enable_all().build() {
-        out.extend(rt.block_on(minuted(&o, &all)));
+        out.extend(rt.block_on(minuted(&o, source)));
     }
     // A loaded model must go before the process does: Metal aborts otherwise.
     crate::voice::engine::evict_all();

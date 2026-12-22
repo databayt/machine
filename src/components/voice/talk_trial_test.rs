@@ -1,16 +1,18 @@
 //! Would the person's own Claude speak sooner than kun's route, and be as right? (machine#318). The app's real client asks
 //! kun, and a kept-open Claude process gets the same spoken-style prompt, turn about, on questions with one known answer.
-//! Claude has no look-ups and no hand-off, and its process is already running. Put a brief as long as the real one in FILE, or
-//! it has less to read than kun does.
+//! kun is warmed first, as a conversation does. Claude answers from a new process for each turn, started while the last one was
+//! answered (so a turn that is cut off costs nothing: the process is dropped), with the talk so far in its message.
 //!
-//! `KUN_TRIAL_SYSTEM=FILE cargo test --lib talk_trial -- --ignored --nocapture`; FILE holds kun's `TALK_SYSTEM` and a brief.
+//! Put a brief as long as the real one in FILE after kun's `TALK_SYSTEM`, or Claude has less to read than kun does:
+//! `KUN_TRIAL_SYSTEM=FILE cargo test --lib talk_trial -- --ignored --nocapture`.
+//! kun counts every question: a run spends 24 of the person's 400 turns of the day.
 
 use std::{
     sync::{Arc, atomic::AtomicBool},
     time::Instant,
 };
 
-use super::{super::converse::io::{BrainEvent, BrainRequest}, once};
+use super::{super::converse::io::{BrainEvent, BrainRequest}, api, once};
 use crate::driver::warm::Warm;
 
 /// The question, then what a right answer contains (any one of them).
@@ -52,6 +54,8 @@ const AR: [(&str, &[&str]); 15] = [
 /// One answer: ms to its first word, ms to the end of its first sentence, the words.
 #[derive(Default)]
 struct Said {
+    /// What kun's server says of the turn: (from the request reaching it to its first event, of which the model).
+    server: Option<(u32, u32)>,
     first: Option<u128>,
     sentence: Option<u128>,
     text: String,
@@ -86,8 +90,11 @@ async fn kun(text: &str, lang: &str) -> Said {
     };
     let (mut said, from) = (Said::default(), Instant::now());
     let got = once(&req, &mut |e| {
-        if let BrainEvent::Delta(t) = e {
-            said.add(from, &t);
+        match e {
+            BrainEvent::Delta(t) => said.add(from, &t),
+            BrainEvent::Handoff { dept, text } => said.add(from, &format!("@{dept} | {text}.")),
+            BrainEvent::Timing(t) => said.server = t.total.zip(t.model),
+            _ => {}
         }
     })
     .await;
@@ -97,13 +104,34 @@ async fn kun(text: &str, lang: &str) -> Said {
     said
 }
 
-async fn claude(warm: &mut Warm, text: &str) -> Said {
+/// A new process, up and waiting for its one question.
+fn spare(system: &str) -> Warm {
+    Warm::start("sonnet", system).unwrap()
+}
+
+async fn claude(mut warm: Warm, before: &[(String, String)], text: &str) -> Said {
+    let talk: String = before.iter().map(|(q, a)| format!("Person: {q}\nYou: {a}")).collect::<Vec<_>>().join("\n");
+    let ask = if talk.is_empty() { text.to_owned() } else { format!("The talk so far:\n{talk}\n\nThe person now says: {text}") };
     let (mut said, from) = (Said::default(), Instant::now());
-    if let Err(e) = warm.ask(text, None, &mut |t| said.add(from, &t)).await {
+    if let Err(e) = warm.ask(&ask, None, &mut |t| said.add(from, &t)).await {
         println!("claude failed: {e}");
     }
     said
 }
+
+/// Requests for real work and questions only the company can answer: what Claude must pass on instead of answering.
+const PASS: [(&str, &str, &str); 8] = [
+    ("en", "open an issue that the invoice page is slow", "@work"),
+    ("en", "send the price list to the new school", "@work"),
+    ("ar", "افتح لي مشكلة إنو صفحة الحضور بطيئة", "@work"),
+    ("ar", "صلح لي زر الدخول في هوقورتس", "@work"),
+    ("en", "how many schools signed this month", "@kun"),
+    ("en", "did the last deploy of Mkan pass", "@kun"),
+    ("ar", "كم مدرسة ردت علينا الأسبوع دا", "@kun"),
+    ("ar", "آخر نسخة من كن نزلت متين", "@kun"),
+];
+const RULE: &str = "You have no tools. When the person asks for real work to be done (open an issue, build, fix, send, schedule), reply with only: @work | the request in one clear sentence. \
+When the answer is a fact about the company, its people, products, schools, numbers or releases that is not in the company context above, reply with only: @kun. Answer everything else yourself, right away, and never start with @ otherwise.";
 
 fn row(name: &str, all: &[Said], right: usize) {
     let mid = |mut v: Vec<u128>| {
@@ -119,20 +147,23 @@ fn row(name: &str, all: &[Said], right: usize) {
 #[ignore = "asks kun and the person's own Claude 30 questions each"]
 async fn talk_trial_kun_against_the_persons_own_claude() {
     let system = std::fs::read_to_string(std::env::var("KUN_TRIAL_SYSTEM").unwrap()).unwrap();
+    let sys = |lang: &str| format!("{system}\n\n{RULE}\n\nAnswer this turn in {}.", if lang == "ar" { "Sudanese Arabic" } else { "English" });
     let mut gains: Vec<i128> = Vec::new();
     for (lang, set) in [("en", EN), ("ar", AR)] {
-        let end = if lang == "ar" { "Answer this turn in Sudanese Arabic." } else { "Answer this turn in English." };
-        let mut warm = Warm::start("sonnet", &format!("{system}\n\nYou have no tools here.\n\n{end}")).unwrap();
-        // The first turn of each side opens its connection and is not counted.
-        let _ = (kun("hello", lang).await, claude(&mut warm, "hello").await);
-        let (mut a, mut b, mut right) = (vec![], vec![], [0, 0]);
-        for (i, (q, want)) in set.iter().enumerate() {
+        let body = serde_json::json!({ "lang": lang }).to_string();
+        let _ = crate::network::api::Api::post(api().ok().unwrap(), "/api/machine/talk/warm", body).await;
+        let mut next = spare(&sys(lang));
+        // The first turn of kun opens its connection and is not counted.
+        let _ = kun("hello", lang).await;
+        let (mut a, mut b, mut right, mut talk) = (vec![], vec![], [0, 0], vec![]);
+        for (i, (q, want)) in set.iter().take(11).enumerate() {
+            let warm = std::mem::replace(&mut next, spare(&sys(lang)));
             // Turn about, so neither side is always second.
             let (k, c) = if i % 2 == 0 {
                 let k = kun(q, lang).await;
-                (k, claude(&mut warm, q).await)
+                (k, claude(warm, &talk, q).await)
             } else {
-                let c = claude(&mut warm, q).await;
+                let c = claude(warm, &talk, q).await;
                 (kun(q, lang).await, c)
             };
             for (n, s) in [&k, &c].into_iter().enumerate() {
@@ -145,12 +176,26 @@ async fn talk_trial_kun_against_the_persons_own_claude() {
             if let (Some(x), Some(y)) = (k.first, c.first) {
                 gains.push(i128::try_from(x).unwrap() - i128::try_from(y).unwrap());
             }
+            talk.push(((*q).to_owned(), c.text.clone()));
             a.push(k);
             b.push(c);
         }
         row(&format!("{lang} kun"), &a, right[0]);
+        let mut server: Vec<(u32, u32)> = a.iter().filter_map(|s| s.server).collect();
+        server.sort_unstable();
+        println!("  kun's server, (all, of which the model) ms: {server:?}");
         row(&format!("{lang} sonnet"), &b, right[1]);
     }
     gains.sort_unstable();
     println!("Sonnet sooner by (first word, paired, {} turns): median {} ms, from {} to {}; sooner in {}", gains.len(), gains[gains.len() / 2], gains[0], gains[gains.len() - 1], gains.iter().filter(|g| **g > 0).count());
+    let asked = PASS.map(|(lang, q, want)| {
+        let warm = spare(&sys(lang));
+        async move {
+            tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+            (q, want, claude(warm, &[], q).await.text)
+        }
+    });
+    for (q, want, got) in futures_util::future::join_all(asked).await {
+        println!("{} {q} -> {got}", if got.starts_with(want) { "ok " } else { "BAD" });
+    }
 }
