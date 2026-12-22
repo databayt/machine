@@ -22,7 +22,7 @@ const PATH: &str = "/api/machine/sales/suggestions";
 pub(super) const MAX_BODY: usize = 4000;
 const MAX_KEPT: usize = 200;
 const BRANDS: [&str; 4] = ["hogwarts", "mkan", "kun", "databayt"];
-const BLANKS: [&str; 3] = ["school", "video", "deck"];
+const BLANKS: [&str; 5] = ["school", "video", "deck", "price", "line"];
 
 /// What a suggestion is about: an opener (`email-ar@4`) or a part of a funnel stage of one brand (`<stage>.<ar|en>`,
 /// `<stage>.silence.<i>.<ar|en>`, `<stage>.branch.<i>.<ar|en>`).
@@ -110,7 +110,7 @@ pub(super) fn check_new(target: &SuggestTarget, before: &str, body: &str, note: 
         return Err(bad("the text has a character that cannot be sent"));
     }
     if let (SuggestTarget::Opener { .. }, Some(b)) = (target, blanks(body).into_iter().find(|b| !BLANKS.contains(b))) {
-        return Err(bad(&format!("an opener may only use {{school}}, {{video}} and {{deck}}, not {{{b}}}")));
+        return Err(bad(&format!("an opener may only use {{school}}, {{video}}, {{deck}}, {{price}} and {{line}}, not {{{b}}}")));
     }
     if note.is_some_and(|n| n.chars().count() > MAX_NOTE || !plain(n)) {
         return Err(bad("the note is too long (500 characters at most)"));

@@ -30,3 +30,25 @@ export const jobStates: Record<string, Copy> = {
   paused: { en: "Paused", ar: "موقوفة" },
   unknown: { en: "Unknown", ar: "غير معروفة" },
 }
+
+/** The one line a person adds to one school's first message. */
+export const openingCopy = {
+  label: { en: "Add a line", ar: "أضف سطرًا" },
+  hint: { en: "One sentence for this school", ar: "جملة واحدة لهذه المدرسة" },
+  save: { en: "Save", ar: "حفظ" },
+  clear: { en: "Clear", ar: "مسح" },
+  by: { en: "Written by", ar: "كتبه" },
+  locked: { en: "Locked: the first message has left.", ar: "مقفل: الرسالة الأولى أُرسلت." },
+  loading: { en: "Loading…", ar: "جارٍ التحميل…" },
+  unavailable: { en: "Adding a line is not available yet.", ar: "إضافة سطر غير متاحة بعد." },
+  failed: { en: "Could not reach the school's line:", ar: "تعذّر الوصول إلى سطر المدرسة:" },
+} satisfies Record<string, Copy>
+
+/** Why a line is refused (the codes of opening-pure's `lineProblem`). */
+export const lineProblems = {
+  lines: { en: "One line only.", ar: "سطر واحد فقط." },
+  long: { en: "Over 160 characters.", ar: "أكثر من 160 حرفًا." },
+  link: { en: "No links.", ar: "بلا روابط." },
+  blank: { en: "No { } blanks.", ar: "بلا أقواس { }." },
+  price: { en: "No prices.", ar: "بلا أسعار." },
+} satisfies Record<string, Copy>

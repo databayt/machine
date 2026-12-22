@@ -8,7 +8,7 @@ use super::{
     types::{Edited, SalesError},
 };
 
-/// `sales_edit_message` — `body` keeps its `{school}`, `{video}` and `{deck}` blanks.
+/// `sales_edit_message` — `body` keeps its `{school}`, `{video}`, `{deck}`, `{price}` and `{line}` blanks.
 ///
 /// # Errors
 /// On a computer without the hogwarts checkout, for a text or id the script refuses, or when it cannot run.

@@ -112,6 +112,8 @@ export const copy = {
     school: { en: "School name", ar: "اسم المدرسة" },
     video: { en: "Video link", ar: "رابط الفيديو" },
     name: { en: "Contact name", ar: "اسم المسؤول" },
+    price: { en: "Price", ar: "السعر" },
+    line: { en: "School's line, if written", ar: "سطر المدرسة إن وُجد" },
   } satisfies Record<string, Copy>,
   lanes: {
     whatsapp: { en: "WhatsApp", ar: "واتساب" },

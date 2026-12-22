@@ -206,6 +206,33 @@ pub struct Opened {
     pub render_error: Option<String>,
 }
 
+/// One school's personal parts as kun holds them: the line a person wrote, and its country's price.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OpeningNote {
+    /// False when kun does not have the route yet; nothing else is then known.
+    pub available: bool,
+    pub line: String,
+    /// The login of who wrote the line.
+    pub by: String,
+    /// The first message left: the line can no longer change.
+    pub locked: bool,
+    /// Empty when the school's country has no approved price.
+    pub price_ar: String,
+    pub price_en: String,
+}
+
+/// What saving a line did: the line as kun holds it, or `locked` when it was too late.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OpeningSaved {
+    pub line: String,
+    pub by: String,
+    pub locked: bool,
+}
+
 /// A saved draft, read-only.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "sales/types.ts")]

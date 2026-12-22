@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { LineChange } from "./line-pure"
-import type { Edited, Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
+import type { OpeningNote, OpeningSaved, Edited, Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [], due: [], byStep: {} },
@@ -216,4 +216,16 @@ export function chatAct(companyId: string, action: "takeover" | "giveback"): Pro
 export function editMessage(variantId: string, body: string): Promise<Edited> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<Edited>("plugin:sales|sales_edit_message", { variantId, body })
+}
+
+/** A school's personal line and its country's price; `available: false` while kun has no such route. */
+export function openingNote(companyId: string): Promise<OpeningNote> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<OpeningNote>("plugin:sales|sales_opening", { companyId })
+}
+
+/** Writes that line ("" clears it); rejects with the reason, resolves `locked` when the first message already left. */
+export function saveOpening(companyId: string, line: string): Promise<OpeningSaved> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<OpeningSaved>("plugin:sales|sales_opening_save", { companyId, line })
 }

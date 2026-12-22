@@ -8,11 +8,33 @@ export const DECK_URL = "https://balqalam.com/decks/balqalam.pdf"
 /** The sender of an outreach email: the name follows the message's language, the mailbox is always sales@. */
 export const emailFrom = (lang: string): string => `Databayt · ${lang === "en" ? "Balqalam" : "بالقلم"} <sales@databayt.org>`
 
-/** The body or subject with its blanks filled. A blank whose value is not known stays as written, never as nothing. */
-export function fillMessage(text: string, values: { school?: string; video?: string }): string {
-  const known: Record<string, string | undefined> = { school: values.school, video: values.video, deck: DECK_URL }
-  return text.replace(/\{(school|video|deck)\}/g, (blank, key: string) => known[key] || blank)
+export interface Blanks {
+  school?: string
+  video?: string
+  /** The school's country's price sentence; "" when the country has none. */
+  price?: string
+  /** The line a person wrote for this school; "" when there is none. */
+  line?: string
 }
+
+/** The body or subject with its blanks filled. A blank whose value is not known (undefined) stays as written. An empty price
+ * goes with the space after it; an empty line goes with the blank line under it (hogwarts `renderVariant`). */
+export function fillMessage(text: string, values: Blanks): string {
+  const line = values.line?.trim()
+  const known: Record<string, string | undefined> = { school: values.school, video: values.video, deck: DECK_URL }
+  const rows = text.split("\n")
+  return rows
+    .filter((l, i) => line !== "" || (l !== "{line}" && !(l === "" && rows[i - 1] === "{line}")))
+    .map((l) =>
+      (values.price === "" ? l.replace(/\{price\}\s*/g, "") : l)
+        // One pass, so what a person wrote is never read as a template.
+        .replace(/\{(school|video|deck|price|line)\}/g, (blank, key: string) => (key === "line" ? (line ?? blank) : key === "price" ? (values.price ?? blank) : known[key] || blank))
+    )
+    .join("\n")
+}
+
+/** Whether a message has something only kun knows for one school. */
+export const needsOpening = (...texts: string[]): boolean => texts.some((x) => /\{(price|line)\}/.test(x))
 
 export interface Part {
   text: string

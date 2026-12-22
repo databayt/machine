@@ -13,11 +13,13 @@ import { editMessage } from "./actions"
 import { Body, EmailPreview } from "./channel-preview"
 import { copy, queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
+import { OpeningBox } from "./opening-box"
 import type { Owner } from "./owners"
 import { nextSends, previewOf, type NextSend } from "./queue-pure"
-import { fillMessage } from "./reach"
+import { fillMessage, needsOpening } from "./reach"
 import { schoolLabel } from "./school"
 import type { Wave } from "./types"
+import { useOpening } from "./use-opening"
 import { WaScreen } from "./wa-screen"
 
 export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; isAr: boolean; /** A message was edited: read the files again. */ onChange: () => void }
@@ -46,24 +48,30 @@ export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange,
   const preview = previewOf(waves, send)
   const { name, named, detail } = schoolLabel(send, names, owners, t, preview?.lang)
   const school = named ? name : undefined
+  const opening = useOpening(send.companyId, !!preview && needsOpening(preview.subject, preview.body))
+  const personal = opening.values(preview?.lang)
+  const box = preview?.body.includes("{line}") ? <OpeningBox key={send.companyId} opening={opening} isAr={isAr} /> : null
   if (preview && preview.lane.toLowerCase() === "whatsapp")
     return (
-      <WaScreen
-        lang={preview.lang}
-        name={name}
-        onBack={onClose}
-        backLabel={t(slideCopy.back)}
-        edit={{
-          template: preview.body,
-          save: async (body) => {
-            const done = await editMessage(preview.variantId, body)
-            onChange()
-            return done.kept
-          },
-        }}
-      >
-        <Body text={fillMessage(preview.body, { school, video: preview.video?.url })} t={t} />
-      </WaScreen>
+      <>
+        <WaScreen
+          lang={preview.lang}
+          name={name}
+          onBack={onClose}
+          backLabel={t(slideCopy.back)}
+          edit={{
+            template: preview.body,
+            save: async (body) => {
+              const done = await editMessage(preview.variantId, body)
+              onChange()
+              return done.kept
+            },
+          }}
+        >
+          <Body text={fillMessage(preview.body, { school, video: preview.video?.url, ...personal })} t={t} />
+        </WaScreen>
+        {box ? <div className="shrink-0 p-3">{box}</div> : null}
+      </>
     )
   return (
     <div className="flex flex-col gap-3 p-4">
@@ -73,7 +81,8 @@ export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange,
         </span>
         <span className="text-muted-foreground text-xs">{[detail, t(send.approved ? slideCopy.approved : queueCopy.waitsApproval)].filter(Boolean).join(" · ")}</span>
       </div>
-      {preview ? <EmailPreview preview={preview} school={school} t={t} /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
+      {preview ? <EmailPreview preview={preview} school={school} personal={personal} t={t} /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
+      {box}
     </div>
   )
 }

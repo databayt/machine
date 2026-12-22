@@ -40,6 +40,7 @@ mod remote_line;
 mod metrics;
 mod new_cmd;
 mod new_today;
+mod opening_cmd;
 mod out;
 mod out_cmd;
 mod parse;

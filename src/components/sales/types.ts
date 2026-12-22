@@ -378,6 +378,32 @@ export type Opener = { brand: string, lane: string, id: string, lang: string, ch
 active: boolean | null, text: string, };
 
 /**
+ * One school's personal parts as kun holds them: the line a person wrote, and its country's price.
+ */
+export type OpeningNote = { 
+/**
+ * False when kun does not have the route yet; nothing else is then known.
+ */
+available: boolean, line: string, 
+/**
+ * The login of who wrote the line.
+ */
+by: string, 
+/**
+ * The first message left: the line can no longer change.
+ */
+locked: boolean, 
+/**
+ * Empty when the school's country has no approved price.
+ */
+priceAr: string, priceEn: string, };
+
+/**
+ * What saving a line did: the line as kun holds it, or `locked` when it was too late.
+ */
+export type OpeningSaved = { line: string, by: string, locked: boolean, };
+
+/**
  * One lane on one channel today.
  */
 export type OutLane = { brand: string, lane: string, 

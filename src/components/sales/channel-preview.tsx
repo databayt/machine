@@ -7,7 +7,7 @@ import { Fragment } from "react"
 
 import type { T } from "../support/parts"
 import { copy } from "./config"
-import { emailFrom, fillMessage, messageParts } from "./reach"
+import { emailFrom, fillMessage, messageParts, type Blanks } from "./reach"
 import type { Preview } from "./types"
 
 export function Body({ text, t }: { text: string; t: T }) {
@@ -38,8 +38,8 @@ export function Body({ text, t }: { text: string; t: T }) {
 
 /** An email as it reaches the school: the subject over the plain text, from sales@. `school` is the CRM's name (none while it
  * has not loaded: the blank then shows as one). A WhatsApp message is drawn on the phone instead (wa-screen.tsx). */
-export function EmailPreview({ preview, school, t }: { preview: Preview; school?: string; t: T }) {
-  const values = { school, video: preview.video?.url }
+export function EmailPreview({ preview, school, personal, t }: { preview: Preview; school?: string; personal?: Pick<Blanks, "price" | "line">; t: T }) {
+  const values = { school, video: preview.video?.url, ...personal }
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -50,7 +50,7 @@ export function EmailPreview({ preview, school, t }: { preview: Preview; school?
         <div className="border-border/60 flex flex-col gap-1 border-b px-3 py-2">
           {preview.subject ? (
             <p dir="auto" className="text-sm font-semibold select-text">
-              {fillMessage(preview.subject, values)}
+              <Body text={fillMessage(preview.subject, values)} t={t} />
             </p>
           ) : null}
           <p className="text-muted-foreground text-xs">
