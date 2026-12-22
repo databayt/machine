@@ -4,6 +4,7 @@ import type { Hold } from "./runner-types.ts"
 
 export const runnerCopy = {
   title: { en: "This computer sends school emails", ar: "هذا الجهاز يرسل رسائل المدارس" },
+  off: { en: "Off. Do the dry run first, then switch it on.", ar: "متوقف. نفّذ التجربة أولًا ثم شغّله." },
   lastRun: { en: "Last run", ar: "آخر تشغيل" },
   running: { en: "Running now, since", ar: "يعمل الآن، منذ" },
   never: { en: "No run yet.", ar: "لم يعمل بعد." },

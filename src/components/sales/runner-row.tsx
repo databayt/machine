@@ -41,7 +41,7 @@ export function RunnerRow({ lang }: { lang: Locale }) {
         <span>{t(runnerCopy.title)}</span>
         <Switch checked={value.on} busy={busy} onCheckedChange={set} aria-label={t(runnerCopy.title)} />
       </div>
-      {value.on ? <span className="text-muted-foreground text-xs">{status(value.last, isAr)}</span> : null}
+      <span className="text-muted-foreground text-xs">{value.on ? status(value.last, isAr) : t(runnerCopy.off)}</span>
       <ErrorLine error={error} />
     </div>
   )

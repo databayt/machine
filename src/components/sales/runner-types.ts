@@ -31,6 +31,6 @@ export type SalesRunner = {
  */
 allowed: boolean, 
 /**
- * The person has not switched it off.
+ * The person switched it on.
  */
 on: boolean, last: LastRun, };

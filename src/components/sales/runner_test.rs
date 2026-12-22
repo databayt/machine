@@ -114,15 +114,17 @@ fn the_last_run_and_the_switch_are_kept_apart() {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path().join("machine");
     assert_eq!(load(&d), LastRun::default());
-    assert!(switched_on(&d), "on until the person says otherwise");
+    assert!(!switched_on(&d), "off until the person says otherwise");
     set_switch(&d, false).unwrap();
+    assert!(!switched_on(&d), "switching off what was never on is no error");
+    set_switch(&d, true).unwrap();
     let run = LastRun { started_at: Some(1), ended_at: Some(2), exit: Some(0), timed_out: false, held: None };
     save(&d, &run);
     assert_eq!(load(&d), run);
-    assert!(!switched_on(&d), "keeping a run does not switch it back on");
+    assert!(switched_on(&d), "keeping a run does not switch it off");
     set_switch(&d, true).unwrap();
-    set_switch(&d, true).unwrap();
-    assert!(switched_on(&d));
+    set_switch(&d, false).unwrap();
+    assert!(!switched_on(&d));
     std::fs::write(d.join("sales-runner.json"), "{broken").unwrap();
     assert_eq!(load(&d), LastRun::default());
 }

@@ -20,7 +20,7 @@ pub(super) const FF_EVERY: Duration = Duration::from_mins(30);
 pub(super) const SAME_CODE: [&str; 3] = ["scripts/funnel", "src/lib/funnel", "src/components/sales-agent/funnel.json"];
 const CRM_URL: &str = "https://crm-api.databayt.org";
 const STATE_FILE: &str = "sales-runner.json";
-const OFF_FILE: &str = "sales-runner-off";
+const ON_FILE: &str = "sales-runner-on";
 
 /// Why a run was held back. The screen has its own words for each (`runner-config.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -86,7 +86,7 @@ pub(super) struct LastRun {
 pub(super) struct SalesRunner {
     /// A Windows computer whose person has the right.
     pub allowed: bool,
-    /// The person has not switched it off.
+    /// The person switched it on.
     pub on: bool,
     pub last: LastRun,
 }
@@ -193,17 +193,18 @@ pub(super) fn save(dir: &Path, last: &LastRun) {
     }
 }
 
-/// On unless the person switched it off. The choice is a file of its own, so a run writing its result cannot undo it.
+/// Off until the person switches it on: a computer that just got the right does its dry run first. The choice is a file of
+/// its own, so a run writing its result cannot undo it.
 pub(super) fn switched_on(dir: &Path) -> bool {
-    !dir.join(OFF_FILE).exists()
+    dir.join(ON_FILE).exists()
 }
 
 pub(super) fn set_switch(dir: &Path, on: bool) -> std::io::Result<()> {
-    if !on {
+    if on {
         fs::create_dir_all(dir)?;
-        return fs::write(dir.join(OFF_FILE), b"");
+        return fs::write(dir.join(ON_FILE), b"");
     }
-    match fs::remove_file(dir.join(OFF_FILE)) {
+    match fs::remove_file(dir.join(ON_FILE)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
         _ => Ok(()),
     }
