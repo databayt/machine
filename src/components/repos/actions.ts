@@ -2,7 +2,7 @@
 // machine app there are no clones, so reads return nothing and writes throw.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { OrgRepo, Reference } from "@/lib/contract"
+import type { OrgRepo, Reference, ReferenceProduct } from "@/lib/contract"
 
 import type { MoveBlock, RepoFailure, RepoMode, RepoRow, RootInfo, SweepReport, SyncEvent } from "./types"
 
@@ -21,12 +21,12 @@ export async function listRepos(org: OrgRepo[] = [], fetch = false): Promise<Rep
 
 /**
  * kun's org list, live: the repos this login may see and the outside repos we reference (an older kun
- * has none). Outside the machine app: both empty. Rejects when kun cannot be reached.
+ * has none). Outside the machine app: all empty. Rejects when kun cannot be reached.
  */
-export async function orgRepos(): Promise<{ repos: OrgRepo[]; references: Reference[] }> {
-  if (!isTauri()) return { repos: [], references: [] }
-  const got = await invoke<{ repos?: OrgRepo[]; references?: Reference[] }>("plugin:repos|org")
-  return { repos: got.repos ?? [], references: got.references ?? [] }
+export async function orgRepos(): Promise<{ repos: OrgRepo[]; references: Reference[]; products: ReferenceProduct[] }> {
+  if (!isTauri()) return { repos: [], references: [], products: [] }
+  const got = await invoke<{ repos?: OrgRepo[]; references?: Reference[]; products?: ReferenceProduct[] }>("plugin:repos|org")
+  return { repos: got.repos ?? [], references: got.references ?? [], products: got.products ?? [] }
 }
 
 function need() {

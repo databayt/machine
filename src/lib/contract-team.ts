@@ -26,11 +26,22 @@ export interface Reference {
   group?: string;
 }
 
+/** An outside product or model with its own page and no repo; a link only. */
+export interface ReferenceProduct {
+  name: string;
+  /** https. */
+  url: string;
+  note: { en: string; ar: string };
+  group?: string;
+}
+
 /** GET /api/machine/repos — the org repos this login's profile may see, and the outside repos we reference. */
 export interface ReposResponse {
   repos: OrgRepo[];
   /** Absent from an older kun: read it as none. */
   references?: Reference[];
+  /** Kept apart from `references`, whose rows are all "owner/name". Absent from an older kun. */
+  products?: ReferenceProduct[];
 }
 
 // ---- messages ------------------------------------------------------------------------------------

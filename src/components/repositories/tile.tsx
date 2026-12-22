@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckIcon } from "lucide-react"
+import { ArrowUpRightIcon, CheckIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -19,6 +19,8 @@ export interface RepoItem {
   private: boolean
   /** Not on this computer: the dimmed folder. */
   dimmed: boolean
+  /** A product: no repo, so a click opens `url` and nothing is picked. */
+  link?: boolean
 }
 
 /**
@@ -36,7 +38,8 @@ export function RepoTile({ item, on, onToggle }: { item: RepoItem; on: boolean; 
     >
       <button
         type="button"
-        aria-pressed={on}
+        aria-pressed={item.link ? undefined : on}
+        role={item.link ? "link" : undefined}
         onClick={onToggle}
         className={cn(
           "flex w-full min-w-0 flex-col items-center gap-1.5 rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-foreground/30",
@@ -53,7 +56,7 @@ export function RepoTile({ item, on, onToggle }: { item: RepoItem; on: boolean; 
         </span>
         {/* The name on one line and the owner under it (references), each cut with an ellipsis: an
             `owner/name` broken mid-word across two lines read as noise. The full key is the title. */}
-        <span dir="ltr" title={item.line ? `${item.key}: ${item.line}` : item.key} className="flex w-full flex-col items-center leading-tight">
+        <span dir="ltr" title={item.line ? `${item.link ? item.name : item.key}: ${item.line}` : item.key} className="flex w-full flex-col items-center leading-tight">
           <span className="w-full truncate text-center text-xs font-medium">{item.name}</span>
           {item.owner && (
             <span className="text-muted-foreground w-full truncate text-center text-[11px]">{item.owner.replace(/\/$/, "")}</span>
@@ -80,7 +83,8 @@ export function RepoRowItem({
     <li>
       <button
         type="button"
-        aria-pressed={on}
+        aria-pressed={item.link ? undefined : on}
+        role={item.link ? "link" : undefined}
         onClick={onToggle}
         className={cn(
           "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-start outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-foreground/30",
@@ -100,7 +104,11 @@ export function RepoRowItem({
         <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm" dir="auto">
           {item.line}
         </span>
-        <CheckIcon className={cn("size-4 shrink-0", on ? "opacity-100" : "opacity-0")} aria-hidden />
+        {item.link ? (
+          <ArrowUpRightIcon className="text-muted-foreground size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+        ) : (
+          <CheckIcon className={cn("size-4 shrink-0", on ? "opacity-100" : "opacity-0")} aria-hidden />
+        )}
       </button>
     </li>
   )

@@ -645,12 +645,15 @@ mod root_setting {
         assert_eq!(old.asked.lock().unwrap().as_slice(), ["/api/machine/repos"]);
         assert_eq!(got["repos"][0]["name"], "hogwarts");
         assert_eq!(got["references"], serde_json::json!([]));
+        assert_eq!(got["products"], serde_json::json!([]));
 
         let new = Canned {
-            body: r#"{"repos":[],"references":[{"repo":"shadcn-ui/ui","url":"u","note":{"en":"e","ar":"a"}}]}"#,
+            body: r#"{"repos":[],"references":[{"repo":"shadcn-ui/ui","url":"u","note":{"en":"e","ar":"a"}}],"products":[{"name":"p","url":"https://p.example","note":{"en":"e","ar":"a"},"group":"computer"}]}"#,
             asked: std::sync::Mutex::default(),
         };
-        assert_eq!(org_with(&new).await.unwrap()["references"][0]["repo"], "shadcn-ui/ui");
+        let got = org_with(&new).await.unwrap();
+        assert_eq!(got["references"][0]["repo"], "shadcn-ui/ui");
+        assert_eq!(got["products"][0]["name"], "p");
     }
 
     #[tokio::test]

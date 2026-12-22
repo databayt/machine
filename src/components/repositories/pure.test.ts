@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { fromRepo, withReferences } from "../chat/attach.ts"
+import { byGroup } from "./config.ts"
 import { parsePicked, togglePick, type PickedRepo } from "./pure.ts"
 
 const hog: PickedRepo = { key: "databayt/hogwarts", title: "databayt/hogwarts", url: "https://github.com/databayt/hogwarts", local: "/r/hogwarts" }
@@ -28,4 +29,10 @@ test("a picked repo becomes a reference: its address, and its folder when cloned
   const out = withReferences("hi", [hog, ui].map(fromRepo))
   assert.ok(out.startsWith("hi\n\nمراجع / References:\n- databayt/hogwarts — https://github.com/databayt/hogwarts (local: /r/hogwarts)\n"))
   assert.ok(out.endsWith("- shadcn-ui/ui — https://github.com/shadcn-ui/ui"))
+})
+
+test("a product stands on the same shelf as the repos, after them", () => {
+  const shelves = byGroup([{ group: "computer", repo: "a/b" }, { group: "agents", repo: "c/d" }, { group: "computer", name: "p" }])
+  assert.deepEqual(shelves.map((s) => s.items.length), [2, 1])
+  assert.deepEqual(shelves[0]?.items[1], { group: "computer", name: "p" })
 })

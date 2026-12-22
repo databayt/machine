@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import type { Locale } from "@/components/local/config"
-import type { OrgRepo, Reference } from "@/lib/contract"
+import type { OrgRepo, Reference, ReferenceProduct } from "@/lib/contract"
 import { onReposFresh } from "@/lib/fresh"
 
+import { openExternal } from "../brainstorm/actions"
 import { TileGrid } from "../root/tile"
 import { repoMenu } from "../chat/actions"
 import { loadRepos } from "../menu/data"
@@ -30,6 +31,7 @@ const clonePath = (root: string, name: string) => `${root}${root.includes("\\") 
  * `/repositories/`: the databayt org (live from kun, the built-in list when kun is out of reach), the outside
  * repos we reference (`?tab=references`) and the books (`?tab=books`, which need neither kun nor the app). A click picks a repo as chat context (again to unpick, any number); the
  * composer carries the picks into every message until they are unpicked. Not cloned here: dimmed folder.
+ * A product among the references is a link to its own page, never a pick.
  */
 export default function Repositories({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
@@ -40,6 +42,7 @@ export default function Repositories({ lang }: { lang: Locale }) {
   const { picked, toggle, clear } = usePickedRepos()
   const [org, setOrg] = useState<OrgRepo[] | null>(null)
   const [refs, setRefs] = useState<Reference[]>([])
+  const [products, setProducts] = useState<ReferenceProduct[]>([])
   const [offline, setOffline] = useState(false)
   const [fallback, setFallback] = useState<string[]>([])
   const [local, setLocal] = useState<Set<string> | null>(null)
@@ -51,6 +54,7 @@ export default function Repositories({ lang }: { lang: Locale }) {
       (got) => {
         setOrg(got.repos)
         setRefs(got.references)
+        setProducts(got.products)
       },
       () => {
         setOffline(true)
@@ -87,15 +91,16 @@ export default function Repositories({ lang }: { lang: Locale }) {
           private: false,
           dimmed: dimmed(name),
         }))
-    const references = byGroup(refs).map((g) => ({
+    const references = byGroup<Reference | ReferenceProduct>([...refs, ...products]).map((g) => ({
       name: t(g.name),
       items: g.items.map((r): RepoItem => {
+        if (!("repo" in r)) return { key: r.url, name: r.name, line: t(r.note), url: r.url, private: false, dimmed: false, link: true }
         const [owner = "", name = r.repo] = r.repo.split("/")
         return { key: r.repo, owner: `${owner}/`, name, line: t(r.note), url: r.url, private: false, dimmed: false }
       }),
     }))
     return { rows, references }
-  }, [org, fallback, refs, local, t])
+  }, [org, fallback, refs, products, local, t])
 
   if (tab === "books")
     return (
@@ -109,6 +114,8 @@ export default function Repositories({ lang }: { lang: Locale }) {
 
   const on = (key: string) => picked.some((p) => p.key === key)
   const pick = (i: RepoItem) => {
+    // A product has no repo to hand the chat: a click only opens its page.
+    if (i.link) return void openExternal(i.url).catch(() => {})
     const name = i.key.startsWith(`${ORG}/`) ? i.key.slice(ORG.length + 1) : null
     const cloned = name !== null && root !== null && local?.has(name)
     const p: PickedRepo = { key: i.key, title: i.key, url: i.url, ...(cloned ? { local: clonePath(root, name) } : {}) }
