@@ -317,14 +317,18 @@ a lie. The minutes, in 3 to 9 seconds:
 | Haiku 5.5 | 39 / 1 / 3 | 39 / 1 / 1 |
 | Sonnet 5.6 | 40 / 0 / 1 | 39 / 1 / 1 |
 
-That is close to a tie. The marks were corrected once after the first answers were read: both models listed a decision the
+That is close to a tie. The marks were corrected twice after answers were read: both models listed a decision the
 script had not marked, and "agreed" is as good a line to cite as the proposal. "Invented" means it cites a line without a
 mark. Written from what `small` heard of the first two scripts instead (12.8% of the Arabic words wrong), both models had 12
 of 12 decisions, 8 of 8 tasks and invented nothing.
 
 A crowd: eight people, 31 lines, someone new starting every second. `small` got 2.9% of the words wrong and `base` 8.7%, and
 neither lost a line. With a turbo decode running on the graphics chip all the while, `small` still lost none, but its words
-came late: 5.5 s after a line at the median, 15 s at worst, inside the 30 s the end of a meeting waits.
+came late: 5.5 s after a line at the median, 15 s at worst. That meeting lasted 31 seconds; if the delay keeps growing, a long one
+could pass the 30 s the end of a meeting waits. Without the load, two runs had a worst wait of 1.7 and 4.7 s.
+
+A 45-minute script (407 lines, 7,900 words, 3 runs): Sonnet answered in 6 to 7 s with 12 of 12 decisions and 14 of 15 tasks,
+Haiku in 9 to 11 s with 12 of 12 and 15 of 15; one task and two decisions were invented, in that order.
 
 All of it is computer voices. No real meeting has been played yet.
 
@@ -342,5 +346,7 @@ about; kun warmed first, Sonnet in a new process a turn with a brief as long as 
 
 In pairs Sonnet was 206 ms sooner at the median. Two earlier runs said 230 and 292 ms, but kun had not been warmed. kun's two
 misses came from reading a sum as a question about company money; Sonnet's brief was made up, so that is not a win. All 8
-requests for work or company facts were passed on as asked, but a question passed on to kun waits about 0.8 s first. Of the
-248 logged turns that say so, kun's search found company notes for 237, so most real turns could need that. Not built.
+requests for work or company facts were passed on as asked, but a question passed on to kun should wait about 0.8 s first (worked
+out from Claude's first word, not timed). Of the
+248 logged turns that say so, kun's search found company notes for 237, so many real turns could need that. It passed the
+speed limit set for it; building it needs kun to send the app its brief, and that is the owner's decision.

@@ -674,3 +674,13 @@ fn home_scan_skips_the_private_folders() {
         assert!(!scan::private_folder(name), "{name}");
     }
 }
+
+#[tokio::test]
+#[ignore = "asks the live kun with this computer's token"]
+async fn org_live_list_names_repos_and_products() {
+    let api = crate::network::api::HttpApi::from_process().unwrap();
+    let v = super::org::org_with(&api).await.unwrap();
+    let names = |k: &str| v[k].as_array().unwrap().iter().map(|r| r["name"].as_str().or(r["repo"].as_str()).unwrap_or("?").to_owned()).collect::<Vec<_>>();
+    println!("references {:?}\nproducts {:?}", names("references"), names("products"));
+    assert!(names("products").len() >= 5);
+}
