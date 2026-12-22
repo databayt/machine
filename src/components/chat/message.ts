@@ -1,5 +1,6 @@
 // chat — one turn of the transcript. Pure types: no React, no IPC.
 import type { AskQuestion } from "./ask-pure.ts"
+import type { DoorState } from "../front/door-pure.ts"
 import type { Blocked } from "./blocked-pure.ts"
 import type { PlanView, SpecView } from "./block-pure.ts"
 import type { Remember } from "./remember-pure.ts"
@@ -73,6 +74,8 @@ export interface Message {
    * the person's turn and the reply.
    */
   front?: "answer" | "split"
+  /** The chat door wrote this turn: the goal and facts so far, and its question (front/door-pure.ts). */
+  door?: DoorState
   /** A chat command (`/model`, `/status`…) or its reply: written locally, no model ran, so it never makes the next message less than the first. Always with `local` and `front`. */
   command?: boolean
   /** On a user turn: the folders it tagged or attached (absolute). Kept so a retry or an edited resend opens them again. */

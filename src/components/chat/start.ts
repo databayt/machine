@@ -83,7 +83,7 @@ export class Starter {
       if (epoch !== this.epoch) return
       const filled = got.filled
       let shown: IntentQuestion[] = []
-      const ask = await d.askFirst()
+      const ask = !req.quiet && (await d.askFirst())
       if (epoch !== this.epoch) return
       if (ask) {
         const q = await d.questions({

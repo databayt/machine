@@ -120,15 +120,15 @@ export function AgentMessage({
       )}
       {m.front === "split" && !privChat && !m.streaming && messages[i - 1]?.text && (
         <SplitPlanCard
-          ask={messages[i - 1]!.text}
+          ask={m.door?.ask ?? messages[i - 1]!.text}
           repo={ctx.repo || null}
           lang={lang}
           onCancel={() => {
-            // Nothing ran: both turns go and the words return to the box (above anything typed since). Sent again as they are, they run as a normal chat.
-            const words = messages[i - 1]!.text.trim();
+            // Nothing ran: both turns (or the whole talk at the door) go and the words return to the box (above anything typed since). Sent again as they are, they run as a normal chat.
+            const words = (m.door?.ask ?? messages[i - 1]!.text).trim();
             const typedSince = draft.current.trim();
             frontSkip.current = words;
-            setMessages((all) => all.filter((_, n) => n !== i && n !== i - 1));
+            setMessages((all) => all.filter((x, n) => (m.door ? !!x.command || !!x.result : n !== i && n !== i - 1)));
             setFill({ text: typedSince && typedSince !== words ? `${words}\n\n${typedSince}` : words, focus: true, n: ++fillN.current });
           }}
         />

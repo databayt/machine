@@ -32,6 +32,7 @@ import { chatRoute } from "./chat-route";
 import { chatStage } from "./chat-stage";
 import { chatBus } from "./chat-bus";
 import { chatCommand } from "./chat-command";
+import { chatDoor } from "./chat-door";
 import { chatSubmit } from "./chat-submit";
 import { chatStart } from "./chat-start";
 import { chatPanels } from "./chat-panels";
@@ -69,7 +70,8 @@ export default function ChatContent(props: ChatProps) {
   const s17 = grow(s16, chatStage(s16));
   const s18 = grow(s17, chatBus(s17));
   const s19 = grow(s18, chatCommand(s18));
-  const s20 = grow(s19, chatSubmit(s19));
+  const s19d = grow(s19, chatDoor(s19));
+  const s20 = grow(s19d, chatSubmit(s19d));
   const s21 = grow(s20, chatStart(s20));
   const s22 = grow(s21, chatPanels(s21));
   const s = s22;
@@ -174,6 +176,8 @@ export default function ChatContent(props: ChatProps) {
           openQuestions={s.openQuestions}
           retry={s.retry}
           sendOn={s.sendOn}
+          atDoor={s.atDoor}
+          doorStart={s.doorStart}
           busy={s.busy}
           messages={s.messages}
           lastTurn={s.lastTurn}

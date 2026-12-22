@@ -6,22 +6,28 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { localInstall, localPause, localRemove, localStatus } from "../ondevice/actions"
 import type { LocalStatus } from "../ondevice/types"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings } from "../settings/types"
-import { CHOICES, buttonLabel, labelOf, noteOf, shownFor, title, type Action } from "./row-pure"
+import { CHOICES, buttonLabel, doorLabel, doorNote, doorShown, labelOf, noteOf, shownFor, title, type Action } from "./row-pure"
 
 export function FrontRow({ isAr }: { isAr: boolean }) {
   const [mode, setMode] = useState<Settings["front"] | null>(null)
   const [status, setStatus] = useState<LocalStatus | null>(null)
+  const [door, setDoor] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     loadSettings()
-      .then((s) => s && setMode(s.front ?? "haiku"))
+      .then((s) => {
+        if (!s) return
+        setMode(s.front ?? "haiku")
+        setDoor(s.door === true)
+      })
       .catch(() => setMode(null))
   }, [])
 
@@ -47,6 +53,18 @@ export function FrontRow({ isAr }: { isAr: boolean }) {
       if (fresh) setMode((await saveSettings({ ...fresh, front: next })).front)
     } catch {
       // the choice keeps its value: nothing was saved
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleDoor(on: boolean) {
+    setBusy(true)
+    try {
+      const fresh = await loadSettings()
+      if (fresh) setDoor((await saveSettings({ ...fresh, door: on })).door)
+    } catch {
+      // the switch keeps its value: nothing was saved
     } finally {
       setBusy(false)
     }
@@ -81,6 +99,15 @@ export function FrontRow({ isAr }: { isAr: boolean }) {
           </button>
         ))}
       </div>
+      {doorShown(mode) && (
+        <label className="flex items-center justify-between gap-4 pt-1">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{isAr ? doorLabel.ar : doorLabel.en}</span>
+            <span className="block text-xs text-muted-foreground">{isAr ? doorNote.ar : doorNote.en}</span>
+          </span>
+          <Switch checked={door} disabled={busy} onCheckedChange={(on) => void toggleDoor(on)} />
+        </label>
+      )}
       {shown.line && (
         <div className="space-y-1.5">
           <p dir="auto" className="text-xs text-muted-foreground">

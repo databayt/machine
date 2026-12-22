@@ -32,6 +32,8 @@ export interface StartReq {
   dirs?: string[]
   source?: GateSource
   picks?: IntentPick[]
+  /** The door has asked already: the formula asks nothing more. */
+  quiet?: boolean
   /** The person's own words (the awareness line reads them; a filled formula is never read for them). */
   words?: string
   /** The fill failed: a typed message sends the person's own words, a tap puts the option's text in the box, the gear does nothing. */
@@ -154,10 +156,11 @@ export function gateFor(req: Pick<StartReq, "from" | "source" | "picks">, o: { t
   return { source: req.source ?? ("typed" as GateSource), mode: "record" as const, picks: req.picks ?? [] }
 }
 
-/** The two settings the chat reads: a field missing from an older file reads as on. */
-export const flagsFrom = (s: { askFirst?: boolean; aware?: boolean } | null | undefined): { askFirst: boolean; aware: boolean } => ({
+/** The settings the chat reads: a field missing from an older file reads as on, except the door, which is off until it is switched on. */
+export const flagsFrom = (s: { askFirst?: boolean; aware?: boolean; door?: boolean } | null | undefined): { askFirst: boolean; aware: boolean; door: boolean } => ({
   askFirst: s?.askFirst !== false,
   aware: s?.aware !== false,
+  door: s?.door === true,
 })
 
 /** Whether Rust will run in this repo: it is cloned here and the profile lists it (or has engine access). Else a discussion runs with no repo: a refused repo would end it in an error. */

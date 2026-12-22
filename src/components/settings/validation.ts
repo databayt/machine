@@ -37,6 +37,8 @@ export const settingsSchema = z.object({
   aware: z.boolean(),
   askFirst: z.boolean(),
   autoStart: z.boolean(),
+  // The chat door (settings/types.rs `door`): off until it is switched on.
+  door: z.boolean(),
   // The 2B downloads by itself on app start (settings/mod.rs `local_auto`); Download and Remove change it in Rust.
   local_auto: z.boolean(),
   // The model and effort per intent lane (settings/lane_models.rs); edited on the Model page and in the Docs' chat network.

@@ -18,14 +18,16 @@ import { splitReferences } from "./attach";
 import { stationFocus } from "./focus";
 import { stopLine } from "./chat-local";
 import { usableMatch } from "./options";
-import type { Bag19 } from "./chat-bag";
+import type { Bag19d } from "./chat-bag";
 
+type Picks = Bag19d["hintState"]["current"]["picks"];
 const LONG_STOP = { private: extras.stopPrivate, repo: extras.stopRepo, long: extras.stopLong, empty: extras.stopEmpty };
 
-export function chatSubmit(s: Bag19) {
+export function chatSubmit(s: Bag19d) {
   const {
     chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
     stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue, task, chatRepo,
+    doorTakes, doorTalk, atDoor, doorAnswer, doorClose,
   } = s;
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
@@ -84,7 +86,13 @@ export function chatSubmit(s: Bag19) {
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
-    if (!busy && !opensWithSlash(text) && messages.every((m) => m.command) && !stationRef.current) {
+    // The door talks first; what it passes on takes the way below.
+    if (doorTakes(text, source, dirs)) return void doorTalk(text, picks, () => void onward(text, source, dirs, picks));
+    return onward(text, source, dirs, picks);
+  };
+  /** The formula the words match, else the gate and the agent. */
+  const onward = async (text: string, source: GateSource, dirs: string[], picks: Picks) => {
+    if (!busy && !opensWithSlash(text) && messages.every((m) => m.command || m.door || (m.local && m.front === "answer")) && !stationRef.current) {
       const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
         const sp = splitReferences(text);
@@ -119,9 +127,9 @@ export function chatSubmit(s: Bag19) {
   /** The route the wizard's reply runs on: the turn that asked (the plan route), so the session carries on. */
   const asking = lastTurn?.route ?? chosen?.id ?? null;
   /** Submit: the answers go back into the same session at once. */
-  const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
-  /** Cancel / Esc: the run is told to go on with sensible defaults. */
-  const declineWizard = () => void send(DECLINED_MESSAGE, undefined, asking, { declined: true });
+  const answerWizard = (items: Answered[]) => (atDoor ? doorAnswer(items) : void send(answersMessage(items), undefined, asking, { answers: items }));
+  /** Cancel / Esc: the run is told to go on with sensible defaults; at the door the question only closes. */
+  const declineWizard = () => (atDoor ? doorClose() : void send(DECLINED_MESSAGE, undefined, asking, { declined: true }));
   return {
     privateStopFor, canSend, sendRefine, submitText, afterSubmit, askSummary, openQuestions, asking, answerWizard,
     declineWizard,

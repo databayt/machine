@@ -113,6 +113,10 @@ askFirst: boolean,
  */
 autoStart: boolean, 
 /**
+ * The chat door: a new chat talks a request over (a guess, three questions at most) before the work starts. Missing in older files, which read as off.
+ */
+door: boolean, 
+/**
  * The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
  */
 lane_models: { [key in string]: LaneModel }, };

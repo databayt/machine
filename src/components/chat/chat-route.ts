@@ -26,7 +26,7 @@ export function chatRoute(s: Bag15) {
     setFiling, working, setMessages, setRouteId, gear, filmRef, editAt, router, lang, busy,
   } = s;
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
-  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = [], route?: string | null): Promise<void> | void => {
+  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = [], route?: string | null, over?: { base: Message[]; card?: { sentence: string } }): Promise<void> | void => {
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
@@ -34,7 +34,7 @@ export function chatRoute(s: Bag15) {
     // Edit: the turn being edited and its answer give way; the run starts from what came before.
     const at = editAt.current;
     editAt.current = null;
-    const base = at !== null && messages[at]?.role === "user" ? cutBefore(messages, at) : undefined;
+    const base = at !== null && messages[at]?.role === "user" ? cutBefore(messages, at) : over?.base;
     const fresh = isFresh(base ?? messages, session) && !stationRef.current;
     // A `/skill` goes to Claude exactly as typed: the gate corrects and rewrites, so it stays out.
     const gate = task || stageChat.current || order || opensWithSlash(text) ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
@@ -65,7 +65,7 @@ export function chatRoute(s: Bag15) {
         if (r !== "ok") say(text.trim(), carryLine(r, isAr));
       });
     }
-    const done = send(order ? orderMessage(text, order.id) : text, base, route ?? chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
+    const done = send(order ? orderMessage(text, order.id) : text, base, route ?? chosen?.id ?? null, over?.card ? { card: over.card } : undefined, { ...(gate ? { gate } : {}), dirs });
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;

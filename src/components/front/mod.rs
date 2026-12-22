@@ -13,6 +13,7 @@
 mod lane;
 mod report;
 pub mod stage;
+mod talk;
 
 pub use report::{REPORT_CLASSES, Report, report_of};
 
@@ -279,7 +280,7 @@ pub(crate) fn live() -> Option<(HttpApi, FrontMode)> {
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("front").invoke_handler(tauri::generate_handler![front_call]).build()
+    Builder::new("front").invoke_handler(tauri::generate_handler![front_call, talk::front_talk]).build()
 }
 
 #[cfg(test)]

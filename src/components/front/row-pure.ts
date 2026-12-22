@@ -37,6 +37,14 @@ const note: Record<FrontMode, Pair> = {
 }
 export const noteOf = (m: FrontMode, isAr: boolean): string => pick(note[m], isAr)
 
+/** The chat door's switch (machine#311), under the choice: shown only while a new chat's words may go to Haiku. */
+export const doorLabel: Pair = { en: "Talk it over first", ar: "ناقش الطلب أولا" }
+export const doorNote: Pair = {
+  en: "A new chat answers at once and asks up to three short questions before the work starts.",
+  ar: "ترد المحادثة الجديدة فورا وتسأل ثلاثة أسئلة قصيرة على الأكثر قبل بدء العمل.",
+}
+export const doorShown = (m: FrontMode): boolean => m === "haiku" || m === "both"
+
 /** The model's size as people say it. */
 export const SIZE: Pair = { en: "about 1.6 GB", ar: "نحو ١٫٦ جيجابايت" }
 

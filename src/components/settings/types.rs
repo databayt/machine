@@ -62,6 +62,8 @@ pub struct Settings {
     /// The New tab starts by itself when it has everything (it only counts while `askFirst` is on). Missing in older files, which read as on.
     #[serde(rename = "autoStart")]
     pub auto_start: bool,
+    /// The chat door: a new chat talks a request over (a guess, three questions at most) before the work starts. Missing in older files, which read as off.
+    pub door: bool,
     /// The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
     #[serde(deserialize_with = "known_lane_models")]
     pub lane_models: LaneModels,
@@ -207,6 +209,7 @@ impl Default for Settings {
             aware: true,
             ask_first: true,
             auto_start: true,
+            door: false,
             lane_models: LaneModels::new(),
         }
     }

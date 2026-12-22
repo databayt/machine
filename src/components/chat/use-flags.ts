@@ -1,6 +1,6 @@
 "use client"
 
-// chat — the two settings the chat reads by itself: the questions before a run, and the company context of a new chat.
+// chat — the settings the chat reads by itself: the questions before a run, the company context of a new chat, and the door.
 import { type MutableRefObject, useEffect, useRef } from "react"
 
 import { loadSettings } from "../settings/actions"
@@ -9,13 +9,15 @@ import { flagsFrom } from "./start-pure"
 export interface Flags {
   askFirst: boolean
   aware: boolean
+  /** The chat door (front/talk.rs). */
+  door: boolean
 }
 
-/** The two settings the chat reads: `askFirst` fresh at each start (true when it cannot be read), `aware` kept fresh when the window comes back. */
+/** `askFirst` is read fresh at each start (true when it cannot be read); the others are kept fresh when the window comes back. */
 export function useFlags(inApp: boolean): { flags: MutableRefObject<Flags>; readAskFirst: () => Promise<boolean> } {
-  const flags = useRef<Flags>({ askFirst: true, aware: true })
+  const flags = useRef<Flags>({ askFirst: true, aware: true, door: false })
   const read = async () => {
-    const s = (await loadSettings()) as unknown as { askFirst?: boolean; aware?: boolean } | null
+    const s = (await loadSettings()) as unknown as { askFirst?: boolean; aware?: boolean; door?: boolean } | null
     if (s) flags.current = flagsFrom(s)
     return s
   }

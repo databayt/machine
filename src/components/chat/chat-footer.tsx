@@ -18,10 +18,10 @@ import type { Bag } from "./chat-bag";
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
   composerBase, suggested, keepEnd, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
-  retry, sendOn, busy, ctx, pinned, setPinned, sessionDept,
+  retry, sendOn, busy, atDoor, doorStart, ctx, pinned, setPinned, sessionDept,
 }: Pick<
   Bag,
-  | "retry" | "sendOn" | "busy" | "ctx" | "pinned" | "setPinned" | "sessionDept"
+  | "atDoor" | "doorStart" | "retry" | "sendOn" | "busy" | "ctx" | "pinned" | "setPinned" | "sessionDept"
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
   | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "longAsk" | "contextLine" | "task"
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
@@ -62,7 +62,7 @@ export function ChatFooter({
       )}
       {openQuestions && (
         <div className="pb-1 max-sm:-mx-2">
-          <Wizard key={`${messages.length}.${lastTurn?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
+          <Wizard key={`${messages.length}.${lastTurn?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} onSkip={atDoor ? doorStart : undefined} skipLabel={t(copy.doorStart)} />
         </div>
       )}
       {blocked && (

@@ -405,6 +405,13 @@ test("while a start is held, `starting` is true (a typed send waits, its words s
   assert.equal(r.starter.starting, false)
 })
 
+test("a request the door talked over is asked nothing more", async () => {
+  const r = rig()
+  await r.starter.start({ ...REQ, set: {}, quiet: true })
+  assert.equal(r.starter.view.phase, "idle")
+  assert.equal(r.runs.length, 1)
+})
+
 test("a refused department is a failed fill: nothing is filled, the fallback runs", async () => {
   const r = rig()
   r.deps.fill = async () => {
@@ -417,9 +424,10 @@ test("a refused department is a failed fill: nothing is filled, the fallback run
 })
 
 test("the settings flags: a field missing from an older file reads as on, false reads off, nothing readable is off", () => {
-  assert.deepEqual(flagsFrom({}), { askFirst: true, aware: true })
-  assert.deepEqual(flagsFrom({ askFirst: false, aware: false }), { askFirst: false, aware: false })
-  assert.deepEqual(flagsFrom(null), { askFirst: true, aware: true })
+  assert.deepEqual(flagsFrom({}), { askFirst: true, aware: true, door: false })
+  assert.deepEqual(flagsFrom({ askFirst: false, aware: false }), { askFirst: false, aware: false, door: false })
+  assert.equal(flagsFrom({ door: true }).door, true)
+  assert.deepEqual(flagsFrom(null), { askFirst: true, aware: true, door: false })
 })
 
 test("once the run is busy, `starting` is false: the chat's own rules for a busy run apply", async () => {

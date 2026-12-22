@@ -23,6 +23,7 @@ export function Wizard({
   initial,
   submitLabel,
   onSkip,
+  skipLabel,
   onBack,
 }: {
   questions: readonly AskQuestion[]
@@ -36,6 +37,8 @@ export function Wizard({
   submitLabel?: string
   /** Skip: the request runs as it is. Shown only when given. */
   onSkip?: () => void
+  /** What Skip reads ("Just start" at the door). */
+  skipLabel?: string
   /** Back to settings (a request from the gear). Shown only when given. */
   onBack?: () => void
 }) {
@@ -161,7 +164,7 @@ export function Wizard({
         )}
         {onSkip && (
           <button type="button" onClick={onSkip} className="h-[42px] rounded-full px-4 text-[15px] text-[color:var(--ask-muted)] hover:text-[color:var(--ask-ink)]">
-            {t(copy.startSkip)}
+            {skipLabel ?? t(copy.startSkip)}
           </button>
         )}
         <button
