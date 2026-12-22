@@ -2,8 +2,9 @@
 
 // chat — sends the messages of a rehearsal one after the other, as a person would (a developer's build with KUN_REHEARSE; nothing else)
 import { useEffect, useRef } from "react";
-import { type Step, isOver, outcomeOf, stepsOf } from "./rehearsal-pure";
+import { type Step, isDone, isOver, outcomeOf, stepsOf } from "./rehearsal-pure";
 import { rehearsal, rehearsed } from "./actions";
+import { pressable } from "./rehearsal-press";
 import { setChatPick } from "./target-pure";
 import { useDepartment } from "../menu/use-department";
 import type { Message } from "./message";
@@ -49,18 +50,35 @@ export function Rehearsal(props: Now) {
       const from = now.current.messages.length;
       const t0 = Date.now();
       let first: number | null = null;
+      const left = [...(step.press ?? [])];
+      const pressed: { name: string; ms: number }[] = [];
+      let quietFrom = t0;
+      let ended = t0;
       now.current.submit(step.text, step.source ?? "typed");
       const over = await until(() => {
         const last = now.current.messages[now.current.messages.length - 1];
         if (first === null && now.current.messages.length > from && last?.role === "assistant" && last.text) first = Date.now() - t0;
-        return isOver(now.current.messages, from, now.current.busy);
+        const name = left[0];
+        const button = name && Date.now() - quietFrom > 400 ? pressable(name) : null;
+        if (name && button) {
+          button.click();
+          left.shift();
+          quietFrom = Date.now();
+          pressed.push({ name, ms: quietFrom - t0 });
+        }
+        const over = isOver(now.current.messages, from, now.current.busy);
+        if (!over) {
+          ended = Date.now();
+          quietFrom = Math.max(quietFrom, ended - 500);
+        }
+        return isDone(over, left.length, Date.now() - quietFrom);
       }, (step.limit ?? 240) * 1000);
-      const all = Date.now() - t0;
+      const all = (over ? ended : Date.now()) - t0;
       if (!over) {
         now.current.stop();
         await until(() => !now.current.busy, 15000);
       }
-      await rehearsed(outcomeOf(step, now.current.messages, from, { first, all, cut: !over }));
+      await rehearsed(outcomeOf(step, now.current.messages, from, { first, all, cut: !over, pressed, missed: left }));
     };
     void (async () => {
       const steps = stepsOf(await rehearsal());
