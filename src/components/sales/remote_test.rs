@@ -60,7 +60,8 @@ fn remote_only_without_the_data_folder() {
     let dir = tempfile::tempdir().unwrap();
     assert!(is_remote(dir.path()));
     std::fs::create_dir_all(dir.path().join("scripts/crm/.data")).unwrap();
-    assert!(!is_remote(dir.path()));
+    // Windows never holds the engine's data: a folder the outreach run made does not change that.
+    assert_eq!(is_remote(dir.path()), cfg!(windows));
 }
 
 #[test]
