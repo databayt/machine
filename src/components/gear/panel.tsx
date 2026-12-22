@@ -42,6 +42,7 @@ const MkanView = dynamic(() => import("../sales/mkan-view").then((m) => m.MkanVi
 const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.SalesJobs))
 const SalesJobSlides = dynamic(() => import("../sales/jobs-slides").then((m) => m.SalesJobSlides))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
+const TextbookPanel = dynamic(() => import("../textbook/content").then((m) => m.TextbookPanel))
 const IssuesTab = dynamic(() => import("../tasks/issues-view").then((m) => m.IssuesTab))
 export const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
@@ -220,6 +221,7 @@ export function GearPanel({
     const support = supportViewOfSource(x.source)
     if (support) return <SupportPanel view={support} lang={lang} onFormula={startSupport} />
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} sub={sel.sub} lang={lang} />
+    if (x.source === "textbook-books" || x.source === "textbook-waiting") return <TextbookPanel view={x.source === "textbook-books" ? "books" : "waiting"} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     const mkan = mkanFeedOfSource(x.source)
     if (mkan) return <MkanView feed={mkan} lang={lang} />

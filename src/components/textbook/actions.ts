@@ -1,0 +1,13 @@
+import { invoke, isTauri } from "@tauri-apps/api/core"
+
+import { type Line, parseLine } from "./pure"
+
+/** Every book, what waits and the loop's state; it throws the script's own reason when it cannot be read. */
+export async function loadLine(): Promise<Line | null> {
+  if (!isTauri()) return null
+  return parseLine(await invoke<unknown>("plugin:textbook|textbook_list"))
+}
+
+export type Act = "run" | "first" | "later" | "decide" | "pause" | "resume"
+export const act = (action: Act, id?: string, verdict?: "retry" | "same" | "different"): Promise<void> =>
+  invoke("plugin:textbook|textbook_act", { action, id: id ?? null, verdict: verdict ?? null })

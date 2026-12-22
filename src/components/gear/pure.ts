@@ -230,6 +230,9 @@ export const GEAR_SOURCES: readonly string[] = [
   "support-jobs",
   // Every department: its open issues, and the jobs its settings list (`sales-jobs` is the id Sales started with).
   "dept-issues",
+  // R&D > Curriculum: the textbook line (kun's textbook.mjs): every book with its stages, and what waits for a person.
+  "textbook-books",
+  "textbook-waiting",
   "team-jobs",
   "sales-jobs",
   "crm",

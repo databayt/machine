@@ -1,0 +1,28 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { booksOf, gradesOf, groupWaiting, parseLine } from "./pure.ts"
+
+const book = (id: string, over: object = {}) => ({ id, grade: id.split("-")[1], title: { ar: id }, stages: { source: true, edition: false }, next: "edition", ...over })
+const line = (over: object = {}) => parseLine({ stages: ["source", "edition"], books: [book("sd-g9-math"), book("sd-g12-art"), book("sd-g12-biology", { first: true })], waiting: [], ...over })!
+
+test("a reply that is not a list is refused, a broken row is dropped", () => {
+  assert.equal(parseLine({ books: "x" }), null)
+  assert.equal(parseLine(null), null)
+  assert.equal(line({ books: [book("sd-g1-art"), { grade: "g1" }, null] }).books.length, 1)
+})
+test("an older or newer kun still parses", () => {
+  const b = line().books[0]
+  assert.deepEqual([b.step.can, b.pages, b.agreement, b.person], [false, 0, null, null])
+  assert.equal(line().loop, null)
+})
+test("grades go from 12 down, a book put first leads its grade", () => {
+  const l = line()
+  assert.deepEqual(gradesOf(l.books), ["g12", "g9"])
+  assert.deepEqual(booksOf(l.books, "g12").map((b) => b.id), ["sd-g12-biology", "sd-g12-art"])
+})
+test("one row per book and kind, editions first, unknown books dropped", () => {
+  const l = line({ waiting: [{ kind: "lesson", id: "sd-g12-art", text: "a" }, { kind: "lesson", id: "sd-g12-art", text: "b" }, { kind: "edition", id: "sd-g9-math", text: "c" }, { kind: "lesson", id: "gone", text: "d" }] })
+  const rows = groupWaiting(l.waiting, l.books)
+  assert.deepEqual(rows.map((r) => [r.kind, r.book.id, r.texts.length]), [["edition", "sd-g9-math", 1], ["lesson", "sd-g12-art", 2]])
+})

@@ -1874,6 +1874,32 @@
         "when": null
       },
       {
+        "id": "books",
+        "label": {
+          "ar": "الكتب",
+          "en": "Books"
+        },
+        "source": "textbook-books",
+        "when": {
+          "subs": [
+            "curriculum"
+          ]
+        }
+      },
+      {
+        "id": "waiting",
+        "label": {
+          "ar": "بانتظارك",
+          "en": "Waiting"
+        },
+        "source": "textbook-waiting",
+        "when": {
+          "subs": [
+            "curriculum"
+          ]
+        }
+      },
+      {
         "groups": [
           {
             "current": "teardown",

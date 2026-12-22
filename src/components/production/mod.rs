@@ -51,7 +51,7 @@ pub use mirror_push::push as push_mirror;
 pub use network::{ToolReady, check_graph, parse_tools};
 pub use now::build as now_note;
 pub use plan::{check_plan, check_spec, lock_args, plan_path, spec_path};
-pub use produce::{json_of, list_args, status_args};
+pub use produce::{json_of, list_args, run_kun_script, status_args};
 pub use queue::{QueueRow, gate_rows, queue_rows};
 pub use ready::{ReadyRow, parse_readiness};
 pub use types::ProductionError;

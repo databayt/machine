@@ -77,7 +77,10 @@ pub(super) async fn run_produce_with(extra: Vec<String>, timeout: Duration, kun_
 }
 
 /// One of kun's own scripts (`<kun>/.claude/scripts/<name>`) with its arguments: the script must resolve under that folder.
-pub(super) async fn run_kun_script(name: &str, extra: Vec<String>, timeout: Duration) -> Result<String, ProductionError> {
+///
+/// # Errors
+/// When kun or node is not on this computer, the script is missing, it times out, or it prints nothing.
+pub async fn run_kun_script(name: &str, extra: Vec<String>, timeout: Duration) -> Result<String, ProductionError> {
     let kun = pack::kun_dir().map_err(|e| ProductionError::Run(e.to_string()))?;
     let home = dirs::home_dir().ok_or_else(|| ProductionError::Run("could not find the home folder".to_owned()))?;
     let mut argv = vec!["node".to_owned(), kun.join(".claude/scripts").join(name).display().to_string()];
