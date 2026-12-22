@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::types::{GabrielError, PlanOpened, PlanPreview, PlanStatus};
+use super::types::{GabrielError, PlanOpened, PlanPreview, PlanStatus, StepChange};
 
 // ── pure: parsing ───────────────────────────────────────────────────────────
 
@@ -54,6 +54,11 @@ pub(crate) fn parse_opened(stdout: &str) -> Result<PlanOpened, GabrielError> {
         url: field(&v, "url")?,
         steps: field(&v, "steps")?,
     })
+}
+
+/// A change's stdout. `ok:false` is an answer with its reason, not an `Err`.
+pub(crate) fn parse_change(stdout: &str) -> Result<StepChange, GabrielError> {
+    serde_json::from_value(last_json(stdout)?).map_err(|e| GabrielError::Parse(e.to_string()))
 }
 
 /// A status run's stdout.

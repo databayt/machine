@@ -121,6 +121,7 @@ export function AgentMessage({
       {m.front === "split" && !privChat && !m.streaming && messages[i - 1]?.text && (
         <SplitPlanCard
           ask={m.door?.ask ?? messages[i - 1]!.text}
+          facts={m.door?.facts}
           repo={ctx.repo || null}
           lang={lang}
           onCancel={() => {

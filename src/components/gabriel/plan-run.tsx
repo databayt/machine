@@ -1,9 +1,10 @@
 "use client"
 
 // Jibril's plan once its issues are open: the steps with where each stands, and the run that does them. Rust owns the run
-// (runner.rs), so this only asks where it is; the chat may be closed and opened again.
+// (runner.rs) and says every change of it, so nothing is asked twice; the chat may be closed and opened again.
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { onFresh } from "@/lib/fresh"
 import { tr } from "../chat/config"
 import { chatMode, modeStart, onChatMode } from "../chat/permission-mode"
 import { openExternal } from "../brainstorm/actions"
@@ -14,8 +15,8 @@ import { runCopy } from "./run-config"
 import { canRun, limitOf, type RunLimit, runLabel, runLine, stepState } from "./run-pure"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-/** The run's state is this computer's own memory: asking often costs nothing. */
-const ASK_MS = 2000
+/** Rust sends the run with every change: a step that starts or ends. */
+const RUN_EVENT = "gabriel://run"
 
 /** How far a run may go now: the chat's mode, else the one Settings starts a chat in. */
 const limitNow = async (): Promise<RunLimit> => limitOf(chatMode() ?? (await modeStart()).mode)
@@ -59,17 +60,22 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
   const running = run?.state === "running"
   useEffect(() => {
     let live = true
-    const ask = () => void gabrielRunState(parent).then((r) => live && r && setRun(r)).catch(() => {})
-    ask()
-    const timer = running ? setInterval(ask, ASK_MS) : null
+    // Listening first: what is read once below is older than anything the event brings after it.
+    let heard = false
+    const off = onFresh<PlanRun>(RUN_EVENT, (r) => {
+      if (!live || r.parent !== parent) return
+      heard = true
+      setRun(r)
+    })
+    void gabrielRunState(parent).then((r) => live && !heard && r && setRun(r)).catch(() => {})
     return () => {
       live = false
-      if (timer) clearInterval(timer)
+      off()
     }
-  }, [parent, running])
+  }, [parent])
 
   // GitHub is read again only when the run moved to another step or stopped.
-  const at = run && `${run.state} ${run.step?.ref ?? ""}`
+  const at = run && `${run.state} ${run.step?.ref ?? ""} ${run.steps.map((s) => s.ref).join(" ")}`
   const seen = useRef<string | null>(null)
   useEffect(() => {
     if (!at || seen.current === at) return
@@ -147,7 +153,8 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
         {opened.steps.map((s) => {
           const child = status?.children.find((c) => c.ref === s.ref)
           const state = stepState(s.ref, child?.state ?? null, run)
-          const lane = child?.lane ?? plan.steps.find((x) => x.n === s.n)?.lane
+          const planned = plan.steps.find((x) => x.n === s.n)
+          const lane = [child?.lane ?? planned?.lane, planned?.tool].filter(Boolean).join(" · ")
           return (
             <li key={s.n} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
               <span className="text-muted-foreground">{s.n}.</span>

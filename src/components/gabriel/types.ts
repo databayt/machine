@@ -83,7 +83,15 @@ order: Array<number>, errors: Array<string>, };
 /**
  * An accepted plan as it runs.
  */
-export type PlanRun = { parent: string, state: RunState, step: RunStep | null, 
+export type PlanRun = { parent: string, state: RunState, 
+/**
+ * The newest step: the one started last, or the one the state is about.
+ */
+step: RunStep | null, 
+/**
+ * The steps running now, two at most.
+ */
+steps: Array<RunStep>, 
 /**
  * What the acceptance of a held step still lacks.
  */
@@ -101,7 +109,15 @@ export type PlanStatus = { parent: string, closed: number, total: number, parent
 /**
  * One planned step as the preview shows it.
  */
-export type PlanStep = { n: number, title: string, acceptance: string, dept: string, sub: string | null, formula: string | null, lane: string, repo: string, 
+export type PlanStep = { n: number, title: string, acceptance: string, dept: string, sub: string | null, formula: string | null, 
+/**
+ * The tool the step uses, from its department's own table.
+ */
+tool: string | null, 
+/**
+ * Why it is not the tool that was asked for (a paid one that is not set up here).
+ */
+toolNote: string | null, lane: string, repo: string, 
 /**
  * The `n` of the steps this one waits for.
  */
@@ -120,3 +136,8 @@ export type RunState = "running" | "waiting" | "done" | "failed" | "held" | "nee
  * The step a run is on, or was last on.
  */
 export type RunStep = { ref: string, title: string, n: number, lane: string, };
+
+/**
+ * What became of "change step 3": the step's issue holds it, or why not (`running`, `closed`, `review`, `missing`, `private`, `github`).
+ */
+export type StepChange = { ok: boolean, reason: string | null, };

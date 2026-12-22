@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { canRun, limitOf, runLabel, runLine, stepState } from "./run-pure.ts"
 import type { PlanRun, RunState } from "./types.ts"
 
-const run = (state: RunState, more: Partial<PlanRun> = {}): PlanRun => ({ parent: "kun#9", state, step: { ref: "kun#1", title: "one", n: 1, lane: "build" }, missing: [], refs: [], reason: null, ...more })
+const run = (state: RunState, more: Partial<PlanRun> = {}): PlanRun => ({ parent: "kun#9", state, step: { ref: "kun#1", title: "one", n: 1, lane: "build" }, steps: state === "running" ? [{ ref: "kun#1", title: "one", n: 1, lane: "build" }] : [], missing: [], refs: [], reason: null, ...more })
 
 test("the chat's mode is the limit of a plan's run", () => {
   assert.equal(limitOf("plan"), "open")
@@ -37,4 +37,9 @@ test("the running step reads as running before GitHub says so, and a closed one 
   assert.equal(stepState("kun#1", "closed", run("running")), "closed")
   assert.equal(stepState("kun#1", "ready", run("failed")), "failed")
   assert.equal(stepState("kun#1", null, null), null)
+})
+
+test("two steps running side by side both read as running", () => {
+  const two = run("running", { steps: [1, 2].map((n) => ({ ref: `kun#${n}`, title: "t", n, lane: "build" })) })
+  assert.deepEqual(["kun#1", "kun#2", "kun#3"].map((r) => stepState(r, "ready", two)), ["running", "running", "ready"])
 })

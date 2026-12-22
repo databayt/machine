@@ -26,10 +26,11 @@ export function runLine(run: PlanRun, isAr: boolean): { text: string; detail: st
   return { text: t(runCopy.state[run.state]), detail: detail || null }
 }
 
-/** A step's state while the plan runs: what GitHub last said, with the run's own step ahead of it (GitHub is read less often). */
+/** A step's state while the plan runs: what GitHub last said, with the run's own steps ahead of it (GitHub is read less often). */
 export function stepState(ref: string, child: string | null, run: PlanRun | null): string | null {
-  if (run?.step?.ref !== ref || child === "closed") return child
-  if (run.state === "running") return "running"
+  if (child === "closed") return child
+  if (run?.state === "running" && run.steps.some((s) => s.ref === ref)) return "running"
+  if (run?.step?.ref !== ref) return child
   if (run.state === "failed" || run.state === "stopped") return run.state
   return child
 }

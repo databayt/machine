@@ -18,6 +18,12 @@ pub struct PlanStep {
     pub sub: Option<String>,
     #[serde(default)]
     pub formula: Option<String>,
+    /// The tool the step uses, from its department's own table.
+    #[serde(default)]
+    pub tool: Option<String>,
+    /// Why it is not the tool that was asked for (a paid one that is not set up here).
+    #[serde(default)]
+    pub tool_note: Option<String>,
     #[serde(default)]
     pub lane: String,
     #[serde(default)]
@@ -140,7 +146,10 @@ pub struct RunStep {
 pub struct PlanRun {
     pub parent: String,
     pub state: RunState,
+    /// The newest step: the one started last, or the one the state is about.
     pub step: Option<RunStep>,
+    /// The steps running now, two at most.
+    pub steps: Vec<RunStep>,
     /// What the acceptance of a held step still lacks.
     pub missing: Vec<String>,
     /// The steps the state is about (the ones only the owner can do, or that wait for a verdict).
@@ -148,9 +157,19 @@ pub struct PlanRun {
     pub reason: Option<String>,
 }
 
+/// What became of "change step 3": the step's issue holds it, or why not (`running`, `closed`, `review`, `missing`, `private`, `github`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct StepChange {
+    pub ok: bool,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
 impl PlanRun {
     pub(super) fn of(parent: &str, state: RunState) -> Self {
-        Self { parent: parent.to_owned(), state, step: None, missing: Vec::new(), refs: Vec::new(), reason: None }
+        Self { parent: parent.to_owned(), state, step: None, steps: Vec::new(), missing: Vec::new(), refs: Vec::new(), reason: None }
     }
 }
 

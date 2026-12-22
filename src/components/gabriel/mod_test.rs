@@ -241,3 +241,11 @@ mod front_split {
         assert_eq!((front.calls(), seen.len()), (0, 1));
     }
 }
+
+#[test]
+fn a_change_is_read_with_its_reason_and_its_words_are_never_a_flag() {
+    let said = super::parse::parse_change(r#"{"ok":false,"ref":"kun#3","reason":"running"}"#).unwrap();
+    assert_eq!((said.ok, said.reason.as_deref()), (false, Some("running")));
+    assert!(super::parse::parse_change(r#"{"ok":true,"ref":"kun#2","reason":null}"#).unwrap().ok);
+    assert_eq!(super::validation::change_args("kun#9", 3, "--dry"), ["plan", "change", "--json", "--", "kun#9", "3", "--dry"]);
+}

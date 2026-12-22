@@ -10,6 +10,8 @@ import { copy } from "./config";
 import { extras } from "./run-extras-config";
 import { fileRefine } from "../social/send-refine";
 import { getRefineTarget, routeRefine } from "../social/refine-target";
+import { planControl } from "../gabriel/control";
+import { controlOf } from "../gabriel/control-pure";
 import { opensWithSlash } from "./permission-pure";
 import { matchText } from "../pack/actions";
 import { readTarget } from "./target-pure";
@@ -68,6 +70,11 @@ export function chatSubmit(s: Bag19d) {
     if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
     if (cmd && !busy) editAt.current = null;
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
+    // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
+    const picks = hintState.current.picks;
+    // A plan runs (or ran): "how is it going?", "stop" and "change step 3" are answered from its own state, with no model.
+    const plan = controlOf(text) && !task ? await planControl(text, isAr) : null;
+    if (plan) return say(text.trim(), plan);
     // A draft is attached: this message is the change asked of Kun, never the agent's.
     const toKun = routeRefine(text, getRefineTarget(), ctx.dept);
     if (toKun.kind !== "agent" && !busy) return void sendRefine(text, toKun.kind === "refine" ? toKun.body : null);
@@ -81,8 +88,6 @@ export function chatSubmit(s: Bag19d) {
       if (no || !repo) return say(goal, t(LONG_STOP[no ?? "repo"]));
       return holdGoal({ goal, repo, dept: ctx.dept, left: !!refs });
     }
-    // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
-    const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);

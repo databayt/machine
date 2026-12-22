@@ -36,10 +36,13 @@ export function PlanCard({
   lang,
   onCancel,
   onPick,
+  facts,
 }: {
   ask: string
   repo: string | null
   lang: "en" | "ar"
+  /** What the chat door learned before the plan: shown above the steps, so what they rest on can be checked. */
+  facts?: readonly string[]
   onCancel?: () => void
   /** The ask is already an issue: a step is a button that hands itself over, and nothing can be opened (it would file the issue twice). */
   onPick?: (step: PlanStep) => void
@@ -119,6 +122,11 @@ export function PlanCard({
   const order = plan.order.length ? plan.order.map((i) => plan.steps[i]).filter(Boolean) : plan.steps
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {!!facts?.length && (
+        <p className="text-xs text-muted-foreground">
+          {t(copy.known)}: <bdi>{facts.join(isAr ? "، " : ", ")}</bdi>
+        </p>
+      )}
       <ol className="flex flex-col gap-2">
         {order.map((s) => (
           <li key={s.n} className="flex min-w-0 flex-col">
@@ -135,7 +143,9 @@ export function PlanCard({
               <bdi dir="ltr">
                 {s.dept}
                 {s.sub ? `/${s.sub}` : ""} · {s.lane}
+                {s.tool ? ` · ${s.tool}` : ""}
               </bdi>
+              {s.toolNote && <bdi>{s.toolNote}</bdi>}
               {s.deps.length > 0 && (
                 <span>
                   {t(copy.after)} {s.deps.join(", ")}

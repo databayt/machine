@@ -62,6 +62,11 @@ pub(crate) fn next_args(parent: &str) -> Vec<String> {
     ["plan", "next", "--json", "--", parent].map(String::from).to_vec()
 }
 
+/// The arguments after the script for `plan change`: the change is one argument after `--`, never a flag.
+pub(crate) fn change_args(parent: &str, n: u32, text: &str) -> Vec<String> {
+    ["plan", "change", "--json", "--", parent, &n.to_string(), text].map(String::from).to_vec()
+}
+
 /// The arguments after the script for `plan stop`: the step whose run was ended.
 pub(crate) fn stop_args(step: &str) -> Vec<String> {
     ["plan", "stop", "--json", "--", step].map(String::from).to_vec()

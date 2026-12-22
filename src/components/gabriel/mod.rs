@@ -4,7 +4,8 @@
 //! here), shows the preview, and opens issues only when the person presses Accept. Planning goes
 //! through three commands: `gabriel_plan` (a dry run, saved under `~/.kun/machine/plans/<id>.json`), `gabriel_open`
 //! (replays exactly the previewed steps with `--steps-file`, no second model call) and `gabriel_status`.
-//! `gabriel_run` then does the steps one after another (`runner.rs`), `gabriel_stop` ends it and `gabriel_run_state` says where it is.
+//! `gabriel_run` then does the steps (`runner.rs`, two side by side at most: `drive.rs`), `gabriel_stop` ends it, `gabriel_run_state` and
+//! `gabriel_runs` say where it is, and every change goes to the page as the event `gabriel://run`.
 //! The script runs as argv, never through a shell, with a timeout and `kill_on_drop`; parsing is pure.
 
 pub mod aware;
@@ -12,6 +13,7 @@ pub mod company;
 
 mod actions;
 mod config;
+mod drive;
 mod parse;
 mod plans;
 mod run;
@@ -19,7 +21,7 @@ mod runner;
 mod types;
 mod validation;
 
-pub use types::{ChildRow, GabrielError, OpenedStep, PlanOpened, PlanPreview, PlanRun, PlanStatus, PlanStep, RunState, RunStep};
+pub use types::{ChildRow, GabrielError, OpenedStep, PlanOpened, PlanPreview, PlanRun, PlanStatus, PlanStep, RunState, RunStep, StepChange};
 
 use tauri::{
     Runtime,

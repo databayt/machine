@@ -1,7 +1,7 @@
 // gabriel — the TS face of mod.rs (Tauri IPC): Jibril splits an ask into steps. Outside the app these say so.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { PlanOpened, PlanPreview, PlanRun, PlanStatus } from "./types"
+import type { PlanOpened, PlanPreview, PlanRun, PlanStatus, StepChange } from "./types"
 
 export type { ChildRow, OpenedStep, PlanOpened, PlanPreview, PlanRun, PlanStatus, PlanStep } from "./types"
 
@@ -41,4 +41,15 @@ export async function gabrielStop(parent: string): Promise<PlanRun | null> {
 export async function gabrielRunState(parent: string): Promise<PlanRun | null> {
   if (!isTauri()) return null
   return invoke<PlanRun | null>(`${P}gabriel_run_state`, { parent })
+}
+
+/** Every plan this app has run since it opened. */
+export async function gabrielRuns(): Promise<PlanRun[]> {
+  if (!isTauri()) return []
+  return invoke<PlanRun[]>(`${P}gabriel_runs`)
+}
+
+/** Writes a change into a step that has not started. */
+export async function gabrielChange(parent: string, n: number, text: string): Promise<StepChange> {
+  return invoke<StepChange>(`${P}gabriel_change`, { parent, n, text })
 }

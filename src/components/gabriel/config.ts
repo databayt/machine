@@ -2,6 +2,7 @@
 export const copy = {
   split: { en: "Split into steps", ar: "قسّمها إلى خطوات" },
   planning: { en: "Jibril is planning…", ar: "جبريل يخطّط…" },
+  known: { en: "Known", ar: "المعلوم" },
   after: { en: "after", ar: "بعد" },
   needsYes: { en: "needs your yes", ar: "تحتاج موافقتك" },
   opening: { en: "Opening…", ar: "جارٍ الفتح…" },
