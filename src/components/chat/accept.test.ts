@@ -96,3 +96,9 @@ test("filedQuery names what to look for on GitHub", async () => {
   assert.equal(filedQuery("issue", null, "\n## Draft the pilot proposal\nbody"), "Draft the pilot proposal")
   assert.equal(filedQuery(null, "f", "# t"), null)
 })
+
+test("what was agreed in the chat wins over the saved form, and a person may want no issue", () => {
+  const said = acceptMessage("film", "/p/x.json")
+  assert.match(said, /they win: add each such value with `--set k=v`/)
+  assert.match(said, /Unless the person asked for no issue/)
+})

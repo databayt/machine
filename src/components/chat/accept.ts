@@ -12,7 +12,7 @@ export const ACCEPT_FILM =
  * plan's film fields and the line is locked from the file in one go, then the film issue and the work orders follow.
  */
 export const acceptFilmPlan = (file: string): string =>
-  `The plan above is accepted: it is the prompt for the next phase. Create the production if it does not exist yet (\`produce init …\` from the plan's film fields), then lock the line: \`produce lock <ID> --all --plan ${file}\`. Then create its film issue: \`produce issue <ID> --create\`, and for each piece the plan gives to another person its work order: \`produce order <ID> <formula> --to <login> --create\`. Reply with the links, then stop at the next gate.`
+  `The plan above is accepted: it is the prompt for the next phase. Create the production if it does not exist yet (\`produce init …\` from the plan's film fields), then lock the line: \`produce lock <ID> --all --plan ${file}\`. That file keeps the settings of the form; where the plan above or the person says otherwise (audience, market, length, tools), they win: add each such value with \`--set k=v\`. Unless the person asked for no issue, create its film issue: \`produce issue <ID> --create\`, and for each piece the plan gives to another person its work order: \`produce order <ID> <formula> --to <login> --create\`. Reply with the links, then stop at the next gate.`
 
 /** A work order (`record: "issue"`): the request becomes one issue for one person. */
 export const ACCEPT_ISSUE =
