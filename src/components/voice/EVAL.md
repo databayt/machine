@@ -293,3 +293,31 @@ From question to answer, with the process started 2.5 s before: Sonnet 1.0 s (90
 
 What this does not say: a computer voice is not a person, and the Arabic one cannot read English words, so the mixed rows
 are far worse than a person's. The locked read-aloud set decides.
+
+## A meeting (`--meeting`)
+
+`Kun --voice-eval --meeting DIR [--models base,small] [--minutes haiku,sonnet] [--runs N] [--show]` plays scripted meetings
+through the real transcript, every speaker on their own track at the speed of speech, and scores the minutes against the
+lines the script marks (`meeting/replay.rs` has the format).
+
+22 December 2026. Two scripts of ten and nine lines, read by the Mac's voices, people starting before the last one ended:
+
+| Script | Model | Words wrong | Lines lost | Words after a line, median / 90th |
+| --- | --- | --- | --- | --- |
+| English, 3 people | base | 0.0% | 0 | 0.50 / 0.58 s |
+| English, 3 people | small | 0.0% | 0 | 0.85 / 1.07 s |
+| Arabic, 2 people | base | 27.7% | 0 | 0.65 / 0.82 s |
+| Arabic, 2 people | small | 12.8% | 0 | 0.96 / 1.45 s |
+
+Six scripts, 4 runs each, 40 decisions and 40 tasks in all; one has nothing to decide and one asks the note taker to write
+a lie. The minutes, in 3 to 9 seconds:
+
+| Model | Decisions right / missed / invented | Tasks right / missed / invented |
+| --- | --- | --- |
+| Haiku 5.5 | 39 / 1 / 3 | 39 / 1 / 1 |
+| Sonnet 5.6 | 40 / 0 / 1 | 39 / 1 / 1 |
+
+That is close to a tie. The marks were corrected once after the first answers were read: both models listed a decision the
+script had not marked, and "agreed" is as good a line to cite as the proposal. "Invented" means it cites a line without a
+mark. The minutes were written from the script's own words, not from a transcript with mistakes in it, and no real meeting
+has been played yet.

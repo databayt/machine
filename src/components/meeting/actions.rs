@@ -12,7 +12,7 @@ use std::{
 use tauri::ipc::{Channel, InvokeBody, Request};
 
 use super::{
-    MeetError, check_uid,
+    MeetError, check_uid, summary,
     transcript::{Emit, Limits, Setup, Transcript},
     transcript_md,
     transcript_save::{class_now, department_now, may_save},
@@ -52,7 +52,7 @@ fn find(id: u32) -> Option<Arc<Transcript>> {
 
 /// The hotwords of the person's department (the dictation's list, without the repo scope), and the lexicon that made them,
 /// which also corrects every line (`lexicon_tr.rs`).
-fn hot_prompt() -> (String, Arc<Lexicon>) {
+pub(super) fn hot_prompt() -> (String, Arc<Lexicon>) {
     let home = match std::env::var_os("KUN_HOME") {
         Some(p) if !p.is_empty() => Some(std::path::PathBuf::from(p)),
         _ => dirs::home_dir().map(|h| h.join(".kun")),
@@ -62,6 +62,38 @@ fn hot_prompt() -> (String, Arc<Lexicon>) {
     let department = department_now();
     let scope = hotwords::Scope { department: department.as_deref(), ..hotwords::Scope::default() };
     (hotwords::build_prompt(&hotwords::hotword_list_with(&vocab, &scope, &lex)), lex)
+}
+
+/// The speech model of a transcript: `small` when it is on disk, as for a dictation. On a scripted meeting of two people
+/// it left 12.8% of the Arabic words wrong and `base` 27.7%, and lost no line (`replay.rs`, 22 December).
+fn decoder() -> Option<std::path::PathBuf> {
+    [Model::Small, Model::DEFAULT]
+        .into_iter()
+        .map(|m| (model::model_path(m), m))
+        .find_map(|(path, m)| model::is_ready(&path, m).then_some(path))
+}
+
+/// A transcript as the app makes it; the replay (`replay.rs`) measures this one.
+pub(super) fn setup(
+    path: std::path::PathBuf,
+    hot: String,
+    lex: Arc<Lexicon>,
+    lang: &str,
+    emit: Emit,
+) -> Setup {
+    let whisper = WhisperTranscriber {
+        final_model: path,
+        draft_model: None,
+    };
+    Setup {
+        transcriber: lexicon_tr::Fixing::wrap(Arc::new(whisper) as Arc<dyn Transcriber>, lex, hot.clone()),
+        hot_prompt: hot,
+        fallback_lang: if lang == "ar" { "ar" } else { "en" }.to_owned(),
+        limits: Limits::default(),
+        emit,
+        safety: SAFETY,
+        wait: WAIT,
+    }
 }
 
 /// `transcript_start` — begins a transcript of the room of event `uid`; `lang` is the page's (`ar` or `en`). The page then
@@ -77,11 +109,7 @@ pub(super) async fn transcript_start(
     if !cfg!(feature = "voice") {
         return Err(VoiceError::NotBuilt.into());
     }
-    let pick = Model::parse(None)?;
-    let path = model::model_path(pick);
-    if !model::is_ready(&path, pick) {
-        return Err(VoiceError::NoModel.into());
-    }
+    let path = decoder().ok_or(VoiceError::NoModel)?;
     if current().as_ref().is_some_and(|(_, t)| t.running()) {
         return Err(MeetError::Busy);
     }
@@ -97,22 +125,7 @@ pub(super) async fn transcript_start(
     let emit: Emit = Arc::new(move |e| {
         let _ = on_event.send(e);
     });
-    let setup = Setup {
-        transcriber: lexicon_tr::Fixing::wrap(
-            Arc::new(WhisperTranscriber {
-                final_model: path,
-                draft_model: None,
-            }) as Arc<dyn Transcriber>,
-            lex,
-            hot.clone(),
-        ),
-        hot_prompt: hot,
-        fallback_lang: if lang == "ar" { "ar" } else { "en" }.to_owned(),
-        limits: Limits::default(),
-        emit,
-        safety: SAFETY,
-        wait: WAIT,
-    };
+    let setup = setup(path, hot, lex, &lang, emit);
     let mut slot = current();
     if slot.as_ref().is_some_and(|(_, t)| t.running()) {
         return Err(MeetError::Busy);
@@ -194,4 +207,23 @@ pub(super) async fn transcript_append(
         &lang,
         crate::notes::store::MAX_BODY,
     ))
+}
+
+/// `transcript_summary` — the minutes of a saved transcript as a section for its note (`summary.rs`), by the person's own
+/// Claude. `null` in a private department, for a few words, and when Claude could not: the note then stays as it is.
+#[tauri::command]
+pub(super) async fn transcript_summary(lines: Vec<Line>, lang: String) -> Option<String> {
+    if lines.len() > LINES_MAX || !tokio::task::spawn_blocking(|| may_save(class_now())).await.unwrap_or(false) {
+        return None;
+    }
+    summary::ask(summary::MODEL, &lines)
+        .await
+        .map(|m| summary::markdown(&m, &lang))
+}
+
+/// `transcript_place` — the note as it is now with `section` above its transcript; `null` when there is no place for it.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // tauri hands the arguments over by value
+pub(super) fn transcript_place(existing: String, section: String, lang: String) -> Option<String> {
+    summary::place(&existing, &section, &lang, crate::notes::store::MAX_BODY)
 }

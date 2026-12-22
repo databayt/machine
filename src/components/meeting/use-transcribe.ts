@@ -43,6 +43,9 @@ function outcomeNotice(o: SaveOutcome): Text | null {
   return null
 }
 
+const minutesNotice = (m: "writing" | "added" | "none"): Text => (m === "writing" ? copy.minutesWriting : m === "added" ? copy.minutesAdded : copy.transcriptSaved)
+const savedNotices: Text[] = [copy.transcriptSaved, copy.minutesWriting]
+
 const limitNotice = (why: StopWhy): Text => (why === "time" ? copy.limitTime : copy.limitSize)
 
 /** This person's transcript. `stop` and `silence` are stable and work after the page has gone: the save does not need the router. */
@@ -53,6 +56,7 @@ export function useTranscribe(room: Room | null, o: { uid: string; title: string
   const [mayNote, setMayNote] = useState<boolean | null>(null)
   const session = useRef<TranscribeSession | null>(null)
   const limit = useRef<StopWhy | null>(null)
+  const minutes = useRef<"writing" | "added" | "none">("none")
   const latest = useRef(o)
   latest.current = o
   // The page went (or was asked to stop) while the transcript was still starting: it stops as soon as it has started.
@@ -69,7 +73,7 @@ export function useTranscribe(room: Room | null, o: { uid: string; title: string
     session.current = null
     // A save that went wrong is what the person must hear; else the limit that ended it, else how the save went.
     const bad = out.kind === "failed" || out.kind === "private" || (out.kind === "saved" && out.kept < out.total)
-    setNotice(bad ? outcomeNotice(out) : limit.current ? limitNotice(limit.current) : outcomeNotice(out))
+    setNotice(bad ? outcomeNotice(out) : limit.current ? limitNotice(limit.current) : out.kind === "saved" ? minutesNotice(minutes.current) : outcomeNotice(out))
     limit.current = null
     setPhase("off")
     return out
@@ -81,6 +85,7 @@ export function useTranscribe(room: Room | null, o: { uid: string; title: string
     setLines([])
     setNotice(null)
     limit.current = null
+    minutes.current = "none"
     gone.current = false
     const { uid, title, lang } = latest.current
     TranscribeSession.begin(room, {
@@ -95,6 +100,11 @@ export function useTranscribe(room: Room | null, o: { uid: string; title: string
         },
         onSkipped: () => setNotice(copy.tooMany),
         onError: () => undefined,
+        // Only the plain "saved" gives way to this: a note that is full or a limit is what the person must read.
+        onMinutes: (m) => {
+          minutes.current = m
+          setNotice((n) => (n && savedNotices.includes(n) ? minutesNotice(m) : n))
+        },
       },
     }).then(
       (s) => {

@@ -39,3 +39,13 @@ export async function transcriptMaySave(): Promise<boolean> {
 export async function transcriptAppend(existing: string, lines: Line[], lang: string): Promise<Appended> {
   return invoke<Appended>("plugin:meeting|transcript_append", { existing, lines, lang })
 }
+
+/** The minutes of a saved transcript as a section for its note, by the person's own Claude; null when there are none. */
+export async function transcriptSummary(lines: Line[], lang: string): Promise<string | null> {
+  return invoke<string | null>("plugin:meeting|transcript_summary", { lines, lang })
+}
+
+/** The note's text with that section above its transcript; null when it has no place there. */
+export async function transcriptPlace(existing: string, section: string, lang: string): Promise<string | null> {
+  return invoke<string | null>("plugin:meeting|transcript_place", { existing, section, lang })
+}

@@ -39,6 +39,7 @@ use serde::Serialize;
 pub fn main(args: &[String]) -> Option<i32> {
     match args.split_first() {
         Some((first, rest)) if first == "--voice-eval" && rest.iter().any(|a| a == "--clean") => Some(clean::main(rest)),
+        Some((first, rest)) if first == "--voice-eval" && rest.iter().any(|a| a == "--meeting") => Some(crate::meeting::replay::main(rest)),
         _ => run::main(args),
     }
 }

@@ -16,6 +16,8 @@ use crate::{
 };
 
 mod actions;
+pub mod replay;
+mod summary;
 mod transcript;
 mod transcript_event;
 mod transcript_md;
@@ -150,7 +152,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             actions::transcript_end_track,
             actions::transcript_stop,
             actions::transcript_may_save,
-            actions::transcript_append
+            actions::transcript_append,
+            actions::transcript_summary,
+            actions::transcript_place
         ])
         .build()
 }

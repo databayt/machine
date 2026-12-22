@@ -5,7 +5,7 @@ import type { Room } from "livekit-client"
 
 import { notesRead, notesWrite } from "../notes/actions"
 import { eventNote } from "./note"
-import { transcriptAppend, transcriptEndTrack, transcriptFeed, transcriptMaySave, transcriptStart, transcriptStop } from "./transcript-actions"
+import { transcriptAppend, transcriptEndTrack, transcriptFeed, transcriptMaySave, transcriptPlace, transcriptStart, transcriptStop, transcriptSummary } from "./transcript-actions"
 import { ANNOUNCE_EVERY_MS, TOPIC, announceBytes, diffTaps, speakerName } from "./transcript-pure"
 import { Taps } from "./transcript-tap"
 import type { Line, StopWhy } from "./types"
@@ -22,6 +22,8 @@ export interface Hooks {
   onLimit: (why: StopWhy) => void
   onSkipped: (name: string) => void
   onError: (msg: string) => void
+  /** The transcript is in the note and Claude writes the minutes; then whether they were added. */
+  onMinutes: (state: "writing" | "added" | "none") => void
 }
 
 export interface Options {
@@ -174,9 +176,22 @@ export class TranscribeSession {
       const out = await transcriptAppend(await notesRead(note.path), lines, this.o.lang)
       if (!out.kept) return { kind: "failed", message: "the note has no room for the transcript" }
       await notesWrite(note.path, out.body)
+      void this.minutes(note.path, lines)
       return { kind: "saved", kept: out.kept, total: out.total }
     } catch (e) {
       return { kind: "failed", message: typeof e === "string" ? e : e instanceof Error ? e.message : "" }
     }
+  }
+
+  /** The minutes, above the transcript that is already saved. The note is read again: the person may have written in it since. */
+  private async minutes(path: string, lines: Line[]): Promise<void> {
+    this.o.hooks.onMinutes("writing")
+    const added = await (async () => {
+      const section = await transcriptSummary(lines, this.o.lang)
+      const body = section && (await transcriptPlace(await notesRead(path), section, this.o.lang))
+      if (body) await notesWrite(path, body)
+      return !!body
+    })().catch(() => false)
+    this.o.hooks.onMinutes(added ? "added" : "none")
   }
 }
