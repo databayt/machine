@@ -47,6 +47,7 @@ mod turn;
 mod types;
 
 pub use refine::GATHER_REPO_FLAG;
+pub use rehearse::rehearsing;
 pub use running::cancel;
 pub use types::{BlockEntry, ChatError, RefineFocus, RunPick, RunState};
 

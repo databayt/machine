@@ -119,6 +119,10 @@ pub fn quiet_start() -> Option<Quiet> {
     if QUIET_OVER.load(Ordering::SeqCst) {
         return None;
     }
+    // A rehearsal of the chat plays without a window: it must not take the screen from whoever works here.
+    if crate::chat::rehearsing() {
+        return Some(Quiet::Hidden);
+    }
     *START.get_or_init(|| {
         let path = marker_path()?;
         let text = std::fs::read_to_string(&path).ok()?;

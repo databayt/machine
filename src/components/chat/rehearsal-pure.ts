@@ -12,6 +12,8 @@ export interface Step {
   reply?: boolean
   /** Buttons to press as they come up, in order: their words, or `option:2` for a question's second choice (rehearsal-press.ts). */
   press?: string[]
+  /** Pressed every time it comes up once `press` is done: "Deny" ends the steps nobody asked for. */
+  always?: string
   /** Seconds it may take (240). */
   limit?: number
 }
@@ -24,8 +26,8 @@ export function stepsOf(list: unknown): Step[] {
 /** A button that never came up is given this long after the turn has ended. */
 export const PRESS_WAIT_MS = 10_000
 
-/** Whether the step is finished: its turn is over, and every button was pressed or has had its time. `quiet` is the time since the last press or the turn's end. */
-export const isDone = (over: boolean, left: number, quiet: number): boolean => over && (left > 0 ? quiet > PRESS_WAIT_MS : quiet > 700)
+/** Whether the step is finished: its turn is over, and every button was pressed or has had its time. After a press the work may take a moment to begin. `quiet` is the time since the last press or the turn's end. */
+export const isDone = (over: boolean, left: number, quiet: number, pressed = false): boolean => over && quiet > (left > 0 ? PRESS_WAIT_MS : pressed ? 5000 : 700)
 
 /** The step's turns are over: something answered it and nothing runs. `from` is how many messages there were before it. */
 export function isOver(messages: Message[], from: number, busy: boolean): boolean {

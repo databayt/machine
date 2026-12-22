@@ -78,8 +78,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("support")
         .invoke_handler(actions::handler())
         .setup(|_app, _api| {
-            tauri::async_runtime::spawn(reader::background());
-            tauri::async_runtime::spawn(reader::outgoing_background());
+            if !crate::chat::rehearsing() {
+                tauri::async_runtime::spawn(reader::background());
+                tauri::async_runtime::spawn(reader::outgoing_background());
+            }
             Ok(())
         })
         .build()

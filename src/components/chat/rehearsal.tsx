@@ -66,12 +66,18 @@ export function Rehearsal(props: Now) {
           quietFrom = Date.now();
           pressed.push({ name, ms: quietFrom - t0 });
         }
+        const again = !left.length && step.always && Date.now() - quietFrom > 400 ? pressable(step.always) : null;
+        if (again) {
+          again.click();
+          quietFrom = Date.now();
+          pressed.push({ name: step.always!, ms: quietFrom - t0 });
+        }
         const over = isOver(now.current.messages, from, now.current.busy);
         if (!over) {
           ended = Date.now();
           quietFrom = Math.max(quietFrom, ended - 500);
         }
-        return isDone(over, left.length, Date.now() - quietFrom);
+        return isDone(over, left.length, Date.now() - quietFrom, pressed.length > 0);
       }, (step.limit ?? 240) * 1000);
       const all = (over ? ended : Date.now()) - t0;
       if (!over) {

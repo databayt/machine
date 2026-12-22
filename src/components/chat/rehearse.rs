@@ -15,6 +15,12 @@ fn list_in(file: Option<std::ffi::OsString>) -> Option<Value> {
     serde_json::from_slice::<Value>(&bytes).ok().filter(Value::is_array)
 }
 
+/// A rehearsal is running. What the app does by itself for other people (an approved reply, a report's fix) waits for the real app.
+#[must_use]
+pub fn rehearsing() -> bool {
+    cfg!(debug_assertions) && std::env::var_os(FILE).is_some_and(|f| !f.is_empty())
+}
+
 /// The messages to send; None when there is nothing to rehearse.
 #[tauri::command]
 pub(super) async fn rehearsal() -> Option<Value> {

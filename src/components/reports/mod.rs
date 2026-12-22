@@ -70,6 +70,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("reports")
         .invoke_handler(actions::handler())
         .setup(|_app, _api| {
+            if crate::chat::rehearsing() {
+                return Ok(());
+            }
             tauri::async_runtime::spawn(async {
                 tokio::time::sleep(FIRST_AFTER).await;
                 loop {

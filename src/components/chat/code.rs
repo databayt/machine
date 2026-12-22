@@ -75,7 +75,8 @@ pub(super) fn code_cwd(
 
 /// [`code_cwd`] on this computer: the profile, the repos folder, the home folder and kun's checkout.
 pub(crate) fn code_clone(resolved: &Resolved, kind: DriverKind, repo: Option<&str>, is_task: bool, root: &Path) -> Option<PathBuf> {
-    let home = dirs::home_dir()?;
+    // A rehearsal works in its own copies: falling back to the home folder would edit a real product.
+    let home = if super::rehearsing() { root.to_path_buf() } else { dirs::home_dir()? };
     let kun = pack::kun_dir().ok()?;
     let repos = if resolved.explicit {
         pack::workspace(&resolved.profile).ok()?.repos
