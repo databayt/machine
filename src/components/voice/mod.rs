@@ -12,6 +12,7 @@ mod actions_read;
 mod actions_who;
 mod actions_words;
 pub mod audio;
+pub mod cleanup;
 pub mod converse;
 pub mod ear;
 mod early;

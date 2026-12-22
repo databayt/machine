@@ -9,6 +9,8 @@
 
 #[path = "eval_arm.rs"]
 mod arm;
+#[path = "eval_clean.rs"]
+mod clean;
 #[path = "eval_clips.rs"]
 mod clips;
 #[path = "eval_ear.rs"]
@@ -29,9 +31,17 @@ mod stream;
 pub use clips::{WavError, capture_allowed, capture_wanted, default_dir, read_wav, save_capture, wav_bytes, write_wav};
 #[cfg(test)]
 pub(super) use clips::{discover, load_names};
-pub use run::main;
 
 use serde::Serialize;
+
+/// Runs `Kun --voice-eval …` when `args` (without the program name) starts with it. `Some(code)` is the exit code.
+#[must_use]
+pub fn main(args: &[String]) -> Option<i32> {
+    match args.split_first() {
+        Some((first, rest)) if first == "--voice-eval" && rest.iter().any(|a| a == "--clean") => Some(clean::main(rest)),
+        _ => run::main(args),
+    }
+}
 
 /// Lowercase text with every Arabic variant folded to one spelling and every mark a space.
 ///

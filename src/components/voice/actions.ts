@@ -154,6 +154,11 @@ export async function startRecording(onSound?: (batch: Float32Array) => void): P
   }
 }
 
+/** A dictation began: the process that will fix it starts now, so the fix lands soon after the words. */
+export async function voiceCleanReady(dept: string): Promise<void> {
+  if (isTauri()) await invoke("plugin:chat|voice_clean_ready", { department: dept })
+}
+
 /**
  * A dictation with its speech-recognition errors fixed (one fast Claude turn, 10 s at most), or null
  * when the raw text should stand: a private department, a free route, empty or long text, a failure,

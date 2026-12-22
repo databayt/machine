@@ -124,10 +124,16 @@ async fn refine(
     refine::rewrite(prompt, repo, department, focus).await
 }
 
-/// `voice_clean` — fixes speech-recognition errors in a dictation with one fast plan-mode Claude turn
-/// (haiku, low effort, 10 seconds). It never errors: `null` means "use the raw text" — a private
+/// `voice_clean_ready` — a dictation began: starts the process that will fix it, so the fix does not wait for a cold start.
+#[tauri::command]
+async fn voice_clean_ready(department: Option<String>) {
+    clean::ready(department).await;
+}
+
+/// `voice_clean` — fixes speech-recognition errors in a dictation with one small question to the person's own Claude
+/// (`voice/cleanup.rs`, 10 seconds at most). It never errors: `null` means "use the raw text" — a private
 /// department, a free route, empty or over-long text, a timeout, a failure or an answer that is a
-/// rewrite rather than a correction.
+/// rewrite rather than a correction. A change that does not sound like what was heard is left out.
 #[tauri::command]
 async fn voice_clean(text: String, department: Option<String>) -> Option<String> {
     clean::clean(text, department).await
@@ -194,5 +200,5 @@ async fn do_markers(text: String) -> DoMarkers {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest, signin::claude_signin, signin::claude_signin_code, signin::claude_signin_cancel, do_markers, carry::chat_carry, transcript::chat_transcript, preview::attach_preview, rehearse::rehearsal, rehearse::rehearsed]
+    tauri::generate_handler![ask, refine, voice_clean_ready, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest, signin::claude_signin, signin::claude_signin_code, signin::claude_signin_cancel, do_markers, carry::chat_carry, transcript::chat_transcript, preview::attach_preview, rehearse::rehearsal, rehearse::rehearsed]
 }

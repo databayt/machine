@@ -5,7 +5,7 @@ import { isTauri } from "@tauri-apps/api/core"
 
 import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
-import { downloadModel, transcribe, voiceClean, voiceStatus, voiceWarm } from "./actions"
+import { downloadModel, transcribe, voiceClean, voiceCleanReady, voiceStatus, voiceWarm } from "./actions"
 import type { Snapshot } from "./hold-pure"
 import { errorNameOf, micFaultOf, micFaultText, micOsOf } from "./mic-pure"
 import { startLiveRecording, type LiveRecording } from "./live"
@@ -147,6 +147,7 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
     pending.current = null
     discarded.current = false
     onBegin?.(before)
+    if (context?.dept) void voiceCleanReady(context.dept).catch(() => {}) // here and not in `prime`: a tapped Space starts nothing
     try {
       const opening = primed.current ?? record()
       primed.current = null

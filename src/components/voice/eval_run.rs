@@ -122,7 +122,7 @@ pub(super) fn emit(text: &str, out: Option<&Path>) {
 
 /// Runs `Kun --voice-eval …` when `args` (without the program name) starts with it. `Some(code)` is the exit code.
 #[must_use]
-pub fn main(args: &[String]) -> Option<i32> {
+pub(super) fn main(args: &[String]) -> Option<i32> {
     let (first, rest) = args.split_first()?;
     if first != "--voice-eval" {
         return None;

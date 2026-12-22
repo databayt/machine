@@ -268,3 +268,28 @@ can live with. Keep each run's `--json` output outside git, beside the date and 
 - `cargo test --lib real_room -- --ignored --nocapture` runs a conversation on this computer's microphone and speakers
   (machine#300; its variables are in `converse_sound_test.rs`). Use a silent room: another app's music counts as a person.
   Read "pieces sent to the speech model" as well as the cuts: with Kun alone it must stay at 1.
+
+## The cleanup of a dictation (`--clean`)
+
+`Kun --voice-eval --clean haiku|sonnet HEARD_FILE [--runs 3] [--show] [--out FILE]` sends what the speech model wrote (a
+`--heard` file) to the person's own Claude exactly as a held Space does, and scores it before and after the check
+(`cleanup_check.rs`). It needs no speech model, and uses the plan: 18 clips and 3 runs are 54 small questions, about a minute.
+`--show` prints the sentences, so keep that file out of git.
+
+22 December 2026: 36 made-up sentences read by the Mac's own voices, decoded by `small`, 3 runs each. One half was used to
+build the check; the other was run once, after it was finished. Words wrong, in percent:
+
+| Half | Language | As heard | Haiku 5.5 | Sonnet 5.6 |
+| --- | --- | --- | --- | --- |
+| building | Arabic | 8.2 | 6.1 | 6.1 |
+| building | English | 10.6 | 7.6 | 1.5 |
+| building | mixed | 53.2 | 48.9 | 45.4 |
+| held out | Arabic | 14.6 | 7.6 | 0.7 |
+| held out | English | 3.2 | 3.2 | 0.0 |
+| held out | mixed | 59.1 | 47.7 | 41.7 |
+
+From question to answer, with the process started 2.5 s before: Sonnet 1.0 s (90th percentile 1.2 to 1.3 s), Haiku 0.9 to
+1.0 s (1.4 to 2.8 s). A cold process took 2.0 s and 2.5 s, and its exit was waited for, 0.9 s more.
+
+What this does not say: a computer voice is not a person, and the Arabic one cannot read English words, so the mixed rows
+are far worse than a person's. The locked read-aloud set decides.

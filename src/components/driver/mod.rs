@@ -22,6 +22,7 @@ mod run;
 mod shim;
 mod types;
 mod unavailable;
+pub mod warm;
 
 pub use args::{args_for, valid_effort, valid_model_id};
 pub(crate) use args::validate_extras;

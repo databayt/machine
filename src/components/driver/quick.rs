@@ -4,7 +4,10 @@
 
 use std::{process::Stdio, time::Duration};
 
-use tokio::process::Command;
+use tokio::{
+    io::{AsyncBufReadExt as _, BufReader},
+    process::Command,
+};
 
 use super::{DriverKind, Event, command_for, find_driver, own_session_markers, parse_line, run_path, search_dirs};
 
@@ -19,16 +22,16 @@ pub fn args(model: &str, system: &str, prompt: &str) -> Vec<String> {
     .to_vec()
 }
 
-/// The answer in a finished run's output; `None` when it failed or said nothing.
-#[must_use]
-pub fn answer(stdout: &str) -> Option<String> {
-    stdout.lines().flat_map(|l| parse_line(DriverKind::Claude, l)).find_map(|e| match e {
-        Event::Done { ok: true, result: Some(r), .. } if !r.trim().is_empty() => Some(r.trim().to_owned()),
+/// What one line of the output says: `None` before the end, then the answer, which is empty when it failed or said nothing.
+fn ended(line: &str) -> Option<String> {
+    parse_line(DriverKind::Claude, line).into_iter().find_map(|e| match e {
+        Event::Done { ok, result, .. } => Some(result.filter(|_| ok).map(|r| r.trim().to_owned()).unwrap_or_default()),
         _ => None,
     })
 }
 
-/// Asks, and gives up quietly: no Claude here, a failure and a timeout are all `None`. The process ends with the call.
+/// Asks, and gives up quietly: no Claude here, a failure and a timeout are all `None`. The process ends with the call: it
+/// is not waited for, because it takes about 0.9 s to leave after it has answered (22 Dec, 48 calls).
 pub async fn ask(model: &str, system: &str, prompt: &str, limit: Duration) -> Option<String> {
     let _busy = crate::health::busy();
     let dirs = search_dirs();
@@ -45,13 +48,22 @@ pub async fn ask(model: &str, system: &str, prompt: &str, limit: Duration) -> Op
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
-    let out = tokio::time::timeout(limit, cmd.output()).await.ok()?.ok()?;
-    answer(&String::from_utf8_lossy(&out.stdout))
+    let mut child = cmd.spawn().ok()?;
+    let mut lines = BufReader::new(child.stdout.take()?).lines();
+    let reading = async {
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Some(end) = ended(&line) {
+                return Some(end).filter(|a| !a.is_empty());
+            }
+        }
+        None
+    };
+    tokio::time::timeout(limit, reading).await.ok()?
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{answer, args};
+    use super::{args, ended};
 
     #[test]
     fn the_small_question_has_no_tools_settings_or_session() {
@@ -68,8 +80,10 @@ mod tests {
     fn only_a_good_result_is_an_answer() {
         let ok = r#"{"type":"result","is_error":false,"result":" commit it \n","session_id":"s"}"#;
         let bad = r#"{"type":"result","is_error":true,"result":"limit reached","session_id":"s"}"#;
-        assert_eq!(answer(&format!("noise\n{ok}")).as_deref(), Some("commit it"));
-        assert_eq!(answer(bad), None);
-        assert_eq!(answer(""), None);
+        assert_eq!(ended(ok), Some("commit it".to_owned()));
+        // A failure ends the wait too, with nothing.
+        assert_eq!(ended(bad), Some(String::new()));
+        assert_eq!(ended("noise"), None);
+        assert_eq!(ended(""), None);
     }
 }
