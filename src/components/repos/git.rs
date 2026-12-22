@@ -11,7 +11,7 @@ use tokio::{io::AsyncReadExt, process::Command};
 
 use super::model::{Loss, LossKind, RepoError};
 
-fn std_git(dir: &Path, args: &[&str]) -> Option<String> {
+pub(super) fn std_git(dir: &Path, args: &[&str]) -> Option<String> {
     let out = crate::quiet::hidden(StdCommand::new("git"))
         .args(args)
         .current_dir(dir)

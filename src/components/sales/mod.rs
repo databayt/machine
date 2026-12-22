@@ -37,6 +37,10 @@ mod line;
 mod line_cmd;
 mod remote_crm;
 mod remote_line;
+mod runner;
+mod runner_cmd;
+mod runner_run;
+pub mod runner_cli;
 mod metrics;
 mod new_cmd;
 mod new_today;
@@ -96,7 +100,16 @@ use tauri::{
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("sales").invoke_handler(actions::handler()).build()
+    Builder::new("sales")
+        .invoke_handler(actions::handler())
+        .setup(|_app, _api| {
+            // Never anywhere but Windows: the owner's Mac runs the same scripts from launchd.
+            if cfg!(windows) {
+                tauri::async_runtime::spawn(runner_run::forever());
+            }
+            Ok(())
+        })
+        .build()
 }
 
 #[cfg(test)]
@@ -118,6 +131,10 @@ mod out_tests;
 #[cfg(test)]
 #[path = "words_test.rs"]
 mod words_tests;
+
+#[cfg(test)]
+#[path = "runner_test.rs"]
+mod runner_tests;
 
 #[cfg(test)]
 #[path = "live_test.rs"]

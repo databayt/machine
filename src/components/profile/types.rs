@@ -42,6 +42,9 @@ pub struct Access {
     #[ts(inline)]
     pub catalog: CatalogAccess,
     pub engine: bool,
+    /// `"sales": "run"`: this computer may send the school outreach itself (`sales::runner`). Never implied by anything else.
+    #[serde(default)]
+    pub sales: bool,
 }
 
 impl Access {
@@ -51,6 +54,7 @@ impl Access {
         workspace: WorkspaceAccess::Write,
         catalog: CatalogAccess::All,
         engine: true,
+        sales: false,
     };
     /// What a profile that omits `access` gets: the least it can.
     pub(super) const LEAST: Self = Self {
@@ -58,6 +62,7 @@ impl Access {
         workspace: WorkspaceAccess::Write,
         catalog: CatalogAccess::Profile,
         engine: false,
+        sales: false,
     };
 }
 

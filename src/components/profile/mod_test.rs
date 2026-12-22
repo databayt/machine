@@ -56,7 +56,8 @@ fn loads_moeds_profile() {
             code: CodeAccess::Read,
             workspace: WorkspaceAccess::Write,
             catalog: CatalogAccess::Profile,
-            engine: false
+            engine: false,
+            sales: false
         }
     );
     assert_eq!(r.secrets, ["TWENTY_API_KEY", "GEMINI_API_KEY"]);
@@ -142,6 +143,17 @@ fn a_profile_without_access_gets_the_least() {
     let r = resolve_in(kun.path(), "lite", DriverKind::Claude).unwrap();
     assert_eq!(r.profile.access, Access::LEAST);
     assert!(!r.driver_locked);
+}
+
+#[test]
+fn only_the_word_run_gives_the_sales_right_and_an_unknown_value_keeps_the_profile() {
+    let kun = kun();
+    for (value, right) in [(r#""run""#, true), (r#""read""#, false), (r#""RUN""#, false), ("true", false), ("3", false), ("null", false), (r#"{"run":1}"#, false)] {
+        fs::write(kun.path().join("machines/lite.json"), format!(r#"{{"login":"lite","departments":["video"],"access":{{"sales":{value}}}}}"#)).unwrap();
+        let r = resolve_in(kun.path(), "lite", DriverKind::Claude).unwrap();
+        assert_eq!((r.profile.access.sales, r.profile.access.engine), (right, false), "{value}");
+    }
+    assert!(!resolve_in(kun.path(), "", DriverKind::Claude).unwrap().profile.access.sales, "a computer with no profile has no right");
 }
 
 #[test]

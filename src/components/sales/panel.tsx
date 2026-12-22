@@ -21,6 +21,7 @@ import { TemplatesView } from "./templates-view"
 import { TodayView } from "./today-view"
 import { QueueView } from "./queue-view"
 import { OutView } from "./out-view"
+import { RunnerRow } from "./runner-row"
 import { NewView } from "./new-view"
 import { WordsView } from "./words-view"
 import type { JobSpec } from "./jobs"
@@ -34,7 +35,13 @@ export function SalesPanel(props: Props) {
   if (props.view === "line") return <LineView lang={props.lang} repo={props.repo} />
   if (props.view === "chats") return <ChatsView lang={props.lang} />
   if (props.view === "doors") return <DoorsView lang={props.lang} />
-  if (props.view === "out") return <OutView lang={props.lang} />
+  if (props.view === "out")
+    return (
+      <div className="flex flex-col gap-3">
+        <RunnerRow lang={props.lang} />
+        <OutView lang={props.lang} />
+      </div>
+    )
   if (props.view === "new") return <NewView lang={props.lang} jobs={props.jobs ?? []} />
   if (props.view === "words") return <WordsView lang={props.lang} />
   return <StatePanel {...props} />

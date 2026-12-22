@@ -5,7 +5,11 @@ import type { QuickAction, Sub } from "../pack/types";
 /**
  * The access level of a machine.
  */
-export type Access = { code: "read" | "write", workspace: "write" | "none", catalog: "all" | "profile", engine: boolean, };
+export type Access = { code: "read" | "write", workspace: "write" | "none", catalog: "all" | "profile", engine: boolean, 
+/**
+ * `"sales": "run"`: this computer may send the school outreach itself (`sales::runner`). Never implied by anything else.
+ */
+sales: boolean, };
 
 /**
  * A department the machine works in.

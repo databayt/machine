@@ -40,5 +40,9 @@ fn main() {
     if let Some(code) = machine_lib::reports::cli::main(&argv) {
         std::process::exit(code);
     }
+    // `Kun --sales-run [--dry]`: one run of the school outreach with no window (src/components/sales/runner_cli.rs).
+    if let Some(code) = machine_lib::sales::runner_cli::main(&argv) {
+        std::process::exit(code);
+    }
     machine_lib::run();
 }

@@ -22,6 +22,8 @@ pub(super) struct RawAccess {
     pub(super) workspace: WorkspaceAccess,
     pub(super) catalog: CatalogAccess,
     pub(super) engine: bool,
+    /// Kept as any JSON: only the word `run` grants the right, and a value this build does not know must not fail the profile.
+    pub(super) sales: serde_json::Value,
 }
 
 impl Default for RawAccess {
@@ -32,6 +34,7 @@ impl Default for RawAccess {
             workspace: a.workspace,
             catalog: a.catalog,
             engine: a.engine,
+            sales: serde_json::Value::Null,
         }
     }
 }

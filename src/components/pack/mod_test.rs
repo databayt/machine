@@ -184,6 +184,7 @@ fn profile(code: CodeAccess) -> MachineProfile {
             workspace: WorkspaceAccess::Write,
             catalog: CatalogAccess::Profile,
             engine: false,
+            sales: false,
         },
         hidden: Vec::new(),
         repo_departments: Vec::new(),

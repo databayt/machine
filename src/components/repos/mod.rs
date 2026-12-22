@@ -16,6 +16,7 @@ use tauri::{
 
 mod actions;
 mod edit;
+mod fresh;
 mod git;
 mod model;
 mod ops;
@@ -25,6 +26,7 @@ mod scan;
 mod state;
 mod sync;
 
+pub(crate) use fresh::{CodeState, code_state, fast_forward_main, fetch_main};
 pub use model::LocalRepo;
 pub use model::{
     Loss, LossKind, MoveBlock, OrgRepoArg, RepoEntry, RepoError, RepoFailure, RepoMode, RepoRow,

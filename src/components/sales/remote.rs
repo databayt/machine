@@ -36,10 +36,11 @@ pub use super::remote_crm::{crm_add, crm_list, crm_note, crm_phone, crm_update, 
 /// Names go to kun this many at a time (its limit per request).
 const NAMES_PER_CALL: usize = 400;
 
-/// Whether this computer has no sales files of its own: no `<hogwarts>/scripts/crm/.data`.
+/// Whether this computer has no sales files of its own: no `<hogwarts>/scripts/crm/.data`. A Windows computer never has: a
+/// `.data` there is the copy the runner shares with kun (see `runner.rs`), and the screen keeps reading kun.
 #[must_use]
 pub fn is_remote(hogwarts: &Path) -> bool {
-    !hogwarts.join("scripts/crm/.data").is_dir()
+    cfg!(windows) || !hogwarts.join("scripts/crm/.data").is_dir()
 }
 
 /// What an `ApiError` says to a person; kun's `{"error": code}` answers become plain sentences.

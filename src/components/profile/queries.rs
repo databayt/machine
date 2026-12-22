@@ -213,6 +213,7 @@ pub fn resolve_in(
                 workspace: a.workspace,
                 catalog: a.catalog,
                 engine: a.engine,
+                sales: a.sales == "run",
             },
             hidden: raw.hidden,
         },
