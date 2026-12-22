@@ -89,6 +89,27 @@ export function parseLine(v: unknown): Line | null {
   }
 }
 
+export type Material = { id: string; kind: string; title: string; url: string; source: string; why: string }
+export type Chapter = { chapter: string; title: string; lessons: { key: string; title: string; materials: Material[] }[] }
+
+export function parseChapters(v: unknown): Chapter[] {
+  return arr(obj(v).chapters).flatMap((c) => {
+    const x = obj(c)
+    const chapter = str(x.chapter)
+    if (!chapter) return []
+    const lessons = arr(x.lessons).map((l) => {
+      const y = obj(l)
+      const materials = arr(y.materials).flatMap((m) => {
+        const z = obj(m)
+        const [id, url] = [str(z.id), str(z.url)]
+        return id && url?.startsWith("https://") ? [{ id, url, kind: str(z.kind) ?? "", title: str(z.title) ?? url, source: str(z.source) ?? "", why: str(z.why) ?? "" }] : []
+      })
+      return { key: str(y.key) ?? "", title: str(y.title) ?? "", materials }
+    })
+    return [{ chapter, title: str(x.title) ?? chapter, lessons }]
+  })
+}
+
 const gradeNo = (g: string) => Number(g.replace(/\D/g, "")) || 0
 export const doneCount = (b: Book): number => Object.values(b.stages).filter(Boolean).length
 
@@ -113,6 +134,6 @@ export function groupWaiting(waiting: Wait[], books: Book[]): { kind: string; bo
     row.texts.push(w.text)
     rows.set(key, row)
   }
-  const rank = ["edition", "pages", "book", "lesson"]
+  const rank = ["materials", "edition", "pages", "book", "lesson"]
   return [...rows.values()].sort((a, b) => rank.indexOf(a.kind) - rank.indexOf(b.kind) || gradeNo(b.book.grade) - gradeNo(a.book.grade))
 }

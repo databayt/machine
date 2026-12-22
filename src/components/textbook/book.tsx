@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { Muted, Pill, type T, word } from "../support/parts"
 import { copy, kinds, stages, whys } from "./config"
 import type { Doing } from "./content"
+import { MaterialsView } from "./materials"
 import { type Book, type Line, groupWaiting } from "./pure"
 
 /** What the numbers of a stage say, when it has any. */
@@ -56,7 +57,8 @@ export function BookView({ book, line, isAr, t, busy, doing, onBack }: { book: B
           {book.unreadable} {t(copy.unreadable)}
         </Muted>
       ) : null}
-      {waits.map((w) => (
+      {!line.remote && waits.some((w) => w.kind === "materials") ? <MaterialsView id={book.id} t={t} /> : null}
+      {waits.filter((w) => w.kind !== "materials").map((w) => (
         <div key={w.kind} className="flex flex-col gap-1">
           <p className="text-sm">{word(kinds, w.kind, t)}</p>
           {w.texts.slice(0, 3).map((x) => (

@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{Runtime, ipc::Invoke};
 
-use super::validation::act_args;
+use super::validation::{act_args, material_args};
 use crate::production::{ProductionError, json_of, run_kun_script};
 
 /// kun's script, relative to `<kun>/.claude/scripts`.
@@ -27,6 +27,20 @@ async fn textbook_act(action: String, id: Option<String>, verdict: Option<String
     run_kun_script(SCRIPT, args, TIMEOUT).await.map(|_| ())
 }
 
+/// `textbook_materials` — the free links found for a book's lessons that wait for a person, by chapter.
+#[tauri::command]
+async fn textbook_materials(id: String) -> Result<Value, ProductionError> {
+    let out = run_kun_script(SCRIPT, material_args(&id, None)?, TIMEOUT).await?;
+    json_of(&out).ok_or_else(|| ProductionError::Run("the textbook script printed something that is not a list".to_owned()))
+}
+
+/// `textbook_approve` — one chapter's links go live, without the ones in `drop`.
+#[tauri::command]
+async fn textbook_approve(id: String, chapter: String, drop: Vec<String>) -> Result<(), ProductionError> {
+    let args = material_args(&id, Some((&chapter, &drop)))?;
+    run_kun_script(SCRIPT, args, TIMEOUT).await.map(|_| ())
+}
+
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![textbook_list, textbook_act]
+    tauri::generate_handler![textbook_list, textbook_act, textbook_materials, textbook_approve]
 }

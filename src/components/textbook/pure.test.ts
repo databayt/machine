@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { booksOf, gradesOf, groupWaiting, parseLine } from "./pure.ts"
+import { booksOf, gradesOf, groupWaiting, parseChapters, parseLine } from "./pure.ts"
 
 const book = (id: string, over: object = {}) => ({ id, grade: id.split("-")[1], title: { ar: id }, stages: { source: true, edition: false }, next: "edition", ...over })
 const line = (over: object = {}) => parseLine({ stages: ["source", "edition"], books: [book("sd-g9-math"), book("sd-g12-art"), book("sd-g12-biology", { first: true })], waiting: [], ...over })!
@@ -25,4 +25,10 @@ test("one row per book and kind, editions first, unknown books dropped", () => {
   const l = line({ waiting: [{ kind: "lesson", id: "sd-g12-art", text: "a" }, { kind: "lesson", id: "sd-g12-art", text: "b" }, { kind: "edition", id: "sd-g9-math", text: "c" }, { kind: "lesson", id: "gone", text: "d" }] })
   const rows = groupWaiting(l.waiting, l.books)
   assert.deepEqual(rows.map((r) => [r.kind, r.book.id, r.texts.length]), [["edition", "sd-g9-math", 1], ["lesson", "sd-g12-art", 2]])
+})
+test("a found link that is not https never reaches the screen", () => {
+  const m = (url: string) => ({ id: "m1", url, title: "t" })
+  const [c] = parseChapters({ chapters: [{ chapter: "c3", lessons: [{ key: "c3/l4", materials: [m("https://a.org"), m("javascript:alert(1)")] }] }, {}] })
+  assert.deepEqual(c.lessons[0].materials.map((x) => x.url), ["https://a.org"])
+  assert.deepEqual(parseChapters(null), [])
 })

@@ -29,6 +29,11 @@ export const copy = {
   confirmed: { en: "The one the exam guide names", ar: "الطبعة التي يسمّيها دليل الامتحان" },
   same: { en: "Same book", ar: "الكتاب نفسه" },
   different: { en: "Different book", ar: "كتاب مختلف" },
+  approve: { en: "Publish this chapter's links", ar: "انشر روابط هذا الفصل" },
+  approveNone: { en: "None is good enough", ar: "لا يصلح أيٌّ منها" },
+  approved: { en: "Approved. Students see the links after the upload, in a few minutes.", ar: "تمت الموافقة. يراها الطلاب بعد الرفع خلال دقائق." },
+  noLinks: { en: "Nothing good was found", ar: "لم يوجد ما يصلح" },
+  openLink: { en: "Open", ar: "افتح" },
   again: { en: "Try the book again", ar: "جرّب الكتاب مرة أخرى" },
 } satisfies Record<string, Copy>
 
@@ -48,6 +53,7 @@ export const kinds: Record<string, Copy> = {
   edition: { en: "Another edition is in use", ar: "الطبعة المستعملة مختلفة" },
   pages: { en: "Set aside by the nightly run", ar: "نحّاه التشغيل الليلي" },
   book: { en: "Edition not proven", ar: "الطبعة غير مثبتة" },
+  materials: { en: "Links to approve", ar: "روابط تنتظر الموافقة" },
   lesson: { en: "Lessons not found in the text", ar: "دروس لم تُحدَّد في النص" },
 }
 
@@ -55,6 +61,6 @@ export const kinds: Record<string, Copy> = {
 export const whys: Record<string, Copy> = {
   person: { en: "A person has to settle this stage first.", ar: "هذه المرحلة تحتاج إلى شخص أولاً." },
   "study-not-open": { en: "Lesson packs for this subject are not open yet.", ar: "حزم دروس هذه المادة لم تُفتح بعد." },
-  "not-built": { en: "This stage is not built yet.", ar: "هذه المرحلة لم تُبنَ بعد." },
+  approve: { en: "Every lesson was searched. The links wait for your approval.", ar: "اكتمل البحث لكل الدروس، والروابط تنتظر موافقتك." },
   "next-tick": { en: "The next nightly run publishes it.", ar: "ينشره التشغيل الليلي القادم." },
 }
