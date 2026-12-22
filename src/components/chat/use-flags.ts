@@ -26,7 +26,8 @@ export function useFlags(inApp: boolean): { flags: MutableRefObject<Flags>; read
     const again = () => {
       if (document.visibilityState !== "hidden") void read().catch(() => {})
     }
-    again()
+    // The first read never waits for the window: an app that comes up hidden after an update has its settings too.
+    void read().catch(() => {})
     window.addEventListener("focus", again)
     document.addEventListener("visibilitychange", again)
     return () => {

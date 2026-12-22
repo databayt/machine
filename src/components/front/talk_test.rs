@@ -106,3 +106,25 @@ fn the_door_needs_its_switch_and_haiku() {
     assert!(open(&s(true, FrontMode::Haiku)) && open(&s(true, FrontMode::Both)));
     assert!(!open(&s(true, FrontMode::Local)) && !open(&s(true, FrontMode::Off)));
 }
+
+/// The first call never answers; the second does at once.
+struct Stalls(std::sync::atomic::AtomicU32);
+
+impl Api for Stalls {
+    async fn get(&self, _: &str) -> Result<String, ApiError> {
+        Err(ApiError::NoToken)
+    }
+    async fn post(&self, _: &str, _: String) -> Result<String, ApiError> {
+        if self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+            std::future::pending::<()>().await;
+        }
+        Ok(json!({ "ok": true, "op": "talk", "talk": ask() }).to_string())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stalled_call_is_asked_once_more() {
+    let api = Stalls(std::sync::atomic::AtomicU32::new(0));
+    assert!(matches!(talk_with(&api, true, "a video", &[], 0, super::LIMIT).await, Reply::Talk { ok: true, .. }));
+    assert_eq!(api.0.into_inner(), 2);
+}

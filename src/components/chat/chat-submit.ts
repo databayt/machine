@@ -11,6 +11,7 @@ import { extras } from "./run-extras-config";
 import { fileRefine } from "../social/send-refine";
 import { getRefineTarget, routeRefine } from "../social/refine-target";
 import { planControl } from "../gabriel/control";
+import { plansOnly } from "../front/door-pure";
 import { controlOf } from "../gabriel/control-pure";
 import { opensWithSlash } from "./permission-pure";
 import { matchText } from "../pack/actions";
@@ -92,14 +93,14 @@ export function chatSubmit(s: Bag19d) {
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
     // The door talks first; what it passes on takes the way below.
-    if (doorTakes(text, source, dirs)) return void doorTalk(text, picks, () => void onward(text, source, dirs, picks));
+    if (doorTakes(text, source, dirs)) return void doorTalk(text, picks, (small) => void onward(text, source, dirs, picks, small));
     return onward(text, source, dirs, picks);
   };
   /** The formula the words match, else the gate and the agent. */
-  const onward = async (text: string, source: GateSource, dirs: string[], picks: Picks) => {
+  const onward = async (text: string, source: GateSource, dirs: string[], picks: Picks, small = false) => {
     if (!busy && !opensWithSlash(text) && messages.every((m) => m.command || m.door || (m.local && m.front === "answer")) && !stationRef.current) {
       const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
-      if (usableMatch(m)) {
+      if (usableMatch(m) && !(small && plansOnly(m.id))) {
         const sp = splitReferences(text);
         // No second Enter: the match starts (the card, the questions for what is missing, the run). If the fill fails, the
         // person's own words go as they always did.

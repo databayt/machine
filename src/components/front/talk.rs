@@ -14,8 +14,11 @@ use crate::{
     settings::{self, Settings},
 };
 
-/// The person is looking at the screen: past this the message goes to Claude, which starts at once.
-const LIMIT: Duration = Duration::from_secs(4);
+/// Past this the message goes to Claude. Its first word takes 10 s or more in the real app, so giving up sooner made the person
+/// wait longer (4 of 20 calls on 22 Dec).
+const LIMIT: Duration = Duration::from_secs(7);
+/// An answer takes about 2 s. A call that has said nothing by now has stalled: a second one goes out and the first answer counts.
+const STALL: Duration = Duration::from_secs(3);
 /// kun's `FRONT_TURNS_MAX`, `FRONT_TURN_TEXT_MAX`; a longer first message is a full request already.
 const TURNS_MAX: usize = 12;
 const TEXT_MAX: usize = 2000;
@@ -86,6 +89,21 @@ fn open(s: &Settings) -> bool {
     s.door && uses_haiku(s.front)
 }
 
+/// Posts, and posts once more when the first call stalls. A failure counts only when the other call fails too.
+async fn post(api: &impl Api, body: String, stall: Duration) -> Result<String, ApiError> {
+    let first = api.post(ENDPOINT, body.clone());
+    tokio::pin!(first);
+    if let Ok(answer) = tokio::time::timeout(stall, &mut first).await {
+        return answer;
+    }
+    let second = api.post(ENDPOINT, body);
+    tokio::pin!(second);
+    tokio::select! {
+        a = &mut first => if a.is_ok() { a } else { second.await },
+        b = &mut second => if b.is_ok() { b } else { first.await },
+    }
+}
+
 pub(super) async fn talk_with(api: &impl Api, on: bool, words: &str, turns: &[Said], asked: u32, limit: Duration) -> Reply {
     if !on {
         return fail("setting", 0);
@@ -108,7 +126,7 @@ pub(super) async fn talk_with(api: &impl Api, on: bool, words: &str, turns: &[Sa
     let body = json!({ "op": "talk", "text": words, "turns": turns, "asked": asked.min(20) });
     let started = Instant::now();
     let ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    match tokio::time::timeout(limit, api.post(ENDPOINT, body.to_string())).await {
+    match tokio::time::timeout(limit, post(api, body.to_string(), STALL)).await {
         Err(_) | Ok(Err(ApiError::Timeout(_))) => fail("timeout", ms()),
         Ok(Ok(answer)) => read(&answer, ms()),
         Ok(Err(ApiError::NoToken)) => fail("no_token", ms()),
@@ -126,7 +144,12 @@ pub(super) async fn front_talk(text: String, turns: Vec<Said>, asked: u32) -> Re
         return fail("setting", 0);
     }
     let Ok(api) = HttpApi::from_process() else { return fail("offline", 0) };
-    talk_with(&api, on, &text, &turns, asked, LIMIT).await
+    let reply = talk_with(&api, on, &text, &turns, asked, LIMIT).await;
+    // The chat goes on without the door, so only the log says why it was quiet. Never the words.
+    if let Reply::Fail { reason, ms, .. } = &reply {
+        tracing::warn!("chat door: {reason} after {ms} ms");
+    }
+    reply
 }
 
 #[cfg(test)]

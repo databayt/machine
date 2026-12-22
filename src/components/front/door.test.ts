@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { type DoorReply, type DoorState, type DoorTalk, type DoorTurn, agreed, askedOf, decide, heldOf, saidOf, saneTalk, thread, wordsOf } from "./door-pure.ts"
+import { type DoorReply, type DoorState, type DoorTalk, type DoorTurn, agreed, askedOf, decide, heldOf, lineWords, plansOnly, saidOf, saneTalk, thread, wordsOf } from "./door-pure.ts"
 import { isFresh } from "./flow.ts"
 
 const talk = (o: Partial<DoorTalk>): DoorReply => ({ ok: true, ms: 9, talk: { next: "ask", say: "Sure.", goal: "Make a video", dept: "video", facts: ["for schools"], question: "Who is it for?", options: ["Owners", "Parents"], ...o } })
@@ -40,7 +40,7 @@ test("a failure never loses the words: the first goes on as today, a later one s
 })
 
 test("a small clear request runs as it is; after a question it starts from the agreed text", () => {
-  assert.deepEqual(decide(talk({ next: "run" }), null, 0), { kind: "pass", skip: true })
+  assert.deepEqual(decide(talk({ next: "run" }), null, 0), { kind: "pass", skip: true, small: true })
   assert.equal(decide(talk({ next: "run" }), held, 1).kind, "go")
 })
 
@@ -71,4 +71,30 @@ test("a reply of another shape is a failure", () => {
   assert.deepEqual(saneTalk({ ok: false, reason: "daily", ms: 4 }), { ok: false, reason: "daily", ms: 4 })
   const r = saneTalk({ ok: true, ms: 5, talk: { next: "ask", say: " Hi ", goal: "g", dept: null, facts: ["a", 3, " "], question: "q", options: ["x", "y"] } })
   assert.deepEqual(r, { ok: true, ms: 5, talk: { next: "ask", say: "Hi", goal: "g", dept: null, facts: ["a"], question: "q", options: ["x", "y"] } })
+})
+
+test("small talk is never the request: what comes after a greeting starts from its own words", () => {
+  const hello: DoorReply = { ok: true, ms: 1, talk: { next: "chat", say: "Hi.", goal: "Greet the team", dept: null, facts: ["said hey"], question: "", options: [] } }
+  const next = decide(hello, null, 0)
+  assert.ok(next.kind === "say" && next.state.goal === "" && next.state.facts.length === 0)
+  const chat: DoorTurn[] = [
+    { role: "user", text: "hey", front: "answer" },
+    { role: "assistant", text: "Hi.", front: "answer", door: next.state },
+  ]
+  assert.equal(heldOf(chat), null)
+  assert.deepEqual(decide({ ok: false, reason: "offline", ms: 1 }, heldOf(chat), 0), { kind: "pass", skip: false })
+  assert.deepEqual(wordsOf([...chat, { role: "user", text: "fix the typo", front: "answer" }]), ["fix the typo"])
+})
+
+test("a small clear request is done, not planned; a timeout says nothing about its size", () => {
+  assert.deepEqual(decide(talk({ next: "run" }), null, 0), { kind: "pass", skip: true, small: true })
+  assert.deepEqual(decide({ ok: false, reason: "timeout", ms: 1 }, null, 0), { kind: "pass", skip: true })
+  assert.deepEqual(["tech.lane.plan", "tech.web.fix", "video.film.plan"].map(plansOnly), [true, false, false])
+})
+
+test("an agreed video goes to the film line; other departments get a plan", () => {
+  assert.equal(lineWords("video", ["I want to generate a video", "Who is it for? Parents"]), "new video\nI want to generate a video\nWho is it for? Parents")
+  assert.equal(lineWords("video", ["أريد فيديو"]), "فيديو جديد\nأريد فيديو")
+  assert.equal(lineWords("tech", ["build a portal"]), null)
+  assert.equal(lineWords(null, ["x"]), null)
 })

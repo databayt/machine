@@ -5,7 +5,7 @@
 import { flushSync } from "react-dom";
 import type { Answered, AskQuestion } from "./ask-pure";
 import type { IntentPick } from "../intent/types";
-import { type DoorState, DOOR_TEXT_MAX, agreed, agreedNote, askedOf, decide, heldOf, saidOf, wordsOf } from "../front/door-pure";
+import { type DoorState, DOOR_TEXT_MAX, agreed, agreedNote, askedOf, decide, heldOf, lineWords, saidOf, wordsOf } from "../front/door-pure";
 import type { GateSource } from "../gate/types";
 import type { Message } from "./message";
 import { KUN, readTarget } from "./target-pure";
@@ -35,7 +35,7 @@ export function chatDoor(s: Bag19) {
     !task && !stageChat.current && !stationRef.current && editAt.current === null && !chatPrivate.current &&
     !dirs.length && !opensWithSlash(text) && !splitReferences(text) && !hasCrm(text) && text.length <= DOOR_TEXT_MAX && frontSkip.current !== text.trim();
 
-  const formulaFor = (text: string) => matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
+  const formulaFor = (text: string, dept: string = ctx.dept) => matchText(dept, text, ctx.repo || null, stationFocus(focusRef.current));
   const ownData = async (dept: string | null): Promise<boolean> => (await packInfo(dept ?? ctx.dept).catch(() => null))?.data === "own";
 
   /** The agreed request starts. `turns` is the chat up to and with the person's last words. */
@@ -44,8 +44,12 @@ export function chatDoor(s: Bag19) {
     const asked = askedOf(turns) > 0;
     const first = words[0] ?? state.goal;
     // The first words name the formula; everything said since fills it.
-    const named = await formulaFor(first);
-    const full = asked && usableMatch(named) ? await formulaFor(words.join("\n")) : named;
+    const own = await formulaFor(first);
+    // A film that nothing more exact fits goes to the film line, which is its plan already.
+    const line = usableMatch(own) ? null : lineWords(state.dept, words);
+    const found = line && state.dept ? await formulaFor(line, state.dept) : own;
+    const named = line ? { ...found, dept: found.dept ?? state.dept } : own;
+    const full = !line && asked && usableMatch(named) ? await formulaFor(words.join("\n")) : named;
     // The chat as the work will find it: nothing running. Flushed, because the starter reads the live state.
     const rest = (all: Message[]) => flushSync(() => { setMessages(all); setJobId(null); });
     if (usableMatch(named)) {
@@ -74,7 +78,7 @@ export function chatDoor(s: Bag19) {
   };
 
   /** One turn at the door. `pass` sends the words the way they went before the door existed. */
-  const talk = async (text: string, picks: IntentPick[], pass: () => void, answers?: Answered[]) => {
+  const talk = async (text: string, picks: IntentPick[], pass: (small: boolean) => void, answers?: Answered[]) => {
     const words = text.trim();
     const id = crypto.randomUUID();
     const held = heldOf(messages);
@@ -107,7 +111,7 @@ export function chatDoor(s: Bag19) {
     if (next.kind === "pass") {
       flushSync(() => { setMessages(messages); setJobId(null); });
       if (next.skip) frontSkip.current = words;
-      return pass();
+      return pass(!!next.small);
     }
     if (next.kind === "go") return go(next.state, turns, picks);
     const said = reply?.ok ? reply.talk : null;

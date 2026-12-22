@@ -43,6 +43,8 @@ export const ASK_MAX = 3
 /** kun refuses a longer message; one that long is a full request already. */
 export const DOOR_TEXT_MAX = 2000
 
+const ARABIC = /[\u0600-\u06FF]/
+
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [])
 
 /** The Rust reply as the page may rely on it: an unexpected shape is a failure, never a half-answer. */
@@ -85,7 +87,10 @@ export const heldOf = (all: readonly DoorTurn[]): DoorState | null => thread(all
 
 /** What the person said, in order: a pressed answer keeps its question, or "Yes" would mean nothing. */
 export function wordsOf(all: readonly DoorTurn[]): string[] {
-  return thread(all)
+  const talk = thread(all)
+  // Small talk before the request ("hey") is not the request: it would name the formula and be sent as the work.
+  return talk
+    .slice(talk.findLastIndex((m) => !!m.door && !m.door.goal) + 1)
     .filter((m) => m.role === "user")
     .flatMap((m) => (m.answers?.length ? m.answers.map((a) => `${a.question} ${a.answer}`) : [m.text]))
     .map((w) => w.trim())
@@ -94,23 +99,33 @@ export function wordsOf(all: readonly DoorTurn[]): string[] {
 
 export type DoorNext =
   /** Today's path, with the person's own words. `skip`: the first message was read already, it is not read twice. */
-  | { kind: "pass"; skip: boolean }
+  | { kind: "pass"; skip: boolean; small?: boolean }
   | { kind: "say"; state: DoorState }
   | { kind: "go"; state: DoorState }
+
+/** Departments with a production line of their own: agreed work that no formula named starts there, by the department's own words for it. */
+const LINES: Record<string, { en: string; ar: string }> = { video: { en: "new video", ar: "فيديو جديد" } }
+
+/** The words that open the department's line for what was agreed, or null when it has none and a plan is made instead. */
+export function lineWords(dept: string | null, words: readonly string[]): string | null {
+  const line = dept ? LINES[dept] : undefined
+  return line ? [ARABIC.test(words[0] ?? "") ? line.ar : line.en, ...words].join("\n") : null
+}
+
+/** The formulas that plan a new job from nothing. A request the door calls small and clear is done, not planned. */
+export const plansOnly = (formula: string): boolean => formula.endsWith(".lane.plan")
 
 /** What a reply means here. Nothing is ever lost: with no goal yet the words go on as they always did, else the work starts from what is known. */
 export function decide(reply: DoorReply, held: DoorState | null, asked: number): DoorNext {
   if (!reply.ok) return held ? { kind: "go", state: held } : { kind: "pass", skip: reply.reason === "timeout" }
   const t = reply.talk
   const state: DoorState = { goal: t.goal, facts: t.facts, dept: t.dept, question: "", ms: reply.ms }
-  if (t.next === "chat") return { kind: "say", state: held ? { ...held, question: "", ms: reply.ms } : state }
-  if (t.next === "run" && !held) return { kind: "pass", skip: true }
+  if (t.next === "chat") return { kind: "say", state: held ? { ...held, question: "", ms: reply.ms } : { ...state, goal: "", facts: [] } }
+  if (t.next === "run" && !held) return { kind: "pass", skip: true, small: true }
   if (t.next === "ask" && t.question && asked < ASK_MAX) return { kind: "say", state: { ...state, question: t.question } }
   if (!state.goal) return held ? { kind: "go", state: held } : { kind: "pass", skip: true }
   return { kind: "go", state }
 }
-
-const ARABIC = /[\u0600-\u06FF]/
 
 /** The agreed request: the goal, the facts, then the person's own words, which win where they differ. Written in the person's language. */
 export function agreed(state: Pick<DoorState, "goal" | "facts">, words: readonly string[]): string {
