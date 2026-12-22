@@ -18,13 +18,12 @@ test("work that only starts like one is work", () => {
   for (const s of ["stop the invoice emails", "how is it going with the Riyadh lead?", "status page for hogwarts", "change the header", "change step 3", "أوقف رسائل الفواتير", "cancel my booking"]) assert.equal(controlOf(s), null, s)
 })
 
-test("the words are about the plan that runs; a stop is never for one that ended", () => {
+test("only a plan that runs now is talked about: one that ended leaves the words to Claude", () => {
   const done = run("kun#1", "done")
   const going = run("kun#2", "running")
-  assert.equal(aboutRun([going, done], { kind: "status" }), going)
-  assert.equal(aboutRun([done], { kind: "status" }), done)
-  assert.equal(aboutRun([done], { kind: "stop" }), null)
-  assert.equal(aboutRun([], { kind: "status" }), null)
+  assert.equal(aboutRun([going, done]), going)
+  assert.equal(aboutRun([done]), null)
+  assert.equal(aboutRun([]), null)
 })
 
 test("the state names both running steps, and a stop says why", () => {

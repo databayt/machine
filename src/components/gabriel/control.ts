@@ -6,7 +6,7 @@ export async function planControl(text: string, isAr: boolean): Promise<string |
   const c = controlOf(text)
   if (!c) return null
   try {
-    const run = aboutRun(await gabrielRuns(), c)
+    const run = aboutRun(await gabrielRuns())
     // No plan here: "status" and "stop" may be meant for something else, so they go on as ever.
     if (!run) return null
     if (c.kind === "change") return changeLine(c.n, await gabrielChange(run.parent, c.n, c.text), isAr)

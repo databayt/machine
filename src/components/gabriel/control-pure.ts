@@ -30,9 +30,9 @@ export function controlOf(raw: string): Control | null {
   return null
 }
 
-/** The plan the words are about: the one that runs, else the newest this app ran. A stop is only for one that runs. */
-export function aboutRun(runs: readonly PlanRun[], c: Control): PlanRun | null {
-  return runs.find((r) => r.state === "running") ?? (c.kind === "stop" ? null : (runs.at(-1) ?? null))
+/** The plan the words are about: one that runs now, the newest first. A plan that ended answers nothing: "is it done?" in another chat is for Claude. */
+export function aboutRun(runs: readonly PlanRun[]): PlanRun | null {
+  return runs.findLast((r) => r.state === "running") ?? null
 }
 
 type Pair = { en: string; ar: string }

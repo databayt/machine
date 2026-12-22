@@ -73,7 +73,7 @@ export function chatSubmit(s: Bag19d) {
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
-    // A plan runs (or ran): "how is it going?", "stop" and "change step 3" are answered from its own state, with no model.
+    // A plan runs: "how is it going?", "stop" and "change step 3" are answered from its own state, with no model.
     const plan = controlOf(text) && !task ? await planControl(text, isAr) : null;
     if (plan) return say(text.trim(), plan);
     // A draft is attached: this message is the change asked of Kun, never the agent's.
