@@ -92,6 +92,13 @@ pub struct StageMs {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub decode: Option<u32>,
+    /// Conversation: the early decode, and the language check, that ran since the piece before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub early_decode: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub check: Option<u32>,
 }
 
 impl StageMs {
@@ -112,6 +119,8 @@ impl StageMs {
             first_draft: c(self.first_draft),
             stopped: c(self.stopped),
             decode: c(self.decode),
+            early_decode: c(self.early_decode),
+            check: c(self.check),
         }
     }
 }

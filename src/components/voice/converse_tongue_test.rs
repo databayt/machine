@@ -241,4 +241,8 @@ fn a_piece_carries_how_far_behind_its_job_was_and_how_long_its_final_decode_took
     tap.transcribe(&Job { behind: Duration::from_millis(5), ..final_job(&tone(1.0), Some("en")) }).unwrap();
     let p = tap.next_piece().unwrap();
     assert_eq!((p.lag, p.decode), (5, 0));
+    // The turn says what the listener did first; the next one starts clean.
+    assert!(p.before.0.is_some_and(|ms| ms >= 40), "{:?}", p.before);
+    tap.transcribe(&final_job(&tone(2.0), Some("en"))).unwrap();
+    assert_eq!(tap.next_piece().unwrap().before, (None, None));
 }

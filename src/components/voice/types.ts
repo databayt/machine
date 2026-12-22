@@ -133,7 +133,11 @@ stopped?: number,
 /**
  * Dictation: what the speech model itself took over the clip.
  */
-decode?: number, };
+decode?: number, 
+/**
+ * Conversation: the early decode, and the language check, that ran since the piece before.
+ */
+early_decode?: number, check?: number, };
 
 /**
  * One transcription.

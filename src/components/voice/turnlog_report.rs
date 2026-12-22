@@ -103,6 +103,9 @@ const CONVERSE: &[Spec] = &[
     ms("transcript", Some(300), |r| r.ms.transcript.zip(r.ms.endpoint).map(|(t, e)| t.saturating_sub(e))),
     // The final decode, and how far the listener was behind the live audio when it began (0 for words the early decode had).
     ms_max("decode", |r| r.ms.decode),
+    // What kept it: on a quiet Mac a check takes about 110 ms and a decode 200; four times that is a busy graphics chip.
+    ms_max("early decode", |r| r.ms.early_decode),
+    ms_max("language check", |r| r.ms.check),
     ms_max("listener behind", |r| r.lag),
     ms("first token", None, |r| span(r.ms.first_token, r.ms.transcript)),
     ms("kun: sign-in", None, |r| r.kun.as_ref()?.auth),

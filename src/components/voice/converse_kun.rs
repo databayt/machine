@@ -16,6 +16,8 @@ pub(super) struct Mark {
     /// How far the listener was behind the live audio, and how long the final decode took (ms).
     pub(super) lag: Option<u32>,
     pub(super) decode: Option<u32>,
+    /// The early decode and the language check before it (ms).
+    pub(super) before: (Option<u32>, Option<u32>),
     pub(super) cut: Option<CutBy>,
     /// How finished the turn judge heard the piece, in percent.
     pub(super) finished: Option<u8>,
@@ -56,7 +58,7 @@ impl CutBy {
 impl Mark {
     /// The turn's stage times with the final decode's time in `decode`.
     pub(super) fn stages(&self, mut ms: StageMs) -> StageMs {
-        ms.decode = self.decode;
+        (ms.decode, ms.early_decode, ms.check) = (self.decode, self.before.0, self.before.1);
         ms
     }
 }
@@ -70,10 +72,11 @@ impl Tracker {
     }
 
     /// How the listener did for the open turn's piece: `lag` behind the live audio, `decode` the final decode (0 when the
-    /// early decode answered), `finished` the turn judge's percent. Nothing with no open turn.
-    pub fn listened(&mut self, lag: u32, decode: u32, finished: Option<u8>) {
+    /// early decode answered), `before` the early decode and the language check that ran first, `finished` the turn
+    /// judge's percent. Nothing with no open turn.
+    pub fn listened(&mut self, lag: u32, decode: u32, before: (Option<u32>, Option<u32>), finished: Option<u8>) {
         if let Some(o) = self.open.as_mut() {
-            (o.kun.lag, o.kun.decode, o.kun.finished) = (Some(lag), Some(decode), finished);
+            (o.kun.lag, o.kun.decode, o.kun.before, o.kun.finished) = (Some(lag), Some(decode), before, finished);
         }
     }
 
