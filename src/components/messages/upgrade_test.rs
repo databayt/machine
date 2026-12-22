@@ -117,6 +117,8 @@ fn settings_default_to_empty_signatures_on_for_both_and_the_mailbox_name() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("mail-settings.json");
     assert_eq!(settings::resolved(&path, HI).display_name, "Databayt");
+    assert!(settings::resolved(&path, SALES).signature_text.contains("sales@databayt.org"), "sales@ is signed before anyone sets it up");
+    assert!(settings::resolved(&path, HI).signature_text.is_empty());
     assert_eq!(settings::resolved(&path, SALES).display_name, "Databayt Sales");
     let all = settings::all(&path, |a| a == HI);
     assert_eq!((all.len(), all[0].connected, all[1].connected), (2, true, false));
@@ -130,6 +132,7 @@ fn settings_default_to_empty_signatures_on_for_both_and_the_mailbox_name() {
     .unwrap();
     assert_eq!((kept.display_name.as_str(), kept.signature_html.as_str(), kept.use_on_reply), ("Sales team", "<p>Bye</p>", false));
     assert_eq!(settings::resolved(&path, "SALES@databayt.org"), kept);
+    assert!(kept.signature_text.is_empty(), "a signature a person removed stays removed");
     assert_eq!(settings::resolved(&path, HI).display_name, "Databayt");
     assert_eq!(settings::store(&path, "x@y.com", &kept).unwrap_err(), MailError::BadAddress);
     std::fs::write(&path, b"garbage").unwrap();

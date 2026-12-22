@@ -56,6 +56,15 @@ pub fn default_name(address: &str) -> &'static str {
     if address.trim().eq_ignore_ascii_case("sales@databayt.org") { "Databayt Sales" } else { "Databayt" }
 }
 
+/// The signature of a mailbox nobody has set up yet, so mail from sales@ is signed the same on every computer.
+const SALES_SIGNATURE: &str = "فريق «بالقلم» · The Balqalam team\nDatabayt\nsales@databayt.org · balqalam.com";
+
+/// What a mailbox starts with. One that was saved keeps what was saved, an empty signature too.
+fn starting(address: &str) -> MailSettings {
+    let sales = key(address) == "sales@databayt.org";
+    MailSettings { signature_text: if sales { SALES_SIGNATURE.to_owned() } else { String::new() }, ..MailSettings::default() }
+}
+
 fn key(address: &str) -> String {
     address.trim().to_ascii_lowercase()
 }
@@ -65,10 +74,10 @@ fn load_map(path: &Path) -> BTreeMap<String, MailSettings> {
     fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-/// `address`'s settings with the default name filled in.
+/// `address`'s settings with the default name filled in, and the starting signature when nothing was saved.
 #[must_use]
 pub fn resolved(path: &Path, address: &str) -> MailSettings {
-    let mut s = load_map(path).remove(&key(address)).unwrap_or_default();
+    let mut s = load_map(path).remove(&key(address)).unwrap_or_else(|| starting(address));
     if s.display_name.trim().is_empty() {
         default_name(address).clone_into(&mut s.display_name);
     }
