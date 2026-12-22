@@ -67,7 +67,7 @@ fn typed_text_never_reads_as_a_flag() {
     assert_eq!(clean_text("  --dept sales  ").as_deref(), Some("dept sales"));
     assert_eq!(clean_text("-x").as_deref(), Some("x"));
     assert_eq!(clean_text("فيديو تعريفي").as_deref(), Some("فيديو تعريفي"));
-    assert_eq!(clean_text("a\nb").as_deref(), Some("ab"));
+    assert_eq!(clean_text("new video\nI want one").as_deref(), Some("new video I want one"));
     assert_eq!(clean_text(" - ").as_deref(), None);
     assert_eq!(clean_text(&"x".repeat(900)).unwrap().chars().count(), 500);
     assert_eq!(match_args("video", "  ", None, &nofocus()).unwrap(), None);

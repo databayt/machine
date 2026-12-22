@@ -59,14 +59,16 @@ export function Rehearsal(props: Now) {
         const last = now.current.messages[now.current.messages.length - 1];
         if (first === null && now.current.messages.length > from && last?.role === "assistant" && last.text) first = Date.now() - t0;
         const name = left[0];
-        const button = name && Date.now() - quietFrom > 400 ? pressable(name) : null;
+        // A card of the turn before is still on the page until this one is drawn.
+        const mine = now.current.messages.length > from;
+        const button = mine && name && Date.now() - quietFrom > 400 ? pressable(name) : null;
         if (name && button) {
           button.click();
           left.shift();
           quietFrom = Date.now();
           pressed.push({ name, ms: quietFrom - t0 });
         }
-        const again = !left.length && step.always && Date.now() - quietFrom > 400 ? pressable(step.always) : null;
+        const again = mine && !left.length && step.always && Date.now() - quietFrom > 400 ? pressable(step.always) : null;
         if (again) {
           again.click();
           quietFrom = Date.now();

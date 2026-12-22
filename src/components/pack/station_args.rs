@@ -195,7 +195,8 @@ pub fn clean_text(text: &str) -> Option<String> {
         .trim_start_matches('-')
         .trim_start()
         .chars()
-        .filter(|c| !c.is_control() || *c == ' ')
+        // A line break parts two words: dropped, "video\nI want" would read as "videoI want" and match nothing.
+        .map(|c| if c.is_control() { ' ' } else { c })
         .take(MAX_TEXT_CHARS)
         .collect();
     let t = t.trim().to_owned();
