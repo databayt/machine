@@ -10,6 +10,8 @@ export interface DoorState {
   question: string
   ms: number
   ask?: string
+  /** The request was spoken, at least in part. */
+  voice?: boolean
 }
 
 export interface DoorTalk {

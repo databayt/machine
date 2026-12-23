@@ -58,10 +58,44 @@ fn exam_department() {
             let g = engine.run_gate_without(&vocab, &GateInput { raw: text, source: "typed", selected_dept: "tech", repo: None, hidden: &[] }, without);
             picked += usize::from(g.dept.is_some());
             right += usize::from(g.dept.is_some() && g.dept == want);
-            json!({ "id": q["id"], "layer": "department", "expected": want, "got": g.dept, "pass": g.dept == want, "kind": q["kind"], "split": q["split"] })
+            json!({ "id": q["id"], "layer": "department", "expected": want, "got": g.dept, "pass": g.dept == want, "why": g.why, "score": g.score, "margin": g.margin, "scores": g.scores, "kind": q["kind"], "split": q["split"] })
         })
         .collect();
     let meta = json!({ "router": "machine.intent (packs alone)", "ran": results.len(), "root": root, "questions": qs.len(), "picked": picked, "right": right, "departments": all });
     fs::write(out, json!({ "meta": meta, "results": results }).to_string()).unwrap();
     eprintln!("exam department: {} questions, {picked} picked, {right} right", qs.len());
+}
+
+/// The department for each bank question asked where it belongs and from two other departments, as the app reads it (the
+/// department on the screen counts). `KUN_EXAM_HOME_OUT` gets every answer with its reasons.
+#[test]
+#[ignore = "reads a kun snapshot named by KUN_EXAM_ROOT"]
+fn exam_home() {
+    let Ok(root) = std::env::var("KUN_EXAM_ROOT") else { return };
+    let root = Path::new(&root);
+    let all = pack::departments_in(root);
+    let (packs, _) = load_packs(root, &all);
+    let categories = gate::categories_in(root).unwrap_or_else(|_| json!({ "categories": [] }));
+    let engine = Engine::new(&packs, &categories, &[]).learn_from(root);
+    let vocab = engine.fold_vocab(&Vocab::default());
+    let mut rows = Vec::new();
+    for q in &banks(root) {
+        let Some(want) = expected(q) else { continue };
+        let Some(at) = all.iter().position(|d| *d == want) else { continue };
+        let without = (q["split"] == "train").then_some(want.as_str());
+        for step in [0, 1, 4] {
+            let home = &all[(at + step) % all.len()];
+            let g = engine.run_gate_without(&vocab, &GateInput { raw: q["prompt"].as_str().unwrap_or_default(), source: "typed", selected_dept: home, repo: None, hidden: &[] }, without);
+            rows.push(json!({ "id": q["id"], "split": q["split"], "own": step == 0, "home": home, "want": want, "dept": g.dept, "used": g.used_dept, "why": g.why, "formula": g.formula }));
+        }
+    }
+    for split in ["train", "holdout"] {
+        for own in [true, false] {
+            let of: Vec<_> = rows.iter().filter(|r| r["split"] == split && r["own"] == own).collect();
+            eprintln!("{split} own={own}: {} of {} right", of.iter().filter(|r| r["used"] == r["want"]).count(), of.len());
+        }
+    }
+    if let Ok(out) = std::env::var("KUN_EXAM_HOME_OUT") {
+        fs::write(out, json!(rows).to_string()).unwrap();
+    }
 }

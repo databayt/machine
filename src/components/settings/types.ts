@@ -117,6 +117,10 @@ autoStart: boolean,
  */
 door: boolean, 
 /**
+ * One request: the words and every control are read once and always sent in the standard form (`gate::standard`). Missing in older files, which read as off.
+ */
+oneRequest: boolean, 
+/**
  * The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
  */
 lane_models: { [key in string]: LaneModel }, };

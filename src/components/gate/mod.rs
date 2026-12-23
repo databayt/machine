@@ -18,9 +18,12 @@ pub mod pool;
 pub mod prepare;
 pub mod prepare_live;
 pub mod prepare_types;
+pub mod reader;
 pub mod redact;
 pub mod refs;
 pub mod settle;
+pub mod signals;
+pub mod standard;
 pub mod sync;
 pub mod vocab;
 
@@ -68,6 +71,12 @@ mod line_tests;
 #[cfg(test)]
 #[path = "prepare_test.rs"]
 mod prepare_tests;
+#[cfg(test)]
+#[path = "one_request_eval_test.rs"]
+mod one_request_eval_tests;
+#[cfg(test)]
+#[path = "one_request_test.rs"]
+mod one_request_tests;
 #[cfg(test)]
 #[path = "refs_test.rs"]
 mod refs_tests;

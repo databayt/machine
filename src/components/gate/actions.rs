@@ -12,6 +12,7 @@ use super::{
     prepare_live::Live,
     prepare_types::{PrepareInput, Step},
     queries::{categories_in, packs_now},
+    reader,
     recent::{RECENT, RecentRun, recent},
     state::{DIRTY, KICK, login, machine, off_thread, with_index},
     types::{GateError, GatePack},
@@ -119,6 +120,12 @@ async fn prepare(input: PrepareInput) -> Result<Step, GateError> {
     off_thread(move || Ok(run(&input, &Live))).await
 }
 
+/// `read_request` — the one reader of a new request (`reader.rs`): the formula its words ask for, and in which department.
+#[tauri::command]
+async fn read_request(department: String, text: String, source: String, repo: Option<String>, focus: Option<station::StationFocus>) -> station::Match {
+    reader::read_request(&department, &text, &source, repo.as_deref(), &focus.unwrap_or_default()).await
+}
+
 /// `recent_traces` — the last runs that left a trace, newest first, for the chat network in Docs. Read only.
 #[tauri::command]
 async fn recent_traces() -> Result<Vec<RecentRun>, GateError> {
@@ -134,5 +141,5 @@ async fn intent_lanes() -> Result<Vec<LaneChoice>, GateError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, record_move, pool, prepare, recent_traces, intent_lanes]
+    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, record_move, pool, prepare, read_request, recent_traces, intent_lanes]
 }

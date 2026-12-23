@@ -3,6 +3,7 @@
 // answers, until Rust is done. A send is one call when nobody has to be asked.
 // node --test src/components/gate/actions.test.ts
 import { askFront, type FrontAskSpec, type FrontReplies } from "../front/ask.ts"
+import type { RequestSignals } from "../chat/request-pure.ts"
 import type { FrontOutcome, FrontSource } from "../front/types.ts"
 import type { IntentPick } from "../intent/types.ts"
 import type { Gate, GatePack, GateSource, IntentLane, LedgerLine, Stages, TaskSpec } from "./types.ts"
@@ -36,6 +37,8 @@ export interface PrepareInput {
   private?: boolean
   /** The person, or an option they tapped, chose the route: an intent lane leaves it. */
   routePicked?: boolean
+  /** One request (settings `oneRequest`): what the controls add to the words. Given, the prompt is always the standard form. */
+  signals?: RequestSignals | null
   /** Show what the gate makes of the words and nothing else: nothing is written, asked or refined (the docs' preview). */
   preview?: boolean
 }
@@ -92,6 +95,8 @@ export interface PrepareWire {
   routePicked?: boolean
   refine: boolean
   preview: boolean
+  signals?: RequestSignals
+  standard?: boolean
   replies: { front?: FrontReplies; refine?: { text: string | null; ms: number } }
 }
 
@@ -122,6 +127,7 @@ export async function runPrepare(i: PrepareInput, call: (wire: PrepareWire) => P
     preview: !!i.preview,
     replies: {},
     ...(i.routePicked ? { routePicked: true } : {}),
+    ...(i.signals ? { signals: i.signals, standard: true } : {}),
   }
   for (let n = 0; n < STEPS; n++) {
     const step = await call(wire)

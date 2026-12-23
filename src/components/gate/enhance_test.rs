@@ -32,7 +32,7 @@ fn the_prompt_is_the_page_prompt_for_every_recorded_case() {
             ),
         };
         let (refs, picked) = (strings(&c["refs"]), strings(&c["picked"]));
-        let out = enhance(&gate, pack.as_ref(), c["lang"] == "ar", Extras { task: task.as_ref(), category: category.as_ref(), refs: &refs, picked: &picked, flow: &[] });
+        let out = enhance(&gate, pack.as_ref(), c["lang"] == "ar", Extras { task: task.as_ref(), category: category.as_ref(), refs: &refs, picked: &picked, ..Extras::default() });
         assert!(out.ends_with(&format!("\n\n{RESTATE}")));
         if bless.keep(Value::String(out.clone()), out == c["out"].as_str().unwrap()) {
             continue;

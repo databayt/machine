@@ -424,10 +424,11 @@ test("a refused department is a failed fill: nothing is filled, the fallback run
 })
 
 test("the settings flags: a field missing from an older file reads as on, false reads off, nothing readable is off", () => {
-  assert.deepEqual(flagsFrom({}), { askFirst: true, aware: true, door: false })
-  assert.deepEqual(flagsFrom({ askFirst: false, aware: false }), { askFirst: false, aware: false, door: false })
+  assert.deepEqual(flagsFrom({}), { askFirst: true, aware: true, door: false, oneRequest: false })
+  assert.deepEqual(flagsFrom({ askFirst: false, aware: false }), { askFirst: false, aware: false, door: false, oneRequest: false })
   assert.equal(flagsFrom({ door: true }).door, true)
-  assert.deepEqual(flagsFrom(null), { askFirst: true, aware: true, door: false })
+  assert.equal(flagsFrom({ oneRequest: true }).oneRequest, true)
+  assert.deepEqual(flagsFrom(null), { askFirst: true, aware: true, door: false, oneRequest: false })
 })
 
 test("once the run is busy, `starting` is false: the chat's own rules for a busy run apply", async () => {

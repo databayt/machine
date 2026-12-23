@@ -22,6 +22,8 @@ use super::{
     formula::is_short,
     refs::{already_formula, parse_refined, row_title, split_references},
     settle::{category_of, plain_gate, plain_task, settle_task},
+    signals::Signals,
+    standard::{CHANGES, Parts, standard},
     types::GatePack,
 };
 use crate::{
@@ -236,19 +238,25 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 let again = read(&gate.used_dept, Some((rt, rewritten_by)));
                 settled = settle(again.map_or_else(|| TaskSpec { refined: Some(rt.clone()), ..settled.clone() }, |a| a.task), &gate);
             }
+            let (stays, ar) = (gate.used_dept == i.selected_dept, arabic(i, body));
+            let chosen = i.signals.lines(stays, ar);
+            let rows: Vec<String> = split.as_ref().map(|s| s.rows.clone()).unwrap_or_default();
             prompt = if already_formula(&text) {
                 // A brief that is already a formula goes as it is; the lane's lines follow it.
                 let lines = flow_lines(flow);
-                format!("{text}{block}{}{lines}", if lines.is_empty() { "" } else { "\n\n" })
+                format!("{text}{block}{}{lines}{}", if lines.is_empty() { "" } else { "\n\n" }, i.signals.block(stays, ar))
+            } else if arranges && i.standard && !is_short(&text) {
+                // One request: no formula matched, and the words still go in the standard form, filled with what is known.
+                let (g, tf) = (GateFacts::from(&gate), TaskFacts::from(&settled));
+                standard(&text, &g, pack, &Parts { task: Some(&tf), refs: &rows, chosen: &chosen, flow, changes: gate.act || lane.is_some_and(|l| CHANGES.contains(&l.id.as_str())) }, ar)
             } else if arranges {
                 // No formula matched: the words and a few notes, never a form.
                 let (g, tf) = (GateFacts::from(&gate), TaskFacts::from(&settled));
-                format!("{}{block}", with_notes(&text, &g, Some(&tf), flow, arabic(i, body)))
+                format!("{}{block}{}", with_notes(&text, &g, Some(&tf), flow, ar), i.signals.block(stays, ar))
             } else {
                 let (g, tf) = (GateFacts { corrected: text, ..GateFacts::from(&gate) }, TaskFacts::from(&settled));
-                let rows: Vec<String> = split.as_ref().map(|s| s.rows.clone()).unwrap_or_default();
                 let picked = live_slots(i, [body, &gate.corrected]);
-                enhance(&g, pack, i.lang == "ar", Extras { task: Some(&tf), category: category_of(&settled, &cats).as_ref(), refs: &rows, picked: &picked, flow })
+                enhance(&g, pack, i.lang == "ar", Extras { task: Some(&tf), category: category_of(&settled, &cats).as_ref(), refs: &rows, picked: &picked, flow, chosen: &chosen })
             };
             route.clone_from(&gate.route);
             is_plan = gate.mode.as_deref() == Some("plan");
@@ -266,10 +274,13 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
         } else {
             prompt = with_typed(prompt, body, &gate.corrected, arabic(i, body));
         }
+        // Only the panel's choices go with a reply: the selects were said when the chat began.
+        prompt.push_str(&Signals { panel: i.signals.panel.clone(), panel_line: i.signals.panel_line.clone(), ..Signals::default() }.block(true, arabic(i, body)));
         gate = Gate { dept: None, used_dept: i.selected_dept.clone(), route: i.route.clone(), mode: None, agent: None, lane: None, skills: Vec::new(), ..gate };
         // A reply or a filled formula is not a new task: no category, no assumptions (they would only be noise on the ledger).
         TaskSpec { category: None, assumptions: Vec::new(), missing: Vec::new(), ..settle(task0, &gate) }
     };
+    let task = i.signals.on_task(task, gate.used_dept == i.selected_dept);
     let t4 = Instant::now();
     let stages = Stages { load: ms(t0, t1), gate: ms(t1, t2), refine: refine_ms, enhance: ms(t3, t4) };
     let line = new_line(&gate, &LineExtras { id: &i.id, enhanced: &prompt, category: task.category.as_ref().map(|c| c.id.as_str()), assumptions: &task.assumptions, refined, stages: Some(stages.clone()) });

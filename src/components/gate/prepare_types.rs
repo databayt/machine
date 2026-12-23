@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{lanes::{IntentLane, LaneScore}, ledger::Line, types::GatePack};
+use super::{lanes::{IntentLane, LaneScore}, ledger::Line, signals::Signals, types::GatePack};
 use crate::{
     front::stage::{AskSpec, Note, Replies, SourceInfo},
     intent::{read::{Gate, TaskSpec}, slots::Pick},
@@ -56,6 +56,10 @@ pub struct PrepareInput {
     pub route_picked: bool,
     /// Nothing is written, asked or refined: the docs show what the gate makes of a sentence.
     pub preview: bool,
+    /// What the controls beside the words say.
+    pub signals: Signals,
+    /// One request: an unmatched message goes in the standard form too (`standard.rs`), never as bare words and notes.
+    pub standard: bool,
     pub replies: Answers,
 }
 

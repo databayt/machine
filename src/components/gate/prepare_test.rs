@@ -58,7 +58,7 @@ fn answer(r: &Request) -> Reading {
     Reading { gate, task, outcome: Outcome { filled: vec!["where".to_owned()], ..Outcome::default() } }
 }
 
-struct Fake {
+pub(super) struct Fake {
     reads: RefCell<Vec<Request>>,
     records: RefCell<Vec<Line>>,
     /// Departments whose read is refused (`*`: every read).
@@ -69,11 +69,11 @@ struct Fake {
     lanes: LaneTable,
     lane_models: LaneModels,
     /// Changes what the gate made of the words.
-    tweak: Option<fn(&mut Gate)>,
+    pub(super) tweak: Option<fn(&mut Gate)>,
 }
 
 impl Fake {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default(), lane_models: LaneModels::new(), tweak: None }
     }
     fn refusing(dept: &'static str) -> Self {
@@ -119,7 +119,7 @@ impl Deps for Fake {
     }
 }
 
-fn input(over: &Value) -> PrepareInput {
+pub(super) fn input(over: &Value) -> PrepareInput {
     let mut base = json!({ "raw": "fix the promt page", "source": "typed", "selectedDept": "tech", "lang": "en", "mode": "full", "id": "send-1" });
     for (k, v) in over.as_object().unwrap() {
         base[k] = v.clone();
@@ -127,7 +127,7 @@ fn input(over: &Value) -> PrepareInput {
     serde_json::from_value(base).unwrap()
 }
 
-fn done(step: Step) -> Prepared {
+pub(super) fn done(step: Step) -> Prepared {
     match step {
         Step::Done { prepared } => *prepared,
         other => panic!("expected the send to be done, got {other:?}"),

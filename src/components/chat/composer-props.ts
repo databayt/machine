@@ -39,7 +39,7 @@ export interface ComposerProps {
     onDraftComposed?: () => Promise<string | null>;
   };
   /** `voice` when the words were dictated with the mic (and not rewritten since), else `typed`. */
-  onSend: (text: string, source: GateSource, dirs?: string[]) => void;
+  onSend: (text: string, source: GateSource, dirs?: string[], /** A live conversation hands it over: it was talked through. */ talked?: boolean) => void;
   onStop: () => void;
   busy: boolean;
   /** Messages sent while a turn runs wait here. Without it a send while a turn runs does nothing, as before. */

@@ -25,6 +25,10 @@ pub const PICK_MIN_SCORE: f64 = 2.0;
 /// ...and this lead over the second.
 pub const PICK_MIN_MARGIN: f64 = 1.0;
 
+/// How much more a sentence must read like the department on the screen for one word not to take it away. Chosen on the train
+/// half of kun's bank; on the holdout (23 Dec 2026) 261 of 284 stayed right where 254 did, and 384 of 568 still left when they should.
+pub(super) const LEAN_HOME: f64 = 1.0;
+
 /// The text must have at least this many words before it is routed.
 pub const PROBE_MIN_WORDS: usize = 3;
 

@@ -96,9 +96,9 @@ export function chatPanels(s: Bag21) {
   const composerBase: ComposerBase = {
     settings: settingsProp,
     lang,
-    onSend: (text, source, dirs) => {
+    onSend: (text, source, dirs, talked) => {
       longest.current = ""; // a sent message empties the box too: it is not an attempt left behind
-      void submitText(text, source, dirs);
+      void submitText(text, source, dirs, talked);
     },
     canSend,
     onStop: stopJob,

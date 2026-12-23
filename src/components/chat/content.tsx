@@ -202,7 +202,7 @@ export default function ChatContent(props: ChatProps) {
         />
       )}
       <Rehearsal messages={s.messages} busy={s.busy} dept={s.ctx.dept} ready={!!s.gateKit} newChat={s.newChat} submit={(text, source) => void s.submitText(text, source)} stop={() => void s.stopJob()} />
-      <ConverseHost lang={s.lang} context={s.composerBase.voice} onHandoff={(text) => s.composerBase.onSend(text, "voice")} onLines={s.voiceLines} />
+      <ConverseHost lang={s.lang} context={s.composerBase.voice} onHandoff={(text) => s.composerBase.onSend(text, "voice", [], true)} onLines={s.voiceLines} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ use super::{
     engine::Engine,
     fold::{Folded, correct, js_words, words_of},
     folded::FVocab,
-    points::{HAND_PICKED, PICK_MIN_MARGIN, PICK_MIN_SCORE, PROBE_MIN_WORDS},
+    points::{HAND_PICKED, LEAN_HOME, PICK_MIN_MARGIN, PICK_MIN_SCORE, PROBE_MIN_WORDS},
     route::{asks_to_act, match_formula, pick_route, repo_of},
     shapes::{Gate, GateInput},
     task::{TaskCategory, TaskDepartment, TaskFormula, TaskInput, TaskRepo, TaskSource, TaskSpec},
@@ -15,6 +15,14 @@ impl Engine {
     #[must_use]
     pub fn run_gate(&self, v: &FVocab, i: &GateInput<'_>) -> Gate {
         self.run_gate_without(v, i, None)
+    }
+
+    /// One ordinary word ("edit", "invoice") argues for `away` while the sentence as a whole reads like `home`: the request
+    /// stays where the person is. The same word may count as a skill and as a sub, so words are counted, not reasons.
+    fn one_word_away(&self, text: &str, home: &str, away: &str, why: &[String], without: Option<&str>) -> bool {
+        let mut said = why.iter().map(|w| w.rsplit(':').next().unwrap_or(w).to_lowercase());
+        let Some(first) = said.next() else { return false };
+        first != "learned" && said.all(|w| w == first) && self.learned.lean(&words_of(text), home, away, without).is_some_and(|l| l >= LEAN_HOME)
     }
 
     /// [`Engine::run_gate`] for an exam: `without` is the department of a question the engine has learned from, so it is
@@ -42,6 +50,9 @@ impl Engine {
             s.why = vec!["learned".to_owned()];
             (s.score, s.margin) = (s.score.max(PICK_MIN_SCORE), s.margin.max(PICK_MIN_MARGIN));
             s.dept = Some(d.to_owned());
+        }
+        if taught.is_none() && addr.is_none() && s.dept.as_deref().is_some_and(|d| d != i.selected_dept && self.one_word_away(&corrected.text, i.selected_dept, d, &s.why, without)) {
+            s.dept = None;
         }
         // A department a repo brings has no words of its own to score, so any word would move the message out of it: what is
         // typed there stays there.

@@ -190,7 +190,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "If the station is unsure (confidence under 0.6), cannot be reached, or cannot fill the formula, the message goes on to the gate as you typed it.",
       "إن لم تكن المحطة متأكدة (ثقة أقل من 0.6) أو تعذّر الوصول إليها أو ملء الصيغة، مضت الرسالة إلى البوابة كما كتبتها.",
     ),
-    refs: { code: ["chat/options.ts usableMatch", "chat/chat-fill.ts matchText"] },
+    refs: { code: ["chat/options.ts usableMatch", "chat/read-request.ts readRequest"] },
   },
   "The formula asks, then runs": {
     why: T(

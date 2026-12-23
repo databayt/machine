@@ -14,7 +14,7 @@ import { planControl } from "../gabriel/control";
 import { plansOnly } from "../front/door-pure";
 import { controlOf } from "../gabriel/control-pure";
 import { opensWithSlash } from "./permission-pure";
-import { matchText } from "../pack/actions";
+import { readRequest } from "./read-request";
 import { readTarget } from "./target-pure";
 import { copy as socialCopy } from "../social/config";
 import { splitReferences } from "./attach";
@@ -30,7 +30,7 @@ export function chatSubmit(s: Bag19d) {
   const {
     chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
     stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue, task, chatRepo,
-    doorTakes, doorTalk, atDoor, doorAnswer, doorClose,
+    doorTakes, doorTalk, atDoor, doorAnswer, doorClose, flags,
   } = s;
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
@@ -60,7 +60,7 @@ export function chatSubmit(s: Bag19d) {
     say("", t(socialCopy.refineFailed).replace("{why}", why));
     setFill({ text, focus: true, n: ++fillN.current });
   };
-  const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
+  const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = [], talked = false) => {
     // A turn is running: the message waits in the chat's queue and goes when the turn ends well.
     if (busy) return queue.add(text, source, dirs);
     // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
@@ -93,13 +93,14 @@ export function chatSubmit(s: Bag19d) {
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
     // The door talks first; what it passes on takes the way below.
-    if (doorTakes(text, source, dirs)) return void doorTalk(text, picks, (small) => void onward(text, source, dirs, picks, small));
+    // What a live conversation hands over was talked through already.
+    if (!talked && doorTakes(text, source, dirs)) return void doorTalk(text, source, picks, (small) => void onward(text, source, dirs, picks, small));
     return onward(text, source, dirs, picks);
   };
   /** The formula the words match, else the gate and the agent. */
   const onward = async (text: string, source: GateSource, dirs: string[], picks: Picks, small = false) => {
     if (!busy && !opensWithSlash(text) && messages.every((m) => m.command || m.door || (m.local && m.front === "answer")) && !stationRef.current) {
-      const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
+      const m = await readRequest(flags.current.oneRequest, { dept: ctx.dept, text: readable(text).text, source, repo: ctx.repo || null, focus: stationFocus(focusRef.current) });
       if (usableMatch(m) && !(small && plansOnly(m.id))) {
         const sp = splitReferences(text);
         // No second Enter: the match starts (the card, the questions for what is missing, the run). If the fill fails, the

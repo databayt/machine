@@ -14,7 +14,8 @@ import { departmentNamed } from "./repos";
 import { doorTalk } from "../front/door";
 import { hasCrm } from "./private-pure";
 import { isFresh } from "../front/flow";
-import { matchText, packInfo } from "../pack/actions";
+import { packInfo } from "../pack/actions";
+import { readRequest } from "./read-request";
 import { opensWithSlash } from "./permission-pure";
 import { splitReferences } from "./attach";
 import { stationFocus } from "./focus";
@@ -31,11 +32,11 @@ export function chatDoor(s: Bag19) {
 
   /** Whether this message is the door's: a new chat's words to Kun, with nothing attached and nothing private. */
   const takes = (text: string, source: GateSource, dirs: readonly string[]): boolean =>
-    flags.current.door && source === "typed" && !busy && isFresh(messages, session) && readTarget() === KUN &&
+    flags.current.door && (source === "typed" || flags.current.oneRequest) && !busy && isFresh(messages, session) && readTarget() === KUN &&
     !task && !stageChat.current && !stationRef.current && editAt.current === null && !chatPrivate.current &&
     !dirs.length && !opensWithSlash(text) && !splitReferences(text) && !hasCrm(text) && text.length <= DOOR_TEXT_MAX && frontSkip.current !== text.trim();
 
-  const formulaFor = (text: string, dept: string = ctx.dept) => matchText(dept, text, ctx.repo || null, stationFocus(focusRef.current));
+  const formulaFor = (text: string, dept: string = ctx.dept) => readRequest(flags.current.oneRequest, { dept, text, source: "typed", repo: ctx.repo || null, focus: stationFocus(focusRef.current) });
   const ownData = async (dept: string | null): Promise<boolean> => (await packInfo(dept ?? ctx.dept).catch(() => null))?.data === "own";
 
   /** The agreed request starts. `turns` is the chat up to and with the person's last words. */
@@ -55,7 +56,7 @@ export function chatDoor(s: Bag19) {
     if (usableMatch(named)) {
       rest(asked ? turns : turns.slice(0, -1));
       return startRequest({
-        dept: named.dept || ctx.dept, formula: named.id, set: { ...named.set, ...(full.id === named.id ? full.set : {}) }, sentence: state.goal, from: "typed",
+        dept: named.dept || ctx.dept, formula: named.id, set: { ...named.set, ...(full.id === named.id ? full.set : {}) }, sentence: state.goal, from: "typed", source: state.voice ? "voice" : "typed",
         // Three questions were enough: the formula asks nothing more.
         ...(asked ? { refs: agreedNote(state, words), quiet: true } : {}),
         picks, words: words.join("\n"),
@@ -74,15 +75,17 @@ export function chatDoor(s: Bag19) {
   /** To Claude, through the gate; the front layer does not read it a second time. */
   const route = (state: DoorState, turns: Message[], picks: IntentPick[], text: string, asked: boolean) => {
     frontSkip.current = text.trim();
-    void sendRouted(text, "typed", picks, [], undefined, asked ? { base: turns, card: { sentence: state.goal } } : { base: turns.slice(0, -1) });
+    void sendRouted(text, state.voice ? "voice" : "typed", picks, [], undefined, asked ? { base: turns, card: { sentence: state.goal } } : { base: turns.slice(0, -1) });
   };
 
   /** One turn at the door. `pass` sends the words the way they went before the door existed. */
-  const talk = async (text: string, picks: IntentPick[], pass: (small: boolean) => void, answers?: Answered[]) => {
+  const talk = async (text: string, source: GateSource, picks: IntentPick[], pass: (small: boolean) => void, answers?: Answered[]) => {
     const words = text.trim();
     const id = crypto.randomUUID();
     const held = heldOf(messages);
     const asked = askedOf(messages);
+    // One spoken turn makes the request a spoken one: the ledger learns what dictation hears.
+    const voice = source === "voice" || !!held?.voice;
     const turns = [...messages, user(words, answers)];
     setJobId(id);
     setFill(null);
@@ -108,6 +111,7 @@ export function chatDoor(s: Bag19) {
       return;
     }
     const next = reply ? decide(reply, held, asked) : { kind: "go" as const, state: held! };
+    if (next.kind !== "pass" && voice) next.state.voice = true;
     if (next.kind === "pass") {
       flushSync(() => { setMessages(messages); setJobId(null); });
       if (next.skip) frontSkip.current = words;
@@ -129,7 +133,7 @@ export function chatDoor(s: Bag19) {
   const atDoor = !!last?.door && !!last.asked && last.front === "answer" && isFresh(messages, session);
   const doorAnswer = (items: Answered[]) => {
     const words = items.map((a) => a.answer).join(", ");
-    void talk(words, [], () => void sendRouted(words), items);
+    void talk(words, "typed", [], () => void sendRouted(words), items);
   };
   /** "Just start": no call, the work begins from what is known. */
   const doorStart = () => {

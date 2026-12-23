@@ -64,6 +64,9 @@ pub struct Settings {
     pub auto_start: bool,
     /// The chat door: a new chat talks a request over (a guess, three questions at most) before the work starts. Missing in older files, which read as off.
     pub door: bool,
+    /// One request: the words and every control are read once and always sent in the standard form (`gate::standard`). Missing in older files, which read as off.
+    #[serde(rename = "oneRequest")]
+    pub one_request: bool,
     /// The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
     #[serde(deserialize_with = "known_lane_models")]
     pub lane_models: LaneModels,
@@ -210,6 +213,7 @@ impl Default for Settings {
             ask_first: true,
             auto_start: true,
             door: false,
+            one_request: false,
             lane_models: LaneModels::new(),
         }
     }

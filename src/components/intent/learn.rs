@@ -73,9 +73,9 @@ impl Learned {
         }
     }
 
-    /// The best department and its lead over the second; `without` is the department of an example to leave out (the
+    /// Every department's score for these words, best first; `without` is the department of an example to leave out (the
     /// text itself, when an exam asks a question the table has learned). None for a short text or words it never saw.
-    pub(super) fn guess(&self, words: &[String], without: Option<&str>) -> Option<(&str, f64)> {
+    fn rank(&self, words: &[String], without: Option<&str>) -> Option<Vec<(usize, f64)>> {
         if words.len() < MIN_WORDS || self.depts.len() < 2 {
             return None;
         }
@@ -115,7 +115,20 @@ impl Learned {
             })
             .collect();
         scores.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        Some(scores)
+    }
+
+    /// The best department and its lead over the second.
+    pub(super) fn guess(&self, words: &[String], without: Option<&str>) -> Option<(&str, f64)> {
+        let scores = self.rank(words, without)?;
         Some((self.depts[scores[0].0].as_str(), scores[0].1 - scores[1].1)).filter(|_| scores[0].1 > 0.0)
+    }
+
+    /// How much more the whole sentence reads like `home` than like `other`; None when it cannot be said.
+    pub(super) fn lean(&self, words: &[String], home: &str, other: &str, without: Option<&str>) -> Option<f64> {
+        let scores = self.rank(words, without)?;
+        let of = |d: &str| scores.iter().find(|(i, _)| self.depts[*i] == d).map(|s| s.1);
+        Some(of(home)? - of(other)?)
     }
 
     /// The department to use instead of `picked` (what the packs' words chose), or none to keep it. Pure.

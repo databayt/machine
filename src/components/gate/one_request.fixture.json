@@ -1,0 +1,377 @@
+{
+ "notes": "One request, labelled by hand before anything was measured (23 Dec 2026). `selected`: the department on the screen; `want`: where a person would send it; `kind`: the intent lane, null when more than one is fair. `holdout` is never tuned against. Read by one_request_eval_test.rs.",
+ "rows": [
+  {
+   "text": "use your Edit tool to change the title in README.md",
+   "selected": "tech",
+   "want": "tech",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "أضف سطراً في README يقول إن الدخول مجاني",
+   "selected": "tech",
+   "want": "tech",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "why does the admission page load so slowly on a phone",
+   "selected": "tech",
+   "want": "tech",
+   "kind": null,
+   "signals": {
+    "block": "admission"
+   },
+   "split": "train"
+  },
+  {
+   "text": "the attendance export gives an empty file, find out why and repair it",
+   "selected": "support",
+   "want": "tech",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "write a short reply to the school that asked about instalments",
+   "selected": "tech",
+   "want": "sales",
+   "kind": "write",
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "which schools have not answered us this week",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "ask",
+   "signals": {
+    "sub": "outreach"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "make a reel about the parent app for Facebook",
+   "selected": "tech",
+   "want": "video",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "post about the new exam feature",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": null,
+   "signals": {
+    "sub": "social",
+    "panel": [
+     {
+      "key": "brand",
+      "value": "hogwarts"
+     },
+     {
+      "key": "channel",
+      "value": "Facebook"
+     }
+    ]
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "explain how the timetable block saves its data",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "explain",
+   "signals": {
+    "block": "timetable"
+   },
+   "split": "train"
+  },
+  {
+   "text": "a teacher cannot log in since yesterday, what should I tell her",
+   "selected": "support",
+   "want": "support",
+   "kind": null,
+   "signals": {
+    "sub": "desk"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "compare three attendance apps used in Saudi schools",
+   "selected": "tech",
+   "want": "rnd",
+   "kind": "research",
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "design a square card for the back to school offer",
+   "selected": "marketing",
+   "want": "image",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "give me ideas to win back schools that went quiet",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "review the login code for security holes",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "check",
+   "signals": {
+    "block": "auth"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "how much did we spend on servers last month",
+   "selected": "tech",
+   "want": "business",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "add a dark mode switch to the settings page",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {
+    "block": "settings"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "what should the team focus on next week",
+   "selected": "ceo",
+   "want": "ceo",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "cut the silence out of the interview video",
+   "selected": "tech",
+   "want": "video",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "translate the invoice page to Arabic",
+   "selected": "tech",
+   "want": "tech",
+   "kind": null,
+   "signals": {
+    "block": "finance"
+   },
+   "split": "train"
+  },
+  {
+   "text": "send the price list to the principal who called",
+   "selected": "support",
+   "want": "sales",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "صفحة القبول بطيئة على الجوال، ما السبب؟",
+   "selected": "tech",
+   "want": "tech",
+   "kind": null,
+   "signals": {
+    "block": "admission"
+   },
+   "split": "train"
+  },
+  {
+   "text": "ولي أمر يقول إن الفاتورة لا تفتح، ماذا أرد عليه؟",
+   "selected": "support",
+   "want": "support",
+   "kind": null,
+   "signals": {
+    "sub": "desk"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "اكتب رداً قصيراً للمدرسة التي سألت عن التقسيط",
+   "selected": "tech",
+   "want": "sales",
+   "kind": "write",
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "أي المدارس لم ترد علينا هذا الأسبوع؟",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "ask",
+   "signals": {
+    "sub": "outreach"
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "اعمل ريل عن تطبيق ولي الأمر",
+   "selected": "tech",
+   "want": "video",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "منشور عن ميزة الامتحانات الجديدة",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": null,
+   "signals": {
+    "sub": "social",
+    "panel": [
+     {
+      "key": "brand",
+      "value": "hogwarts"
+     },
+     {
+      "key": "channel",
+      "value": "Facebook"
+     }
+    ]
+   },
+   "split": "holdout"
+  },
+  {
+   "text": "اشرح لي كيف يحفظ الجدول الدراسي بياناته",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "explain",
+   "signals": {
+    "block": "timetable"
+   },
+   "split": "train"
+  },
+  {
+   "text": "قارن بين ثلاثة تطبيقات حضور في السعودية",
+   "selected": "tech",
+   "want": "rnd",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "صمم بطاقة مربعة لعرض العودة إلى المدارس",
+   "selected": "marketing",
+   "want": "image",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "أعطني أفكاراً لاستعادة المدارس التي توقفت عن الرد",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "راجع كود تسجيل الدخول وابحث عن الثغرات",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "check",
+   "signals": {
+    "block": "auth"
+   },
+   "split": "train"
+  },
+  {
+   "text": "كم صرفنا على الخوادم الشهر الماضي؟",
+   "selected": "tech",
+   "want": "business",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "أضف زر الوضع الليلي في صفحة الإعدادات",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {
+    "block": "settings"
+   },
+   "split": "train"
+  },
+  {
+   "text": "على ماذا يركز الفريق الأسبوع القادم؟",
+   "selected": "ceo",
+   "want": "ceo",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "احذف فترات الصمت من فيديو المقابلة",
+   "selected": "tech",
+   "want": "video",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "تصدير الحضور يعطي ملفاً فارغاً، ابحث عن السبب وأصلحه",
+   "selected": "support",
+   "want": "tech",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "المعلمة لا تستطيع الدخول منذ أمس",
+   "selected": "support",
+   "want": "support",
+   "kind": null,
+   "signals": {
+    "sub": "desk"
+   },
+   "split": "train"
+  },
+  {
+   "text": "أرسل قائمة الأسعار للمدير الذي اتصل",
+   "selected": "support",
+   "want": "sales",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "لخص ما قاله العملاء عن الأسعار",
+   "selected": "sales",
+   "want": "sales",
+   "kind": null,
+   "signals": {},
+   "split": "train"
+  },
+  {
+   "text": "خطط لإطلاق التطبيق في السودان",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  }
+ ]
+}

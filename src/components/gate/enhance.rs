@@ -11,23 +11,23 @@ use crate::intent::{fold::js_trim, read::HAND_PICKED};
 /// The line the playbook prompt ends with.
 pub const RESTATE: &str = "Restate this as the formula, then execute.";
 
-const HEADINGS_EN: [&str; 5] = ["Task", "Context", "References", "Constraints", "Deliverable"];
-const HEADINGS_AR: [&str; 5] = ["المهمة", "السياق", "المراجع", "القيود", "المُخرَج"];
+pub(super) const HEADINGS_EN: [&str; 5] = ["Task", "Context", "References", "Constraints", "Deliverable"];
+pub(super) const HEADINGS_AR: [&str; 5] = ["المهمة", "السياق", "المراجع", "القيود", "المُخرَج"];
 
-struct Labels {
+pub(super) struct Labels {
     dept: &'static str,
     route: &'static str,
     repo: &'static str,
     skills: &'static str,
     mentioned: &'static str,
-    assumed: &'static str,
-    missing: &'static str,
+    pub(super) assumed: &'static str,
+    pub(super) missing: &'static str,
 }
 
 const EN: Labels = Labels { dept: "Department", route: "Lane", repo: "Repo", skills: "Skills", mentioned: "Mentioned", assumed: "Assumed", missing: "Missing" };
 const AR: Labels = Labels { dept: "القسم", route: "المسار", repo: "المستودع", skills: "المهارات", mentioned: "مذكور", assumed: "افتراض", missing: "ناقص" };
 
-const fn labels(ar: bool) -> &'static Labels {
+pub(super) const fn labels(ar: bool) -> &'static Labels {
     if ar { &AR } else { &EN }
 }
 
@@ -84,18 +84,18 @@ fn refs_section(own: &str, refs: &[String]) -> String {
 }
 
 /// Attached material is material: the last Constraints bullet when anything is attached.
-fn with_precedence(constraints: String, refs: &[String], ar: bool) -> String {
+pub(super) fn with_precedence(constraints: String, refs: &[String], ar: bool) -> String {
     if refs.is_empty() {
         return constraints;
     }
     join([constraints, format!("- {}", if ar { PRECEDENCE_AR } else { PRECEDENCE_EN })])
 }
 
-fn constraint_bullets(pack: Option<&PackFacts>) -> Option<String> {
+pub(super) fn constraint_bullets(pack: Option<&PackFacts>) -> Option<String> {
     pack.filter(|p| !p.constraints.is_empty()).map(|p| p.constraints.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n"))
 }
 
-fn detected(g: &GateFacts, l: &Labels, ar: bool) -> Vec<String> {
+pub(super) fn detected(g: &GateFacts, l: &Labels, ar: bool) -> Vec<String> {
     let mut out = vec![format!("- {}: {}", l.dept, g.used_dept)];
     if let Some(route) = g.route.as_deref().filter(|r| !r.is_empty()) {
         let lane = g.lane.as_deref().filter(|l| !l.is_empty());
@@ -123,6 +123,8 @@ pub struct Extras<'a> {
     pub picked: &'a [String],
     /// The intent lane's instruction lines.
     pub flow: &'a [String],
+    /// What the person chose on the screen, as Context lines (`signals.rs`).
+    pub chosen: &'a [String],
 }
 
 /// The playbook prompt, on the pack's own formula skeleton. The headings are Arabic when `ar` and the pack has an Arabic formula.
@@ -143,6 +145,7 @@ pub fn enhance(g: &GateFacts, pack: Option<&PackFacts>, ar: bool, x: Extras<'_>)
     let l = labels(ar);
     let own = |k: usize| parsed.as_ref().map(|p| p.bodies[k].clone()).unwrap_or_default();
     let mut context = detected(g, l, ar);
+    context.extend(x.chosen.iter().cloned());
     context.extend(task_lines(x.task, l, ar));
     let constraints = constraint_bullets(pack).unwrap_or_else(|| own(3));
     let sections = [
@@ -170,6 +173,7 @@ fn fill(g: &GateFacts, pack: Option<&PackFacts>, own: &Sections, ar: bool, x: &E
     let constraints = if own.bodies[3].is_empty() { constraint_bullets(pack).unwrap_or_default() } else { own.bodies[3].clone() };
     let given = slots.join(", ");
     let mut context = detected(g, l, ar);
+    context.extend(x.chosen.iter().cloned());
     context.push(own.bodies[1].clone());
     context.extend(task_lines(x.task, l, ar));
     if !slots.is_empty() {

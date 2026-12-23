@@ -24,6 +24,7 @@ import { doing } from "../intent/doing-pure";
 import { detectBlock, shortTitle } from "./block-name";
 import { localRefs, mergeDirs } from "./mention-pure";
 import { panelChoices } from "../gear/pure";
+import { requestSignals } from "./request-pure";
 import { closeTurn } from "./parts-pure";
 import { plainFailure } from "./ready-pure";
 import { prepare } from "../gate/actions";
@@ -139,7 +140,7 @@ export function useChatSend(s: Bag6) {
       let lead = !!timing.formula || !!task || !!stageChat.current; // a department's lead works on a formula; Claude Code as it is does the rest
       let end: Outcome | null = null;
       let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
-      let finalText = "", talk = nothingSaid;
+      let finalText = "", talk = nothingSaid, told = false;
       // What the front layer made of a first message: run on (as ever), answer it, or open the split card.
       let front: FrontOutcome = { kind: "run", note: null };
       // A message whose split card was closed goes on without the front layer once; the next send, whatever it says, is a normal one.
@@ -182,10 +183,10 @@ export function useChatSend(s: Bag6) {
               route: route ?? null, routePicked: routeId !== null,
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
-              private: priv,
+              private: priv, signals: flags.current.oneRequest ? requestSignals({ focus: focusRef.current, panel: late.gear.composedRef.current, isAr, agent: opts.target ?? readTarget(), model, effort, mode: chatMode() }) : null,
             });
             askText = restoreCrm(g.prompt, seen.rows);
-            gateId = g.id;
+            gateId = g.id; told = flags.current.oneRequest;
             lead ||= opts.gate.mode === "full" && !!g.gate.formula;
             front = g.front;
             trace = traceGate(trace, g.gate, g.stages.refine ?? null);
@@ -207,7 +208,7 @@ export function useChatSend(s: Bag6) {
             // the gate never costs a send: the person's own text goes as typed
           }
         }
-        if (!opts?.askAs && !stageChat.current && !slash) askText += panelChoices(late.gear.composedRef.current, isAr);
+        if (!told && !opts?.askAs && !stageChat.current && !slash) askText += panelChoices(late.gear.composedRef.current, isAr);
         // A stopped send did not use what the front layer made of it: its note says so. (Applied after the stop check, never before.)
         const stopped = stoppedRef.current.delete(id);
         if (front.note) {

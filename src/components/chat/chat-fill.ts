@@ -4,9 +4,10 @@
 import { type Chip, chipFacts, routeChip } from "./keywords";
 import type { Match } from "../pack/types";
 import { copy } from "./config";
-import { fill as fillFormula, formulas, matchText, stationLog } from "../pack/actions";
+import { fill as fillFormula, formulas, stationLog } from "../pack/actions";
 import { listedId } from "../pack/formula-id";
 import { parseRefined } from "./refine";
+import { readRequest } from "./read-request";
 import { refine } from "./actions";
 import { refineFocus, stationFocus } from "./focus";
 import { routePreview } from "../route/actions";
@@ -18,8 +19,9 @@ export function chatFill(s: Bag13) {
   const {
     stationRef, setFormulaModel, setFormulaEffort, setFill, fillN, setRouteId, tapRef, slotsFor, ctx, focusRef,
     lastFill, gear, setSettingsOpen, carry, routes, probeN, formulaList, isAr, t, hidden, skillMatches, draft,
-    startRequest, sourceRef, setReadList,
+    startRequest, sourceRef, setReadList, flags,
   } = s;
+  const matched = (dept: string, text: string) => readRequest(flags.current.oneRequest, { dept, text, source: "typed", repo: ctx.repo || null, focus: stationFocus(focusRef.current) });
   /** Writes a filled prompt into the box, caret at the end, nothing sent; the route is set silently. */
   const writeFilled = (
     text: string,
@@ -84,7 +86,7 @@ export function chatFill(s: Bag13) {
   };
   /** ✨: the station's switch first; with an id and enough confidence the formula is filled with no model run. */
   const refineText = async (text: string) => {
-    const m = await matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
+    const m = await matched(ctx.dept, text);
     if (usableMatch(m)) {
       const prompt = await applyMatch({ ...m, id: m.id });
       if (prompt !== null) return prompt;
@@ -106,7 +108,7 @@ export function chatFill(s: Bag13) {
     const n = ++probeN.current;
     const dept = ctx.dept;
     const [m, route] = await Promise.all([
-      matchText(dept, text, ctx.repo || null, stationFocus(focusRef.current)),
+      matched(dept, text),
       routePreview(text, ctx.dept, ctx.repo || null).catch(() => null),
     ]);
     if (n !== probeN.current) return null;

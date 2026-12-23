@@ -60,3 +60,32 @@ fn small_talk_moves_nobody() {
         assert_eq!(pick(&t, s, None), None, "{s}");
     }
 }
+
+/// Two departments, one ordinary word each, and what kun's questions would teach about `tech`.
+fn two() -> crate::intent::read::Engine {
+    let pack = |d: &str, k: &str| {
+        serde_json::json!({ "department": d, "keywords": { "en": [k], "ar": [] }, "items": [], "repos": [], "routes": [], "default_route": "plan", "lead": d, "formulas": [],
+            "sub_rules": [{ "name": k, "keywords": { "en": [], "ar": [] }, "formulas": [] }] })
+    };
+    let packs: Vec<crate::intent::read::Pack> = serde_json::from_value(serde_json::json!([pack("tech", "bug"), pack("video", "edit")])).unwrap();
+    let mut e = crate::intent::read::Engine::new(&packs, &serde_json::json!({ "categories": [] }), &[]);
+    e.learned = super::Learned::new(vec!["tech".to_owned(), "video".to_owned()]);
+    for t in ["change the title in the readme file", "update the readme of the repo", "change a line in the settings file"] {
+        e.learned.add(t, "tech");
+    }
+    for t in ["cut the interview", "make the reel shorter", "join the two clips"] {
+        e.learned.add(t, "video");
+    }
+    e
+}
+
+#[test]
+fn one_ordinary_word_does_not_take_a_sentence_out_of_the_department_it_reads_like() {
+    use crate::{gate::vocab::Vocab, intent::read::GateInput};
+    let e = two();
+    let v = e.fold_vocab(&Vocab::default());
+    let from = |home: &str, raw: &str| e.run_gate(&v, &GateInput { raw, source: "typed", selected_dept: home, repo: None, hidden: &[] }).used_dept;
+    assert_eq!(from("tech", "edit the title in the readme file"), "tech", "the word counts as a keyword and as a sub, and is still one word");
+    assert_eq!(from("tech", "edit the interview and join the clips"), "video", "the whole sentence is about video");
+    assert_eq!(from("video", "edit the title in the readme file"), "tech", "from elsewhere the whole sentence still leads there");
+}

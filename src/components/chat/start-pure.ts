@@ -156,11 +156,12 @@ export function gateFor(req: Pick<StartReq, "from" | "source" | "picks">, o: { t
   return { source: req.source ?? ("typed" as GateSource), mode: "record" as const, picks: req.picks ?? [] }
 }
 
-/** The settings the chat reads: a field missing from an older file reads as on, except the door, which is off until it is switched on. */
-export const flagsFrom = (s: { askFirst?: boolean; aware?: boolean; door?: boolean } | null | undefined): { askFirst: boolean; aware: boolean; door: boolean } => ({
+/** The settings the chat reads: a field missing from an older file reads as on, except the door and the one request, which are off until they are switched on. */
+export const flagsFrom = (s: { askFirst?: boolean; aware?: boolean; door?: boolean; oneRequest?: boolean } | null | undefined): { askFirst: boolean; aware: boolean; door: boolean; oneRequest: boolean } => ({
   askFirst: s?.askFirst !== false,
   aware: s?.aware !== false,
   door: s?.door === true,
+  oneRequest: s?.oneRequest === true,
 })
 
 /** Whether Rust will run in this repo: it is cloned here and the profile lists it (or has engine access). Else a discussion runs with no repo: a refused repo would end it in an error. */
