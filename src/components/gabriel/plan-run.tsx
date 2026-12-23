@@ -100,7 +100,7 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
   const over = run?.state === "done"
   const ask = plan.ask
   useEffect(() => {
-    if (over && !wasJoined(parent)) sayEnded({ parent, ask })
+    if (over && !wasJoined(parent)) sayEnded({ parent, ask, auto: true })
   }, [over, parent, ask])
   const line = run && runLine(done ? { ...run, state: "done" } : run, isAr)
   const title = (n: number) => plan.steps.find((s) => s.n === n)?.title ?? ""
@@ -134,7 +134,7 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
                 {t(runCopy.free)}
               </button>
             )}
-            {run && !over && !!status?.children.some((c) => c.state === "closed" || c.state === "review") && (
+            {run && !!status?.children.some((c) => c.state === "closed" || c.state === "review") && (
               <button type="button" className={quiet} onClick={() => sayEnded({ parent, ask })}>
                 {t(runCopy.join)}
               </button>

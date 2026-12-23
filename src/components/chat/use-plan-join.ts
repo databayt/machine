@@ -13,7 +13,7 @@ export function usePlanJoin(s: Bag11) {
   now.current = s;
   const [waiting, setWaiting] = useState<PlanEnded | null>(null);
   const working = useRef(false);
-  useEffect(() => onEnded(setWaiting), []);
+  useEffect(() => onEnded((p) => (!p.auto || now.current.flags.current.oneRequest) && setWaiting(p)), []);
   const busy = s.jobId !== null;
   // A turn that runs finishes first.
   useEffect(() => {

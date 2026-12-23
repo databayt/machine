@@ -4,6 +4,8 @@ export interface PlanEnded {
   parent: string
   /** What the person asked for. */
   ask: string
+  /** Nobody pressed for it: the run ended by itself. The chat joins these only with the one-request path on. */
+  auto?: boolean
 }
 
 const EVENT = "kun:plan-ended"
