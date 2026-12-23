@@ -11,6 +11,7 @@ export const copy = {
   stepProof: { en: "What proves it", ar: "ما يثبته" },
   stepDept: { en: "Department", ar: "القسم" },
   stepLane: { en: "How it is done", ar: "كيف يُنجز" },
+  stepAgent: { en: "Who does it", ar: "من ينجزها" },
   lane: {
     lookup: { en: "Look up", ar: "بحث سريع" },
     research: { en: "Research", ar: "دراسة" },

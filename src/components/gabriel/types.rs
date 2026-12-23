@@ -24,6 +24,9 @@ pub struct PlanStep {
     /// Why it is not the tool that was asked for (a paid one that is not set up here).
     #[serde(default)]
     pub tool_note: Option<String>,
+    /// Another agent than Claude does the step (`codex`, `opencode`): only one that reads.
+    #[serde(default)]
+    pub agent: Option<String>,
     #[serde(default)]
     pub lane: String,
     #[serde(default)]
@@ -45,6 +48,9 @@ pub struct StepEdit {
     pub acceptance: Option<String>,
     pub dept: Option<String>,
     pub lane: Option<String>,
+    /// Who does it: an agent's id, or `claude`.
+    #[serde(default)]
+    pub agent: Option<String>,
     /// The step goes.
     #[serde(default)]
     pub drop: bool,

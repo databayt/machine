@@ -10,7 +10,7 @@ import { tr } from "../chat/config"
 import { gabrielOpen, gabrielPlan, gabrielRevise, gabrielRun, type PlanOpened, type PlanPreview, type PlanStep, type StepEdit } from "./actions"
 import { copy } from "./config"
 import { PlanRunView, useRunLimit } from "./plan-run"
-import { laneLabel } from "./pure"
+import { agentName, laneLabel } from "./pure"
 import { runCopy } from "./run-config"
 import { StepEditor } from "./step-edit"
 
@@ -169,6 +169,7 @@ export function PlanCard({
               <bdi>
                 {s.dept}
                 {s.sub ? `/${s.sub}` : ""} · {laneLabel(s.lane, isAr)}
+                {s.agent ? ` · ${agentName(s.agent)}` : ""}
                 {s.formula ? ` · ${s.formula}` : ""}
                 {s.tool ? ` · ${s.tool}` : ""}
               </bdi>

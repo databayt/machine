@@ -122,7 +122,11 @@ tool: string | null,
 /**
  * Why it is not the tool that was asked for (a paid one that is not set up here).
  */
-toolNote: string | null, lane: string, repo: string, 
+toolNote: string | null, 
+/**
+ * Another agent than Claude does the step (`codex`, `opencode`): only one that reads.
+ */
+agent: string | null, lane: string, repo: string, 
 /**
  * The `n` of the steps this one waits for.
  */
@@ -151,6 +155,10 @@ export type StepChange = { ok: boolean, reason: string | null, };
  * A person's change to one step before Accept; what is missing stays as it is.
  */
 export type StepEdit = { n: number, title: string | null, acceptance: string | null, dept: string | null, lane: string | null, 
+/**
+ * Who does it: an agent's id, or `claude`.
+ */
+agent: string | null, 
 /**
  * The step goes.
  */

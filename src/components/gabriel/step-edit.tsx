@@ -9,7 +9,7 @@ import { tr } from "../chat/config"
 import { DEPARTMENTS } from "../plugins/registry"
 import type { PlanStep, StepEdit } from "./actions"
 import { copy } from "./config"
-import { LANES, laneLabel } from "./pure"
+import { LANES, STEP_AGENTS, laneLabel, readsOnly } from "./pure"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
 
@@ -19,6 +19,7 @@ export function StepEditor({ step, only, busy, isAr, onSave, onClose }: { step: 
   const [acceptance, setAcceptance] = useState(step.acceptance)
   const [dept, setDept] = useState(step.dept)
   const [lane, setLane] = useState(step.lane)
+  const [agent, setAgent] = useState(step.agent ?? "claude")
   const save = (drop: boolean) =>
     onSave({
       n: step.n,
@@ -26,6 +27,7 @@ export function StepEditor({ step, only, busy, isAr, onSave, onClose }: { step: 
       acceptance: acceptance.trim() !== step.acceptance ? acceptance : null,
       dept: dept !== step.dept ? dept : null,
       lane: lane !== step.lane ? lane : null,
+      agent: readsOnly(lane) && agent !== (step.agent ?? "claude") ? agent : null,
       drop,
     })
   return (
@@ -54,6 +56,15 @@ export function StepEditor({ step, only, busy, isAr, onSave, onClose }: { step: 
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        {readsOnly(lane) && (
+          <NativeSelect value={agent} aria-label={t(copy.stepAgent)} onChange={(e) => setAgent(e.target.value)}>
+            {STEP_AGENTS.map((a) => (
+              <NativeSelectOption key={a.id} value={a.id}>
+                {a.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
         <button type="submit" className={`${quiet} font-medium text-foreground`} disabled={busy || !title.trim() || !acceptance.trim()}>
           {t(busy ? copy.checking : copy.save)}
         </button>

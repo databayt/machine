@@ -14,7 +14,7 @@ fn steps() -> Value {
 }
 
 fn edit(n: u32) -> StepEdit {
-    StepEdit { n, title: None, acceptance: None, dept: None, lane: None, drop: false }
+    StepEdit { n, title: None, acceptance: None, dept: None, lane: None, agent: None, drop: false }
 }
 
 #[test]
@@ -26,6 +26,14 @@ fn an_edit_changes_what_it_names_only() {
     assert_eq!(out[1]["dept"], "video");
     assert!(["sub", "formula", "tool"].iter().all(|k| out[1].get(k).is_none()), "the old department's own things go");
     assert!(edited(&steps(), &[edit(9)]).is_err() && edited(&steps(), &[edit(0)]).is_err());
+}
+
+#[test]
+fn another_agent_only_reads() {
+    let agent = |n, lane: Option<&str>| StepEdit { agent: Some("codex".into()), lane: lane.map(str::to_owned), ..edit(n) };
+    assert_eq!(edited(&steps(), &[agent(1, None)]).unwrap()[0]["agent"], "codex");
+    assert!(edited(&steps(), &[agent(1, Some("build"))]).unwrap()[0].get("agent").is_none());
+    assert!(edited(&steps(), &[agent(2, None)]).unwrap()[1].get("agent").is_none());
 }
 
 #[test]

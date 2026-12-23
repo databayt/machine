@@ -44,6 +44,12 @@ pub(super) async fn run_script(args: Vec<String>, limit: Duration) -> Result<(St
     Ok((String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned(), out.status.success()))
 }
 
+/// The ask names an agent a step may be given to.
+pub(super) fn names_agent(ask: &str) -> bool {
+    let ask = ask.to_lowercase();
+    ask.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| matches!(w, "codex" | "opencode"))
+}
+
 /// A readable reason when the script printed nothing parseable.
 pub(super) fn detail(stdout: &str, stderr: &str) -> String {
     let text = if stderr.trim().is_empty() { stdout } else { stderr };
@@ -70,7 +76,8 @@ where
     F: Fn(Vec<String>) -> Fut,
     Fut: Future<Output = Result<(String, String, bool), GabrielError>>,
 {
-    if let (Some((api, mode)), Some(repo)) = (front, repo)
+    // The front layer names no agent: an ask that does is the planner's.
+    if let (Some((api, mode)), Some(repo)) = (front.filter(|_| !names_agent(ask)), repo)
         && let Some(steps) = crate::front::split_steps(api, mode, ask, Some(repo)).await
     {
         fs::create_dir_all(dir)?;

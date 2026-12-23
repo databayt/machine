@@ -19,10 +19,14 @@ pub(super) fn edited(raw: &Value, edits: &[StepEdit]) -> Result<Value, GabrielEr
     let mut steps: Vec<Value> = raw.as_array().ok_or_else(bad)?.clone();
     for e in edits {
         let step = (e.n as usize).checked_sub(1).and_then(|i| steps.get_mut(i)).and_then(Value::as_object_mut).ok_or_else(bad)?;
-        for (key, value) in [("title", &e.title), ("acceptance", &e.acceptance), ("lane", &e.lane)] {
+        for (key, value) in [("title", &e.title), ("acceptance", &e.acceptance), ("lane", &e.lane), ("agent", &e.agent)] {
             if let Some(v) = value {
                 step.insert(key.into(), v.trim().into());
             }
+        }
+        // Another agent only reads: a step that now changes something is Claude's.
+        if step.get("lane").and_then(Value::as_str).is_none_or(|l| !matches!(l, "lookup" | "research")) {
+            step.remove("agent");
         }
         if let Some(d) = &e.dept {
             step.insert("dept".into(), d.as_str().into());

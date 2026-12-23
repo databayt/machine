@@ -33,6 +33,11 @@ export function stateLabel(state: string, isAr: boolean): string {
 
 /** The ways a step may be done, as kun's planner names them. */
 export const LANES = ["lookup", "research", "build", "mechanical", "free"] as const
+/** Who may do a step that only reads (kun's lib/step-agent.mjs); every other step is Claude's. */
+export const STEP_AGENTS = [{ id: "claude", name: "Claude" }, { id: "codex", name: "Codex" }, { id: "opencode", name: "opencode" }] as const
+export const readsOnly = (lane: string): boolean => lane === "lookup" || lane === "research"
+export const agentName = (id: string): string => STEP_AGENTS.find((a) => a.id === id)?.name ?? id
+
 /** A lane in words; one this app does not know is shown as kun wrote it. */
 export function laneLabel(lane: string, isAr: boolean): string {
   const c = (copy.lane as Record<string, { en: string; ar: string } | undefined>)[lane]

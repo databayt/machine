@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::{
     parse::{Parsed, parse_opened, parse_preview, parse_status},
     plans::{load_plan, new_id, save_plan},
-    run::{dry_plan, explain},
+    run::{dry_plan, explain, names_agent},
     validation::{clean_ask, plan_args, status_args, valid_parent, valid_plan_id, valid_repo},
 };
 use crate::settings::FrontMode;
@@ -248,4 +248,10 @@ fn a_change_is_read_with_its_reason_and_its_words_are_never_a_flag() {
     assert_eq!((said.ok, said.reason.as_deref()), (false, Some("running")));
     assert!(super::parse::parse_change(r#"{"ok":true,"ref":"kun#2","reason":null}"#).unwrap().ok);
     assert_eq!(super::validation::change_args("kun#9", 3, "--dry"), ["plan", "change", "--json", "--", "kun#9", "3", "--dry"]);
+}
+
+#[test]
+fn an_ask_that_names_an_agent_is_the_planners() {
+    assert!(names_agent("have Codex check it, then fix it") && names_agent("اطلب من opencode مراجعته"));
+    assert!(!names_agent("fix the codexes page") && !names_agent("add a flow"));
 }

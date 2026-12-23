@@ -11,7 +11,7 @@ import { openExternal } from "../brainstorm/actions"
 import { gabrielRun, gabrielRunState, gabrielStatus, gabrielStop, type PlanOpened, type PlanPreview, type PlanRun, type PlanStatus } from "./actions"
 import { copy } from "./config"
 import { sayEnded, wasJoined } from "./ended"
-import { stateLabel } from "./pure"
+import { agentName, stateLabel } from "./pure"
 import { runCopy } from "./run-config"
 import { canRun, limitOf, type RunLimit, runLabel, runLine, stepState } from "./run-pure"
 
@@ -166,7 +166,7 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
           const child = status?.children.find((c) => c.ref === s.ref)
           const state = stepState(s.ref, child?.state ?? null, run)
           const planned = plan.steps.find((x) => x.n === s.n)
-          const lane = [child?.lane ?? planned?.lane, planned?.tool].filter(Boolean).join(" · ")
+          const lane = [child?.lane ?? planned?.lane, planned?.tool, planned?.agent && agentName(planned.agent)].filter(Boolean).join(" · ")
           return (
             <li key={s.n} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
               <span className="text-muted-foreground">{s.n}.</span>
