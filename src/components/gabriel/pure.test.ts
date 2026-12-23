@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { planWorthy, stateLabel } from "./pure.ts"
+import { LANES, laneLabel, planWorthy, stateLabel } from "./pure.ts"
 
 test("two departments scoring 2 or more is worth a plan", () => {
   assert.equal(planWorthy("launch the new page", { tech: 3, marketing: 2, sales: 0 }), true)
@@ -37,4 +37,9 @@ test("the six states read in both languages; unknown ones as they are", () => {
   }
   assert.equal(stateLabel("running", false), "running")
   assert.equal(stateLabel("weird", true), "weird")
+})
+
+test("every lane has words in both languages, and an unknown one is shown as it is", () => {
+  for (const l of LANES) assert.ok(laneLabel(l, false) !== l && laneLabel(l, true) !== laneLabel(l, false), l)
+  assert.equal(laneLabel("judge", true), "judge")
 })

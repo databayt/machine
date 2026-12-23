@@ -5,6 +5,7 @@ use super::{
     bus,
     config::{BEAT_EVERY, PRIVATE_IMAGE},
     files::{listing, now_ms, sub},
+    panel::{PANEL_MAX, Who, ask_all},
     queries::door_dir,
     types::{Alive, DoorStatus},
 };
@@ -61,6 +62,30 @@ pub(super) async fn bus_image(job_id: String, prompt: String, seat: Option<Strin
     bus::global().person_image(&WebAsker, &job_id, &prompt, seat.as_deref(), ratio.as_deref()).await
 }
 
+/// `panel` — one question to several agents and chat sites at once, read only (see `panel.rs`). The chat's `stop` ends it.
+#[tauri::command]
+async fn panel(job_id: String, prompt: String, targets: Vec<String>, repo: Option<String>, department: Option<String>, private: Option<bool>) -> Result<Vec<bus::PanelAnswer>, String> {
+    if !crate::chat::valid_job_id(&job_id) {
+        return Err("job id is invalid".to_owned());
+    }
+    if prompt.trim().is_empty() || prompt.len() > crate::brainstorm::MAX_PROMPT_BYTES {
+        return Err("the question is empty or too long".to_owned());
+    }
+    let who: Vec<Who> = targets.iter().filter_map(|t| Who::parse(t)).collect();
+    if who.len() != targets.len() || who.is_empty() || who.len() > PANEL_MAX {
+        return Err(format!("name one to {PANEL_MAX} agents"));
+    }
+    let record = crate::chat::chat_record(&job_id, repo.filter(|r| !r.is_empty()), department.as_deref(), private == Some(true)).await.map_err(|e| e.to_string())?;
+    let (tx, mut rx) = tokio::sync::oneshot::channel();
+    let _running = crate::chat::register(&job_id, tx).map_err(|e| e.to_string())?;
+    let bus = bus::global();
+    let guard = bus.register(record).ok_or_else(|| "could not make a token for the run".to_owned())?;
+    tokio::select! {
+        answers = ask_all(bus, &WebAsker, guard.token(), &job_id, &prompt, &who) => Ok(answers),
+        _ = &mut rx => Err("stopped".to_owned()),
+    }
+}
+
 /// `bus_stop` — cancels the person's picture. True when it was being made.
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
@@ -84,5 +109,5 @@ async fn bus_picture(path: String) -> Option<String> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![door_status, bus_image, bus_stop, bus_picture]
+    tauri::generate_handler![door_status, bus_image, bus_stop, bus_picture, panel]
 }

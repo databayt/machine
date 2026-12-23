@@ -8,7 +8,7 @@ use super::{config::MAX_ASK_CHARS, types::GabrielError};
 pub(crate) fn clean_ask(raw: &str) -> Result<String, GabrielError> {
     let t = raw.trim();
     let n = t.chars().count();
-    if n == 0 || n > MAX_ASK_CHARS || matches!(t, "next" | "status" | "stop" | "sweep") {
+    if n == 0 || n > MAX_ASK_CHARS || matches!(t, "next" | "status" | "results" | "stop" | "sweep") {
         return Err(GabrielError::BadAsk);
     }
     Ok(t.to_owned())
@@ -50,6 +50,11 @@ pub(crate) fn plan_args(ask: &str, repo: Option<&str>, dry: bool, steps_file: Op
     }
     a.extend(["--json".into(), "--".into(), ask.into()]);
     a
+}
+
+/// The arguments after the script for `plan results`.
+pub(crate) fn results_args(parent: &str) -> Vec<String> {
+    ["plan", "results", "--json", "--", parent].map(String::from).to_vec()
 }
 
 /// The arguments after the script for `plan status`.

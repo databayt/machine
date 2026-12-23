@@ -13,6 +13,7 @@ import { getRefineTarget, routeRefine } from "../social/refine-target";
 import { planControl } from "../gabriel/control";
 import { plansOnly } from "../front/door-pure";
 import { controlOf } from "../gabriel/control-pure";
+import { askedSeveral } from "./join-pure";
 import { opensWithSlash } from "./permission-pure";
 import { readRequest } from "./read-request";
 import { readTarget } from "./target-pure";
@@ -28,7 +29,7 @@ const LONG_STOP = { private: extras.stopPrivate, repo: extras.stopRepo, long: ex
 
 export function chatSubmit(s: Bag19d) {
   const {
-    chatCites, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
+    chatCites, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, runSeveral, hintState,
     stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue, task, chatRepo,
     doorTakes, doorTalk, atDoor, doorAnswer, doorClose, flags,
   } = s;
@@ -71,6 +72,9 @@ export function chatSubmit(s: Bag19d) {
     if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
     if (cmd && !busy) editAt.current = null;
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
+    // "Ask Codex and opencode whether …": all of them, then one answer.
+    const several = flags.current.oneRequest && !busy ? askedSeveral(text, cmdData.snap.rows) : null;
+    if (several) return void runSeveral(text.trim(), several);
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
     // A plan runs: "how is it going?", "stop" and "change step 3" are answered from its own state, with no model.

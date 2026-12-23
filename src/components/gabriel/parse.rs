@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::types::{GabrielError, PlanOpened, PlanPreview, PlanStatus, StepChange};
+use super::types::{GabrielError, PlanOpened, PlanPreview, PlanResults, PlanStatus, StepChange};
 
 // ── pure: parsing ───────────────────────────────────────────────────────────
 
@@ -62,6 +62,14 @@ pub(crate) fn parse_change(stdout: &str) -> Result<StepChange, GabrielError> {
 }
 
 /// A status run's stdout.
+pub(crate) fn parse_results(stdout: &str) -> Result<PlanResults, GabrielError> {
+    let v = last_json(stdout)?;
+    if v["ok"] != true {
+        return Err(GabrielError::Failed(errors_of(&v).join("; ")));
+    }
+    Ok(PlanResults { parent: field(&v, "parent")?, steps: field(&v, "steps")? })
+}
+
 pub(crate) fn parse_status(stdout: &str) -> Result<PlanStatus, GabrielError> {
     let v = last_json(stdout)?;
     if v["ok"] != true {

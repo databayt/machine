@@ -23,7 +23,7 @@ pub use super::{
     bus_registry::{Bus, RunGuard, RunInfo, global},
     bus_rules::{CallerCtx, RunRecord, judge},
     bus_run::agent_reply,
-    bus_types::{BusImage, BusKind, BusRequest, BusResult, Mode, Target},
+    bus_types::{BusImage, BusKind, BusRequest, BusResult, Mode, PanelAnswer, Target},
     config::{AGENT_SECS, AGENTS, BUS_ENV, EVENT, EVENT_TEXT_MAX, IMAGE_LIMIT, IMAGE_SEATS, MAX_AGENT_RUNS, PICTURE_MAX, RATIOS, REPLY_MAX},
 };
 

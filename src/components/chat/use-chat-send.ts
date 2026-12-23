@@ -50,7 +50,7 @@ export function useChatSend(s: Bag6) {
       prompt: string,
       base: Message[] = messages,
       route?: string | null,
-      extra?: Pick<Message, "answers" | "declined" | "card">,
+      extra?: Pick<Message, "answers" | "declined" | "card" | "askAs">,
       opts?: {
         /** Overrides the chat's session for this run (a stage chat resumes its own). */
         session?: string | null;
@@ -133,7 +133,7 @@ export function useChatSend(s: Bag6) {
       ]);
       requestAnimationFrame(() => scrollToBottom());
       const startedAt = Date.now();
-      let askText = opts?.askAs ?? text;
+      let askText = opts?.askAs ?? extra?.askAs ?? text;
       let askRoute = route ?? null;
       let askDept = sessionDept.current;
       let gateId = "";
@@ -208,7 +208,7 @@ export function useChatSend(s: Bag6) {
             // the gate never costs a send: the person's own text goes as typed
           }
         }
-        if (!told && !opts?.askAs && !stageChat.current && !slash) askText += panelChoices(late.gear.composedRef.current, isAr);
+        if (!told && !opts?.askAs && !extra?.askAs && !stageChat.current && !slash) askText += panelChoices(late.gear.composedRef.current, isAr);
         // A stopped send did not use what the front layer made of it: its note says so. (Applied after the stop check, never before.)
         const stopped = stoppedRef.current.delete(id);
         if (front.note) {

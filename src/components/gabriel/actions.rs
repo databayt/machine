@@ -4,12 +4,13 @@ use tauri::{AppHandle, Emitter, Runtime, ipc::Invoke};
 
 use super::{
     config::{OPEN_TIMEOUT, PLAN_TIMEOUT, STATUS_TIMEOUT},
-    parse::{Parsed, parse_change, parse_opened, parse_status},
+    parse::{Parsed, parse_change, parse_opened, parse_results, parse_status},
     plans::{load_plan, plans_dir, save_plan, write_atomic},
+    revise::revise,
     run::{dry_plan, explain, run_script},
     runner,
-    types::{GabrielError, PlanOpened, PlanPreview, PlanRun, PlanStatus, StepChange},
-    validation::{change_args, clean_ask, plan_args, status_args, valid_parent, valid_plan_id, valid_repo},
+    types::{GabrielError, PlanOpened, PlanPreview, PlanRun, PlanResults, PlanStatus, StepChange, StepEdit},
+    validation::{change_args, clean_ask, plan_args, results_args, status_args, valid_parent, valid_plan_id, valid_repo},
 };
 
 /// `gabriel_plan` — a dry run of kun's planner: nothing is opened. The preview is saved so Accept opens
@@ -39,6 +40,12 @@ async fn gabriel_plan(ask: String, repo: Option<String>) -> Result<PlanPreview, 
         preview.errors.push("the planner returned no steps to open".into());
     }
     Ok(preview)
+}
+
+/// `gabriel_revise` — changes to a previewed plan before Accept, checked by kun. Nothing is opened, and no model runs.
+#[tauri::command]
+async fn gabriel_revise(id: String, edits: Vec<StepEdit>) -> Result<PlanPreview, GabrielError> {
+    revise(&plans_dir()?, &id, &edits, |args| run_script(args, STATUS_TIMEOUT)).await
 }
 
 /// `gabriel_open` — Accept: opens the issues for the saved preview, once.
@@ -75,6 +82,14 @@ async fn gabriel_status(parent: String) -> Result<PlanStatus, GabrielError> {
     let parent = parent_of(&parent)?;
     let (stdout, stderr, ok) = run_script(status_args(&parent), STATUS_TIMEOUT).await?;
     explain(parse_status(&stdout), &stdout, &stderr, ok)
+}
+
+/// `gabriel_results` — each step's answer, for one joined answer in the chat. Reads only.
+#[tauri::command]
+async fn gabriel_results(parent: String) -> Result<PlanResults, GabrielError> {
+    let parent = parent_of(&parent)?;
+    let (stdout, stderr, ok) = run_script(results_args(&parent), STATUS_TIMEOUT).await?;
+    explain(parse_results(&stdout), &stdout, &stderr, ok)
 }
 
 /// `gabriel_run` — runs an opened plan's steps, or one step for each press (`once`), and tells the page every change. A plan that is already
@@ -119,5 +134,5 @@ fn gabriel_runs() -> Vec<PlanRun> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![gabriel_plan, gabriel_open, gabriel_status, gabriel_run, gabriel_stop, gabriel_run_state, gabriel_runs, gabriel_change]
+    tauri::generate_handler![gabriel_plan, gabriel_revise, gabriel_open, gabriel_status, gabriel_run, gabriel_stop, gabriel_run_state, gabriel_runs, gabriel_change, gabriel_results]
 }

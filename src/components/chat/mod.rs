@@ -15,6 +15,7 @@ pub mod suggest;
 mod actions;
 mod ask;
 mod blocked;
+mod caller;
 pub(crate) mod carry;
 pub(crate) mod carry_pure;
 mod class;
@@ -52,8 +53,10 @@ pub use running::cancel;
 pub use types::{BlockEntry, ChatError, RefineFocus, RunPick, RunState};
 
 pub(crate) use class::{private_allowed, run_class_in};
+pub(crate) use caller::chat_record;
 pub(crate) use code::code_clone;
 pub(crate) use repo::validate_repo;
+pub(crate) use running::{register, valid_job_id};
 pub(crate) use session::department_for;
 
 use tauri::{

@@ -28,6 +28,7 @@ mod bus_run;
 mod bus_types;
 mod config;
 mod files;
+mod panel;
 mod queries;
 mod serve;
 mod types;

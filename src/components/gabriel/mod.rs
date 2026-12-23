@@ -16,12 +16,13 @@ mod config;
 mod drive;
 mod parse;
 mod plans;
+mod revise;
 mod run;
 mod runner;
 mod types;
 mod validation;
 
-pub use types::{ChildRow, GabrielError, OpenedStep, PlanOpened, PlanPreview, PlanRun, PlanStatus, PlanStep, RunState, RunStep, StepChange};
+pub use types::{ChildRow, GabrielError, OpenedStep, PlanOpened, PlanPreview, PlanResults, PlanRun, PlanStatus, PlanStep, RunState, RunStep, StepChange, StepEdit, StepResult};
 
 use tauri::{
     Runtime,

@@ -35,3 +35,20 @@ waiting: number,
  * Requests being asked right now.
  */
 working: number, };
+
+/**
+ * One agent's answer to a question put to several (`panel`).
+ */
+export type PanelAnswer = { 
+/**
+ * Who was asked, as the chat names them.
+ */
+asked: string, 
+/**
+ * The driver or seat that answered: another one when the one asked could not.
+ */
+from: string, name: string, ok: boolean, 
+/**
+ * The answer, or why there is none.
+ */
+text: string, };

@@ -81,6 +81,11 @@ export type PlanPreview = { id: string, ask: string, repo: string | null, steps:
 order: Array<number>, errors: Array<string>, };
 
 /**
+ * Every step's answer, for the chat to join into one.
+ */
+export type PlanResults = { parent: string, steps: Array<StepResult>, };
+
+/**
  * An accepted plan as it runs.
  */
 export type PlanRun = { parent: string, state: RunState, 
@@ -141,3 +146,29 @@ export type RunStep = { ref: string, title: string, n: number, lane: string, };
  * What became of "change step 3": the step's issue holds it, or why not (`running`, `closed`, `review`, `missing`, `private`, `github`).
  */
 export type StepChange = { ok: boolean, reason: string | null, };
+
+/**
+ * A person's change to one step before Accept; what is missing stays as it is.
+ */
+export type StepEdit = { n: number, title: string | null, acceptance: string | null, dept: string | null, lane: string | null, 
+/**
+ * The step goes.
+ */
+drop: boolean, };
+
+/**
+ * What one step of a plan came to.
+ */
+export type StepResult = { ref: string, title: string, state: string, dept: string | null, 
+/**
+ * There is an answer at all.
+ */
+answered: boolean, 
+/**
+ * The step's run finished.
+ */
+ok: boolean, 
+/**
+ * The whole answer is on this computer; else it is what the issue says, cut and masked.
+ */
+here: boolean, text: string, };

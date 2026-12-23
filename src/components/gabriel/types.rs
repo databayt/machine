@@ -36,6 +36,20 @@ pub struct PlanStep {
     pub needs_owner: Option<String>,
 }
 
+/// A person's change to one step before Accept; what is missing stays as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "gabriel/types.ts")]
+pub struct StepEdit {
+    pub n: u32,
+    pub title: Option<String>,
+    pub acceptance: Option<String>,
+    pub dept: Option<String>,
+    pub lane: Option<String>,
+    /// The step goes.
+    #[serde(default)]
+    pub drop: bool,
+}
+
 /// The dry run: what Accept would open. An empty `id` means the planner refused (`errors` says why).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +118,34 @@ pub struct PlanStatus {
     pub total: u32,
     pub parent_closed: bool,
     pub children: Vec<ChildRow>,
+}
+
+/// What one step of a plan came to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "gabriel/types.ts")]
+pub struct StepResult {
+    #[serde(rename = "ref")]
+    #[ts(rename = "ref")]
+    pub reference: String,
+    pub title: String,
+    pub state: String,
+    #[serde(default)]
+    pub dept: Option<String>,
+    /// There is an answer at all.
+    pub answered: bool,
+    /// The step's run finished.
+    pub ok: bool,
+    /// The whole answer is on this computer; else it is what the issue says, cut and masked.
+    pub here: bool,
+    pub text: String,
+}
+
+/// Every step's answer, for the chat to join into one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "gabriel/types.ts")]
+pub struct PlanResults {
+    pub parent: String,
+    pub steps: Vec<StepResult>,
 }
 
 /// Where an accepted plan's run stands.

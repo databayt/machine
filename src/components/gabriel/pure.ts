@@ -30,3 +30,11 @@ export function stateLabel(state: string, isAr: boolean): string {
   const c = (copy.state as Record<string, { en: string; ar: string }>)[state as ChildState]
   return c ? (isAr ? c.ar : c.en) : state
 }
+
+/** The ways a step may be done, as kun's planner names them. */
+export const LANES = ["lookup", "research", "build", "mechanical", "free"] as const
+/** A lane in words; one this app does not know is shown as kun wrote it. */
+export function laneLabel(lane: string, isAr: boolean): string {
+  const c = (copy.lane as Record<string, { en: string; ar: string } | undefined>)[lane]
+  return c ? (isAr ? c.ar : c.en) : lane
+}

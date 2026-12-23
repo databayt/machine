@@ -13,6 +13,7 @@ import { foldPart } from "./parts-pure";
 import { parseTurn } from "./block-pure";
 import { rememberJob } from "./bus-result-pure";
 import { stopLine } from "./chat-local";
+import { chatJoin } from "./chat-join";
 import type { Bag17 } from "./chat-bag";
 
 export function chatBus(s: Bag17) {
@@ -126,6 +127,6 @@ export function chatBus(s: Bag17) {
     }
   };
   return {
-    runAsk, runImage,
+    runAsk, runImage, ...chatJoin(s),
   };
 }

@@ -24,6 +24,7 @@ import { useChatGear } from "./use-chat-gear";
 import { useChatVector } from "./use-chat-vector";
 import { useChatPlace } from "./use-chat-place";
 import { useChatResults } from "./use-chat-results";
+import { usePlanJoin } from "./use-plan-join";
 import { homeOptions } from "./home-options";
 import { localTurns } from "./chat-local";
 import { chatFill } from "./chat-fill";
@@ -57,6 +58,7 @@ export default function ChatContent(props: ChatProps) {
   const s10 = grow(s9, useChatVector(s9));
   const s11 = grow(s10, useChatResults(s10));
   useHeld(s11);
+  usePlanJoin(s11);
   useChatPlace(s11);
 
   if (s11.inApp === null) return <ChatLoading />;

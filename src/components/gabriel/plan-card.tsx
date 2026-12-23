@@ -7,10 +7,12 @@ import { useEffect, useRef, useState } from "react"
 
 import { forget, shared } from "@/lib/once"
 import { tr } from "../chat/config"
-import { gabrielOpen, gabrielPlan, gabrielRun, type PlanOpened, type PlanPreview, type PlanStep } from "./actions"
+import { gabrielOpen, gabrielPlan, gabrielRevise, gabrielRun, type PlanOpened, type PlanPreview, type PlanStep, type StepEdit } from "./actions"
 import { copy } from "./config"
 import { PlanRunView, useRunLimit } from "./plan-run"
+import { laneLabel } from "./pure"
 import { runCopy } from "./run-config"
+import { StepEditor } from "./step-edit"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
 /** The planner takes 1 to 4000 characters. */
@@ -56,6 +58,9 @@ export function PlanCard({
   // Development runs effects twice: one plan (one model run) per attempt, whoever listens.
   const job = useRef<{ attempt: number; promise: Promise<PlanPreview> } | null>(null)
 
+  // The step being changed, and what kun said against the change.
+  const [editing, setEditing] = useState<{ n: number; busy: boolean; error: string | null } | null>(null)
+
   const openedKey = `${repo ?? ""}:${ask.trim()}`
   useEffect(() => {
     const before = onPick ? undefined : OPENED.get(openedKey)
@@ -81,6 +86,18 @@ export function PlanCard({
     // The strings never change the plan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask, repo, attempt])
+
+  const change = async (plan: PlanPreview, edit: StepEdit) => {
+    setEditing({ n: edit.n, busy: true, error: null })
+    try {
+      const next = await gabrielRevise(plan.id, [edit])
+      if (!next.id) return setEditing({ n: edit.n, busy: false, error: next.errors.join(" · ") || t(copy.refused) })
+      setPhase({ kind: "preview", plan: next })
+      setEditing(null)
+    } catch (e) {
+      setEditing({ n: edit.n, busy: false, error: message(e) })
+    }
+  }
 
   const open = async (plan: PlanPreview, run = false) => {
     setPhase({ kind: "opening", plan })
@@ -130,7 +147,16 @@ export function PlanCard({
       <ol className="flex flex-col gap-2">
         {order.map((s) => (
           <li key={s.n} className="flex min-w-0 flex-col">
-            {onPick ? (
+            {editing?.n === s.n ? (
+              <>
+                <StepEditor step={s} only={plan.steps.length < 2} busy={editing.busy} isAr={isAr} onSave={(e) => void change(plan, e)} onClose={() => setEditing(null)} />
+                {editing.error && (
+                  <p role="alert" className="text-xs text-muted-foreground">
+                    <bdi>{editing.error}</bdi>
+                  </p>
+                )}
+              </>
+            ) : onPick ? (
               <button type="button" className="text-start text-base outline-none focus-visible:underline focus-visible:underline-offset-4" onClick={() => onPick(s)}>
                 {s.n}. <bdi>{s.title}</bdi>
               </button>
@@ -140,9 +166,10 @@ export function PlanCard({
               </span>
             )}
             <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-              <bdi dir="ltr">
+              <bdi>
                 {s.dept}
-                {s.sub ? `/${s.sub}` : ""} · {s.lane}
+                {s.sub ? `/${s.sub}` : ""} · {laneLabel(s.lane, isAr)}
+                {s.formula ? ` · ${s.formula}` : ""}
                 {s.tool ? ` · ${s.tool}` : ""}
               </bdi>
               {s.toolNote && <bdi>{s.toolNote}</bdi>}
@@ -152,6 +179,11 @@ export function PlanCard({
                 </span>
               )}
               {s.needsOwner && <span className="text-destructive/70">{t(copy.needsYes)}</span>}
+              {!onPick && !opening && !editing && (
+                <button type="button" className="transition-colors hover:text-foreground" onClick={() => setEditing({ n: s.n, busy: false, error: null })}>
+                  {t(copy.edit)}
+                </button>
+              )}
             </span>
             {s.acceptance && (
               <span className="text-xs text-muted-foreground">
@@ -165,11 +197,11 @@ export function PlanCard({
         {!onPick && (
           <>
             {limit !== "open" && (
-              <button type="button" className={`${quiet} font-medium text-foreground`} disabled={opening} onClick={() => void open(plan, true)}>
+              <button type="button" className={`${quiet} font-medium text-foreground`} disabled={opening || !!editing} onClick={() => void open(plan, true)}>
                 {t(opening ? copy.opening : runCopy.acceptRun)}
               </button>
             )}
-            <button type="button" className={quiet} disabled={opening} onClick={() => void open(plan)}>
+            <button type="button" className={quiet} disabled={opening || !!editing} onClick={() => void open(plan)}>
               {t(opening && limit === "open" ? copy.opening : runCopy.openOnly)}
             </button>
           </>

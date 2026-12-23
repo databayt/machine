@@ -7,6 +7,7 @@ export const runCopy = {
   run: { en: "Run the steps", ar: "شغّل الخطوات" },
   next: { en: "Run the next step", ar: "شغّل الخطوة التالية" },
   again: { en: "Run again", ar: "شغّل مرة أخرى" },
+  join: { en: "Join the answers", ar: "اجمع الإجابات" },
   stop: { en: "Stop", ar: "إيقاف" },
   /** A step GitHub shows as running, that this app does not run. */
   free: { en: "Nothing runs it, free it", ar: "لا شيء يشغّلها، حرّرها" },

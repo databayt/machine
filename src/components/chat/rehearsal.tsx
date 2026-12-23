@@ -6,6 +6,7 @@ import { type Step, isDone, isOver, outcomeOf, stepsOf } from "./rehearsal-pure"
 import { rehearsal, rehearsed } from "./actions";
 import { pressable } from "./rehearsal-press";
 import { setChatPick } from "./target-pure";
+import { sayEnded } from "../gabriel/ended";
 import { useDepartment } from "../menu/use-department";
 import type { Message } from "./message";
 
@@ -54,7 +55,8 @@ export function Rehearsal(props: Now) {
       const pressed: { name: string; ms: number }[] = [];
       let quietFrom = t0;
       let ended = t0;
-      now.current.submit(step.text, step.source ?? "typed");
+      if (step.ended) sayEnded({ parent: step.ended, ask: step.text });
+      else now.current.submit(step.text, step.source ?? "typed");
       const over = await until(() => {
         const last = now.current.messages[now.current.messages.length - 1];
         if (first === null && now.current.messages.length > from && last?.role === "assistant" && last.text) first = Date.now() - t0;

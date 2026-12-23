@@ -1,7 +1,7 @@
 // door — the TS face of mod.rs. The door itself runs in Rust from app start; this only reads its state.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { BusImage, DoorStatus } from "./types"
+import type { BusImage, DoorStatus, PanelAnswer } from "./types"
 
 export type { DoorStatus }
 
@@ -17,6 +17,12 @@ export async function doorStatus(): Promise<DoorStatus | null> {
 export async function busImage(a: { jobId: string; prompt: string; seat?: string | null; ratio?: string | null; department?: string | null; repo?: string | null; private?: boolean | null }): Promise<BusImage> {
   if (!isTauri()) throw new Error("not in the machine app")
   return invoke<BusImage>("plugin:door|bus_image", { jobId: a.jobId, prompt: a.prompt, seat: a.seat ?? null, ratio: a.ratio ?? null, department: a.department ?? null, repo: a.repo ?? null, private: a.private ? true : null })
+}
+
+/** One question to several agents and chat sites, read only. The chat's Stop ends it (the promise rejects with "stopped"). */
+export async function askPanel(a: { jobId: string; prompt: string; targets: string[]; repo?: string | null; department?: string | null; private?: boolean }): Promise<PanelAnswer[]> {
+  if (!isTauri()) throw new Error("not in the machine app")
+  return invoke<PanelAnswer[]>("plugin:door|panel", { jobId: a.jobId, prompt: a.prompt, targets: a.targets, repo: a.repo ?? null, department: a.department ?? null, private: a.private ? true : null })
 }
 
 /** Stops a bus run by its job id. False when it was not running. */

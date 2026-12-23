@@ -10,6 +10,7 @@ import { chatMode, modeStart, onChatMode } from "../chat/permission-mode"
 import { openExternal } from "../brainstorm/actions"
 import { gabrielRun, gabrielRunState, gabrielStatus, gabrielStop, type PlanOpened, type PlanPreview, type PlanRun, type PlanStatus } from "./actions"
 import { copy } from "./config"
+import { sayEnded, wasJoined } from "./ended"
 import { stateLabel } from "./pure"
 import { runCopy } from "./run-config"
 import { canRun, limitOf, type RunLimit, runLabel, runLine, stepState } from "./run-pure"
@@ -95,6 +96,12 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
   const start = () => act(() => gabrielRun(parent, limit !== "all"))
 
   const done = !!status && status.total > 0 && status.closed === status.total
+  // Every step has run: its answers become one in the chat, once. A run that ended early is joined on a press.
+  const over = run?.state === "done"
+  const ask = plan.ask
+  useEffect(() => {
+    if (over && !wasJoined(parent)) sayEnded({ parent, ask })
+  }, [over, parent, ask])
   const line = run && runLine(done ? { ...run, state: "done" } : run, isAr)
   const title = (n: number) => plan.steps.find((s) => s.n === n)?.title ?? ""
   return (
@@ -125,6 +132,11 @@ export function PlanRunView({ plan, opened, notRun, isAr }: { plan: PlanPreview;
             {!done && run?.state === "busy" && (
               <button type="button" className={quiet} onClick={() => void act(() => gabrielStop(parent))}>
                 {t(runCopy.free)}
+              </button>
+            )}
+            {run && !over && !!status?.children.some((c) => c.state === "closed" || c.state === "review") && (
+              <button type="button" className={quiet} onClick={() => sayEnded({ parent, ask })}>
+                {t(runCopy.join)}
               </button>
             )}
             <button type="button" className={quiet} disabled={busy} onClick={() => (setError(null), void refresh())}>

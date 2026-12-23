@@ -78,6 +78,8 @@ export interface Message {
   door?: DoorState
   /** A chat command (`/model`, `/status`…) or its reply: written locally, no model ran, so it never makes the next message less than the first. Always with `local` and `front`. */
   command?: boolean
+  /** On a user turn: what the agent is asked, when the bubble says less (the joining of several answers). A retry asks it again. */
+  askAs?: string
   /** On a user turn: the folders it tagged or attached (absolute). Kept so a retry or an edited resend opens them again. */
   dirs?: string[]
   /** On a user turn: the chat was private when it was sent (a CRM record is in it). A retry keeps it. */

@@ -13,6 +13,7 @@ import { doorStatus } from "../door/actions";
 import { imageBlockedLine, imageSeat, namedUnready, notReadyLines, targetLabel } from "./ready-pure";
 import { refreshReady } from "./use-ready";
 import { runState } from "./actions";
+import { severalOf } from "./join-pure";
 import { note } from "../intent/doing-pure";
 import { shortTitle } from "./block-name";
 import type { Bag18 } from "./chat-bag";
@@ -20,7 +21,7 @@ import type { Bag18 } from "./chat-bag";
 export function chatCommand(s: Bag18) {
   const {
     messages, markPrivate, cmdData, busy, setMessages, session, task, stageChat, send, isAr, say, ready, newChat, t, pack,
-    runAsk, ctx, setSettingsOpen, runImage, chosen, editAt, setFill, fillN,
+    runAsk, runSeveral, ctx, setSettingsOpen, runImage, chosen, editAt, setFill, fillN,
   } = s;
   /** Runs the last prompt again, in place of the failed answer. */
   const retry = () => {
@@ -35,8 +36,8 @@ export function chatCommand(s: Bag18) {
         void runCommand(cmd, u.text, cutBefore(messages, i), u.dirs);
         return;
       }
-      const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-      void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
+      const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !u.askAs && !task && !stageChat.current;
+      void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card, askAs: u.askAs }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
     }
   };
 
@@ -57,8 +58,8 @@ export function chatCommand(s: Bag18) {
     if (i < 0 || busy) return;
     const u = messages[i]!;
     if (u.private) markPrivate();
-    const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-    void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target });
+    const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !u.askAs && !task && !stageChat.current;
+    void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card, askAs: u.askAs }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target });
   };
 
   /**
@@ -164,6 +165,8 @@ export function chatCommand(s: Bag18) {
       case "ask": {
         const list = commandReply.agent(env, "", null).split("\n").slice(1).join("\n");
         if (!cmd.arg) return say(typed, `${commandReply.usage(isAr, availableCommands(snap.toolIds).find((c) => c.name === "ask")!)}\n${list}`);
+        const several = severalOf(cmd.arg, snap.rows);
+        if (several) return several.prompt ? void runSeveral(typed, several) : say(typed, fillText(t(commandCopy.askNoPrompt), { name: several.targets.map((x) => x.name).join(isAr ? "، " : ", ") }));
         const sp = splitAsk(cmd.arg, snap.rows);
         if (!sp.row) return say(typed, namedUnready("ask", cmd.arg, snap.hidden, ready, isAr) ?? `${fillText(t(commandCopy.askUnknown), { q: sp.word })}\n${list}`);
         if (!sp.prompt) return say(typed, fillText(t(commandCopy.askNoPrompt), { name: sp.row.name }));

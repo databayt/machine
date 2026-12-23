@@ -57,9 +57,14 @@ pub(crate) fn save_plan(dir: &Path, ask: &str, repo: Option<&str>, raw: Value) -
     fs::create_dir_all(dir)?;
     let id = new_id();
     let saved = Saved { ask: ask.to_owned(), repo: repo.map(str::to_owned), raw };
-    let json = serde_json::to_vec_pretty(&saved).map_err(|e| GabrielError::Parse(e.to_string()))?;
-    write_atomic(&dir.join(format!("{id}.json")), &json)?;
+    save_over(dir, &id, &saved)?;
     Ok(id)
+}
+
+/// Writes a plan under an id it already has.
+pub(super) fn save_over(dir: &Path, id: &str, saved: &Saved) -> Result<(), GabrielError> {
+    let json = serde_json::to_vec_pretty(saved).map_err(|e| GabrielError::Parse(e.to_string()))?;
+    write_atomic(&dir.join(format!("{id}.json")), &json)
 }
 
 pub(super) fn load_plan(dir: &Path, id: &str) -> Result<Saved, GabrielError> {

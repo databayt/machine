@@ -1,9 +1,9 @@
 // gabriel — the TS face of mod.rs (Tauri IPC): Jibril splits an ask into steps. Outside the app these say so.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { PlanOpened, PlanPreview, PlanRun, PlanStatus, StepChange } from "./types"
+import type { PlanOpened, PlanPreview, PlanResults, PlanRun, PlanStatus, StepChange, StepEdit } from "./types"
 
-export type { ChildRow, OpenedStep, PlanOpened, PlanPreview, PlanRun, PlanStatus, PlanStep } from "./types"
+export type { ChildRow, OpenedStep, PlanOpened, PlanPreview, PlanResults, PlanRun, PlanStatus, PlanStep, StepEdit, StepResult } from "./types"
 
 const P = "plugin:gabriel|"
 
@@ -11,6 +11,12 @@ const P = "plugin:gabriel|"
 export async function gabrielPlan(ask: string, repo: string | null): Promise<PlanPreview> {
   if (!isTauri()) throw new Error("planning needs the machine app")
   return invoke<PlanPreview>(`${P}gabriel_plan`, { ask, repo })
+}
+
+/** Changes to a previewed plan, checked by kun. A refusal comes back as `errors` with an empty `id`; the plan then stays as it was. */
+export async function gabrielRevise(id: string, edits: StepEdit[]): Promise<PlanPreview> {
+  if (!isTauri()) throw new Error("planning needs the machine app")
+  return invoke<PlanPreview>(`${P}gabriel_revise`, { id, edits })
 }
 
 /** Opens the GitHub issues of a previewed plan. Only ever after the person presses Open. */
@@ -23,6 +29,12 @@ export async function gabrielOpen(id: string): Promise<PlanOpened> {
 export async function gabrielStatus(parent: string): Promise<PlanStatus> {
   if (!isTauri()) throw new Error("planning needs the machine app")
   return invoke<PlanStatus>(`${P}gabriel_status`, { parent })
+}
+
+/** Each step's answer, for one joined answer. */
+export async function gabrielResults(parent: string): Promise<PlanResults> {
+  if (!isTauri()) throw new Error("planning needs the machine app")
+  return invoke<PlanResults>(`${P}gabriel_results`, { parent })
 }
 
 /** Runs an opened plan's steps, or one of them (`once`). Only ever after the person's press. Rust keeps the run going. */

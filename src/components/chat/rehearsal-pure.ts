@@ -8,6 +8,8 @@ export interface Step {
   /** The target to pick for this chat first (`agent:codex`). */
   target?: string
   source?: "typed" | "voice"
+  /** Nothing is sent: the plan of this parent issue (`kun#9`) has ended, and `text` is what it was asked. */
+  ended?: string
   /** Goes on in the chat of the step before it. */
   reply?: boolean
   /** Buttons to press as they come up, in order: their words, or `option:2` for a question's second choice (rehearsal-press.ts). */

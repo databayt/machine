@@ -42,6 +42,20 @@ pub struct BusImage {
     pub error: Option<String>,
 }
 
+/// One agent's answer to a question put to several (`panel`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "door/types.ts")]
+pub struct PanelAnswer {
+    /// Who was asked, as the chat names them.
+    pub asked: String,
+    /// The driver or seat that answered: another one when the one asked could not.
+    pub from: String,
+    pub name: String,
+    pub ok: bool,
+    /// The answer, or why there is none.
+    pub text: String,
+}
+
 /// What a request asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
