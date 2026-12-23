@@ -92,10 +92,11 @@ test("a private chat creates or fills no GitHub issue: a work order, the issue s
   assert.equal(privacyStop({ priv: false, target: KUN, issues: true }), null)
 })
 
-test("with kun's data policy open a chat with a client record is held to nothing, and closing it holds it again", () => {
+test("with kun's data policy open any agent may read a chat with a client record, it still files no public issue, and closing it holds it again", () => {
   setPolicyOpen(true)
   assert.equal(privacyStop({ priv: true, command: "image", target: "seat:chatgpt" }), null)
   assert.equal(privacyStop({ priv: true, target: "codex" }), null)
+  assert.equal(privacyStop({ priv: true, target: KUN, issues: true }), "issue")
   assert.equal(answerPrivate(true, true), false)
   assert.equal(hasCrm(sent), true, "what is known does not change")
   assert.ok(!readable(sent).text.includes("Ahmed"), "the readers of the words still never see the record")

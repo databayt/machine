@@ -172,6 +172,8 @@ pub struct PackInfo {
     pub default_route: Option<String>,
     /// The pack's data class (`data` in pack.json).
     pub data: DataClass,
+    /// What the pack itself says, whatever the data policy: it decides where a record may be WRITTEN (a private repo, a note).
+    pub records: DataClass,
 }
 
 /// One turn type's Claude settings from `pack.json` `run`; every field is optional.
@@ -228,6 +230,8 @@ pub struct PackMeta {
     pub gather: Vec<String>,
     /// The pack's data class; a formula may say otherwise ([`formula_data`]).
     pub data: DataClass,
+    /// What the pack itself says, whatever the data policy: it decides where a record may be WRITTEN (a private repo, a note).
+    pub records: DataClass,
 }
 
 /// One formula for the slash menu: its words and icon, no body.

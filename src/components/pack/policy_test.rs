@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::{data_open, held};
-use crate::pack::{DataClass, formula_data, meta_in};
+use crate::pack::{DataClass, formula_data, formula_records, meta_in};
 
 fn kun(policy: Option<&str>) -> tempfile::TempDir {
     let t = tempfile::tempdir().unwrap();
@@ -31,5 +31,8 @@ fn a_private_department_reads_as_own_only_while_the_switch_is_open() {
     assert_eq!(meta_in(closed.path(), "sales").unwrap().data, DataClass::Private);
     assert_eq!(formula_data(closed.path(), "sales", "sales.call"), Some(DataClass::Private));
     assert_eq!(formula_data(open.path(), "sales", "sales.call"), Some(DataClass::Own));
+    // Where a record may be written does not follow the switch.
+    assert_eq!(meta_in(open.path(), "sales").unwrap().records, DataClass::Private);
+    assert_eq!(formula_records(open.path(), "sales", "sales.call"), Some(DataClass::Private));
     assert_eq!(held(closed.path(), DataClass::Own), DataClass::Own);
 }

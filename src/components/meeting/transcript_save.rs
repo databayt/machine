@@ -1,6 +1,6 @@
 //! Whether a transcript may be written into the note: only in a department whose data may leave. In a private
-//! department the transcript is shown and never written; a class nobody could read counts as private. The same rule as
-//! `chat/clean.rs` and `voice/validation.rs`.
+//! department the transcript is shown and never written; a class nobody could read counts as private. It reads what
+//! the pack declares: the data policy (`pack/policy.rs`) opens who may read, not what is written.
 
 use std::path::Path;
 
@@ -15,7 +15,7 @@ pub(super) fn may_save(class: Option<DataClass>) -> bool {
 /// The data class of `dept` in the kun checkout at `kun`; `None` when the name cannot be a department's.
 #[must_use]
 pub(super) fn class_in(kun: &Path, dept: &str) -> Option<DataClass> {
-    pack::meta_in(kun, dept).ok().map(|m| m.data)
+    pack::meta_in(kun, dept).ok().map(|m| m.records)
 }
 
 /// The department a chat run would use now (settings against the profile), `None` when either cannot be read.

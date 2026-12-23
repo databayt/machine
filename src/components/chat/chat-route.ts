@@ -22,7 +22,7 @@ import type { Bag15 } from "./chat-bag";
 
 export function chatRoute(s: Bag15) {
   const {
-    stationRef, messages, session, task, stageChat, cmdData, ready, isAr, say, targetRows, chatPrivate, send, chosen,
+    stationRef, messages, session, task, stageChat, cmdData, ready, isAr, say, targetRows, chatPrivate, chatCites, send, chosen,
     setFiling, working, setMessages, setRouteId, gear, filmRef, editAt, router, lang, busy,
   } = s;
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
@@ -80,7 +80,7 @@ export function chatRoute(s: Bag15) {
   const accept = async (m: Message) => {
     if (!working) return;
     // A plan that files issues (a work order, a film's issue and orders) is never accepted from a private chat.
-    if (privacyStop({ priv: chatPrivate.current, target: readTarget(), issues: acceptFiles(m.record) })) {
+    if (privacyStop({ priv: chatCites.current, target: readTarget(), issues: acceptFiles(m.record) })) {
       const line = stopLine("issue", isAr);
       setMessages((all) => [...all, { role: "assistant", text: line, tools: [], live: null, local: true, front: "answer", command: true }]);
       return;

@@ -4,7 +4,7 @@ import { type Attachment, REF_HEAD, splitReferences } from "./attach.ts"
 import { parseTags } from "./mention-pure.ts"
 import { laneOf } from "./target-pure.ts"
 
-/** kun's data policy (`pack/policy.rs`): open means a private chat is held to nothing below. Read with the chat's settings; closed until then. */
+/** kun's data policy (`pack/policy.rs`): open means any agent may read a private chat; it never lets one file a public issue. Read with the chat's settings; closed until then. */
 let policyOpen = false
 export const setPolicyOpen = (open: boolean): void => void (policyOpen = open)
 export const isPolicyOpen = (): boolean => policyOpen
@@ -70,8 +70,10 @@ export type PrivacyStop = "image" | "agent" | "issue" | null
  * else, and a target that is not Kun or Claude are refused. `askTarget` is the row `/ask` names (null while unknown).
  */
 export function privacyStop(p: { priv: boolean; command?: "ask" | "image" | "tool" | null; askTarget?: string | null; target: string; issues?: boolean }): PrivacyStop {
-  if (!p.priv || policyOpen) return null
+  if (!p.priv) return null
+  // A public issue is about where a record is written: the data policy opens who may read it, never this.
   if (p.issues) return "issue"
+  if (policyOpen) return null
   if (p.command === "image") return "image"
   if (p.command === "ask") return p.askTarget && laneOf(p.askTarget) !== "claude" ? "agent" : null
   if (p.command === "tool") return null

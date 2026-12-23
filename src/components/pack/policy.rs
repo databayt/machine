@@ -3,8 +3,9 @@
 //! one that cannot be read leaves it on the person's own Claude.
 //!
 //! The switch changes what is enforced, never what is known: a chat that cited client data is still marked, so turning the
-//! switch off protects it again. Two things are outside it: keys are always removed (`gate/redact.rs`), and nothing here
-//! decides what may be written on a public issue.
+//! switch off protects it again. It answers who may READ private work, never where a record may be WRITTEN: the repo of a long
+//! run's issue, a saved transcript and the stop before a public issue read the declared class (`PackMeta::records`,
+//! `formula_records`) and the chat's own mark. Keys are always removed (`gate/redact.rs`).
 
 use std::{fs, path::Path};
 

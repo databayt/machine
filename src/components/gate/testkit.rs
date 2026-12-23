@@ -169,6 +169,7 @@ pub(crate) fn gate_pack(dept: &str) -> crate::gate::types::GatePack {
             .collect(),
         default_route: opt(&p["default_route"]),
         data: DataClass::Own,
+        records: DataClass::Own,
     };
     GatePack {
         info,

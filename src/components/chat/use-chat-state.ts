@@ -243,9 +243,11 @@ export function useChatState(props: ChatProps) {
   const chatPrivate = useRef(false);
   /** The same fact whatever the data policy says: Rust keeps it with the session, so closing the policy protects this chat again. */
   const chatCites = useRef(false);
+  const [citesChat, setCitesChat] = useState(false);
   const [privChat, setPrivChat] = useState(false);
   const markPrivate = useCallback(() => {
     chatCites.current = true;
+    setCitesChat(true);
     if (isPolicyOpen()) return;
     chatPrivate.current = true;
     setPrivChat(true);
@@ -272,7 +274,7 @@ export function useChatState(props: ChatProps) {
     onDraft, routeId, setRouteId, fillN, formulaModel, setFormulaModel, formulaEffort, setFormulaEffort, runModel,
     filmRef, settingsOpen, setSettingsOpen, refresh, setRefresh, stageChat, rev, lockError, setLockError,
     toggleSettings, onFilm, sourceRef, slotsRef, onSettings, lastFill, tapRef, speakRef, pinned, setPinned,
-    sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, chatCites, privChat, setPrivChat,
+    sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, chatCites, citesChat, setCitesChat, privChat, setPrivChat,
     markPrivate, busJobs, imageJob, lastRunLane, frontSkip, editAt, intent,
   };
 }

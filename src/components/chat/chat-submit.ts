@@ -4,7 +4,7 @@
 import { type Answered, DECLINED_MESSAGE, answersMessage } from "./ask-pure";
 import type { GateSource } from "../gate/types";
 import { type ParsedCommand, parseCommand, splitAsk } from "./command-pure";
-import { type PrivacyStop, answerPrivate, hasCrm, privacyStop, readable, wantsIssue } from "./private-pure";
+import { type PrivacyStop, hasCrm, privacyStop, readable, wantsIssue } from "./private-pure";
 import { chatLong, goalStop, holdGoal } from "./chat-long";
 import { copy } from "./config";
 import { extras } from "./run-extras-config";
@@ -28,7 +28,7 @@ const LONG_STOP = { private: extras.stopPrivate, repo: extras.stopRepo, long: ex
 
 export function chatSubmit(s: Bag19d) {
   const {
-    chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
+    chatCites, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
     stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue, task, chatRepo,
     doorTakes, doorTalk, atDoor, doorAnswer, doorClose, flags,
   } = s;
@@ -38,7 +38,7 @@ export function chatSubmit(s: Bag19d) {
    */
   /** Whether a typed message may be sent in this chat (null) or stops first; `cmd` is the chat command it starts, when it does. */
   const privateStopFor = (text: string, cmd: ParsedCommand | null, withCrm = false): PrivacyStop => {
-    const priv = answerPrivate(withCrm || hasCrm(text), chatPrivate.current);
+    const priv = withCrm || hasCrm(text) || chatCites.current; // the fact: privacyStop knows what the data policy opens
     if (!priv) return null;
     const askTarget = cmd?.name === "ask" ? (splitAsk(cmd.arg, cmdData.snap.rows).row?.target ?? null) : null;
     const command = cmd?.name === "ask" ? "ask" : cmd?.name === "image" ? "image" : cmd?.name === "blender" || cmd?.name === "filmcraft" ? "tool" : null;
@@ -85,7 +85,7 @@ export function chatSubmit(s: Bag19d) {
       const refs = splitReferences(text);
       const goal = (refs?.body ?? text).trim();
       const repo = (chatRepo.current ?? ctx.repo) || null;
-      const no = goalStop(goal, repo, answerPrivate(hasCrm(text), chatPrivate.current));
+      const no = goalStop(goal, repo, hasCrm(text) || chatCites.current);
       if (no || !repo) return say(goal, t(LONG_STOP[no ?? "repo"]));
       return holdGoal({ goal, repo, dept: ctx.dept, left: !!refs });
     }

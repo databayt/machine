@@ -15,12 +15,12 @@ import type { Bag } from "./chat-bag";
 
 export function ChatTurns({
   jobId, messages, t, isAr, startView, cardAt, starter, lastIdx, busy, answerStage, askStage, retry, editLast, sendToKun, stopJob,
-  privChat, ctx, lockError, lockSpec, lang, pack, session, task, splitOk, firstUserText, firstScores, splitOpen,
+  privChat, citesChat, ctx, lockError, lockSpec, lang, pack, session, task, splitOk, firstUserText, firstScores, splitOpen,
   setSplitOpen, firstAnswerIndex, draft, frontSkip, setMessages, setFill, fillN, filing, send, working, accept,
 }: Pick<
   Bag,
   | "jobId" | "messages" | "t" | "isAr" | "startView" | "cardAt" | "starter" | "lastIdx" | "busy" | "answerStage"
-  | "askStage" | "retry" | "editLast" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError" | "lockSpec" | "lang"
+  | "askStage" | "retry" | "editLast" | "sendToKun" | "stopJob" | "privChat" | "citesChat" | "ctx" | "lockError" | "lockSpec" | "lang"
   | "pack" | "session" | "task" | "splitOk" | "firstUserText" | "firstScores" | "splitOpen" | "setSplitOpen"
   | "firstAnswerIndex" | "draft" | "frontSkip" | "setMessages" | "setFill" | "fillN" | "filing" | "send"
   | "working" | "accept"
@@ -98,6 +98,7 @@ export function ChatTurns({
             sendToKun={sendToKun}
             stopJob={stopJob}
             privChat={privChat}
+            citesChat={citesChat}
             ctx={ctx}
             lockError={lockError}
             lockSpec={lockSpec}

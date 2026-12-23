@@ -21,10 +21,16 @@ pub fn parse_formula(raw: Option<&Value>) -> Option<Formula> {
     (!f.ar.is_empty() || !f.en.is_empty()).then_some(f)
 }
 
-/// The data class a formula declares in its header (its file, see [`formula_path`]; the first block is one JSON
-/// object between two `---` lines), held to the data policy (`policy.rs`). None when it declares none or anything fails.
+/// The class a run of the formula is held to: [`formula_records`] under the data policy (`policy.rs`).
 #[must_use]
 pub fn formula_data(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
+    formula_records(kun, dept, id).map(|c| super::policy::held(kun, c))
+}
+
+/// The data class a formula declares in its header (its file, see [`formula_path`]; the first block is one JSON
+/// object between two `---` lines). None when it declares none or anything fails.
+#[must_use]
+pub fn formula_records(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
     if !valid_name(dept) || !station::valid_formula_id(id) {
         return None;
     }
@@ -32,7 +38,7 @@ pub fn formula_data(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
     let rest = text.trim_start().strip_prefix("---")?;
     let header = &rest[..rest.find("\n---")?];
     match serde_json::from_str::<Value>(header).ok()?.get("data")?.as_str()? {
-        "private" => Some(super::policy::held(kun, DataClass::Private)),
+        "private" => Some(DataClass::Private),
         "own" => Some(DataClass::Own),
         _ => None,
     }

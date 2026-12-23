@@ -13,7 +13,7 @@ import type { Bag7 } from "./chat-bag";
 export function useChatNew(s: Bag7) {
   const {
     busy, starter, cardAt, setMessages, setSession, setResumed, stageChat, stationRef, sourceRef, lastFill,
-    sessionDept, sessionCtx, frontSkip, busAnswers, chatDirs, chatRepo, chatPrivate, chatCites, setPrivChat, busJobs,
+    sessionDept, sessionCtx, frontSkip, busAnswers, chatDirs, chatRepo, chatPrivate, chatCites, setCitesChat, setPrivChat, busJobs,
     lastRunLane, setPinned, resume, seatOpen, router, lang, session, intent,
   } = s;
   const newChat = () => {
@@ -35,6 +35,7 @@ export function useChatNew(s: Bag7) {
     chatRepo.current = null;
     chatPrivate.current = false;
     chatCites.current = false;
+    setCitesChat(false);
     setPrivChat(false);
     // What `s` in the model picker set for this chat goes with it.
     clearChatPick();

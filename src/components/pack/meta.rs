@@ -185,6 +185,7 @@ pub fn meta_from(root: &Path, kun: &Path, dept: &str) -> Result<PackMeta, PackEr
     let name = |v: &Option<String>| v.clone().filter(|n| valid_name(n));
     Ok(PackMeta {
         data: super::policy::held(kun, DataClass::from_pack(raw.data.as_deref())),
+        records: DataClass::from_pack(raw.data.as_deref()),
         routes,
         default_route,
         lead: name(&raw.lead),
@@ -267,6 +268,7 @@ pub fn info_in(kun: &Path, dept: &str) -> Result<PackInfo, PackError> {
         routes: meta.routes,
         default_route: meta.default_route,
         data: meta.data,
+        records: meta.records,
     })
 }
 

@@ -21,12 +21,12 @@ import type { Bag } from "./chat-bag";
 import { isSpecFormula } from "../pack/formula-id";
 
 export function AgentMessage({
-  jobId, isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
+  jobId, isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, citesChat, ctx, lockError, lockSpec, lang, messages, pack,
   session, task, splitOk, firstUserText, firstScores, splitOpen, setSplitOpen, firstAnswerIndex, draft, frontSkip,
   setMessages, setFill, fillN, filing, send, working, accept, m, i,
 }: Pick<
   Bag,
-  | "jobId" | "isAr" | "lastIdx" | "busy" | "retry" | "editLast" | "t" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError"
+  | "jobId" | "isAr" | "lastIdx" | "busy" | "retry" | "editLast" | "t" | "sendToKun" | "stopJob" | "privChat" | "citesChat" | "ctx" | "lockError"
   | "lockSpec" | "lang" | "messages" | "pack" | "session" | "task" | "splitOk" | "firstUserText" | "firstScores"
   | "splitOpen" | "setSplitOpen" | "firstAnswerIndex" | "draft" | "frontSkip" | "setMessages" | "setFill" | "fillN"
   | "filing" | "send" | "working" | "accept"
@@ -72,7 +72,7 @@ export function AgentMessage({
       {m.job && !m.streaming && !m.local && !m.blocked && (
         <EndingCard job={m.job} isAr={isAr} onNext={i === lastIdx && !busy ? (text) => setFill({ text, focus: true, n: ++fillN.current }) : undefined} />
       )}
-      {m.remember && !privChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
+      {m.remember && !citesChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
       {m.spec && !m.streaming && (
         <SpecCard
           spec={m.spec}
@@ -103,7 +103,7 @@ export function AgentMessage({
             task={task}
           />
           {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
-          {i === lastIdx && splitOk && !privChat && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
+          {i === lastIdx && splitOk && !citesChat && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
             <button
               type="button"
               className="ms-4 shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -115,10 +115,10 @@ export function AgentMessage({
         </div>
       )}
       {m.build && i === lastIdx && !busy && !m.streaming && !m.error && <BuildWithClaude lang={lang} isAr={isAr} priv={privChat} />}
-      {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && !privChat && firstUserText && (
+      {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && !citesChat && firstUserText && (
         <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
       )}
-      {m.front === "split" && !privChat && !m.streaming && messages[i - 1]?.text && (
+      {m.front === "split" && !citesChat && !m.streaming && messages[i - 1]?.text && (
         <SplitPlanCard
           ask={m.door?.ask ?? messages[i - 1]!.text}
           facts={m.door?.facts}

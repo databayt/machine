@@ -27,14 +27,14 @@ type ComposerBase = Pick<
 export function chatPanels(s: Bag21) {
   const {
     lang, ctx, health, send, working, busy, onStageRef, setSettingsOpen, filmRef, openStage, gear, settingsOpen,
-    toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
+    toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, citesChat, applyModelPick,
     longest, loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
     liveProps, queue, session, task, stageChat, say, setFill, fillN, pack,
   } = s;
   /** Free and Long are not for a task's chat (it has Go long) or a film stage's. Free follows /free's own rule: a department whose work is ours to share. */
   const shown = task || stageChat.current ? null : privChat;
-  const onCycleMode = () => void cycleMode({ free: shown === false && pack?.data === "own", long: shown === false });
+  const onCycleMode = () => void cycleMode({ free: shown === false && pack?.data === "own", long: shown === false && !citesChat });
   const contextLine = (
     <div className="flex flex-wrap items-center">
     <ContextLine
@@ -132,7 +132,7 @@ export function chatPanels(s: Bag21) {
     autoFocus: true,
   };
   const longAsk = shown === null ? null : (
-    <LongAsk isAr={isAr} priv={shown} own={pack?.data === "private"} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
+    <LongAsk isAr={isAr} priv={shown || citesChat} own={pack?.records === "private"} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
   );
   return {
     longAsk, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,

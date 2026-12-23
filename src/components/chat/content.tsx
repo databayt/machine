@@ -136,6 +136,7 @@ export default function ChatContent(props: ChatProps) {
               sendToKun={s.sendToKun}
               stopJob={s.stopJob}
               privChat={s.privChat}
+              citesChat={s.citesChat}
               ctx={s.ctx}
               lockError={s.lockError}
               lockSpec={s.lockSpec}

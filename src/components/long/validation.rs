@@ -49,14 +49,14 @@ pub fn is_private_run(task_private: bool, formula: Option<DataClass>, pack_class
     task_private || formula.or(pack_class).is_none_or(|class| class == DataClass::Private)
 }
 
-/// [`is_private_run`] read from kun's files for this task. An unreadable pack is private; a private task is not while kun's
-/// data policy is open.
+/// [`is_private_run`] read from kun's files for this task. An unreadable pack is private. It decides which repo the issue
+/// goes to, so it reads what the files declare: the data policy does not open it.
 #[must_use]
 pub fn task_is_private_run(kun: &Path, task: &Task) -> bool {
-    let pack_class = pack::meta_in(kun, &task.department).ok().map(|m| m.data);
+    let pack_class = pack::meta_in(kun, &task.department).ok().map(|m| m.records);
     let formula_id = task.formula.as_deref().or(task.kun.formula.as_deref());
-    let formula = formula_id.and_then(|id| pack::formula_data(kun, &task.department, id));
-    is_private_run(task.is_private && !pack::data_open(kun), formula, pack_class)
+    let formula = formula_id.and_then(|id| pack::formula_records(kun, &task.department, id));
+    is_private_run(task.is_private, formula, pack_class)
 }
 
 /// The arguments after `node` that start a run: the script, then every option, then the goal last as one element.

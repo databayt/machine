@@ -203,7 +203,11 @@ default_route: string | null,
 /**
  * The pack's data class (`data` in pack.json).
  */
-data: DataClass, };
+data: DataClass, 
+/**
+ * What the pack itself says, whatever the data policy: it decides where a record may be WRITTEN (a private repo, a note).
+ */
+records: DataClass, };
 
 /**
  * One slot the formula still wants answered: asked with no model, answered from a list or typed.
