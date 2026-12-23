@@ -317,3 +317,7 @@ test("a document marked bundled keeps its tabs and says why; one that is not car
 test("the three new Sales tabs are sources the gear can draw", () => {
   for (const s of ["sales-out", "sales-new", "sales-words"]) assert.ok(GEAR_SOURCES.includes(s), s)
 })
+
+test("the Mkan tabs are sources the gear draws", () => {
+  for (const s of ["mkan-homes", "mkan-posts", "mkan-jobs"]) assert.ok(GEAR_SOURCES.includes(s), s)
+})

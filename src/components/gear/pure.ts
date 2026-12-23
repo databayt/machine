@@ -236,6 +236,10 @@ export const GEAR_SOURCES: readonly string[] = [
   // R&D > Curriculum: the textbook line (kun's textbook.mjs): every book with its stages, and what waits for a person.
   "textbook-books",
   "textbook-waiting",
+  // Mkan (kun's mkan.mjs): home photos (Image), the TikTok page (Marketing > social) and the Mkan jobs (both).
+  "mkan-homes",
+  "mkan-posts",
+  "mkan-jobs",
   "team-jobs",
   "sales-jobs",
   "crm",

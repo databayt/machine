@@ -7,6 +7,7 @@ import dynamic from "next/dynamic"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
+import { homesViewOfSource } from "../homes/pure"
 import { stationCompose } from "../pack/actions"
 import { mkanFeedOfSource } from "../sales/mkan-pure"
 import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
@@ -38,6 +39,7 @@ import {
 } from "./pure"
 
 // The panels open with the settings, never on the home's first paint: each loads when it is first shown.
+const HomesPanel = dynamic(() => import("../homes/content").then((m) => m.HomesPanel))
 const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPanel))
 const CrmBoard = dynamic(() => import("../sales/crm-board").then((m) => m.CrmBoard))
 const MkanView = dynamic(() => import("../sales/mkan-view").then((m) => m.MkanView))
@@ -219,6 +221,8 @@ export function GearPanel({
     const view = viewOfSource(x.source)
     const social = socialViewOfSource(x.source)
     const support = supportViewOfSource(x.source)
+    const homes = homesViewOfSource(x.source)
+    if (homes) return <HomesPanel view={homes} lang={lang} />
     if (support) return <SupportPanel view={support} lang={lang} onFormula={startSupport} />
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} sub={sel.sub} lang={lang} />
     if (x.source === "textbook-books" || x.source === "textbook-waiting") return <TextbookPanel view={x.source === "textbook-books" ? "books" : "waiting"} lang={lang} />
