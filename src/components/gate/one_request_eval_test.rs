@@ -1,5 +1,6 @@
 //! Measures one request on this computer's own kun, with nothing written, asked or sent. Ignored: it needs a kun checkout.
-//! `ONE_REQUEST_OUT=<file> cargo test --lib one_request_eval -- --ignored --nocapture`; `ONE_REQUEST_REPLAY=<prompts.jsonl>` adds the ledger.
+//! `ONE_REQUEST_OUT=<file> cargo test --lib one_request_eval -- --ignored --nocapture`; `ONE_REQUEST_REPLAY=<prompts.jsonl>` adds the ledger;
+//! `ONE_REQUEST_SET=kept_aside` reads the set nobody tunes against.
 
 use serde_json::{Value, json};
 
@@ -33,7 +34,7 @@ async fn placed(row: &Value, one: bool) -> (String, Option<String>) {
 #[ignore = "reads this computer's kun; writes ONE_REQUEST_OUT"]
 async fn one_request_eval() {
     let Ok(out) = std::env::var("ONE_REQUEST_OUT") else { return };
-    let set: Value = serde_json::from_str(include_str!("one_request.fixture.json")).unwrap();
+    let set: Value = serde_json::from_str(if std::env::var_os("ONE_REQUEST_SET").is_some() { include_str!("kept_aside.fixture.json") } else { include_str!("one_request.fixture.json") }).unwrap();
     let mut rows = Vec::new();
     for row in set["rows"].as_array().unwrap() {
         let (before, after) = (placed(row, false).await, placed(row, true).await);

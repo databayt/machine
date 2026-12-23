@@ -1,6 +1,6 @@
 {
   "$comment": "Intent lanes (machine#229, kun#475): what kind of request a chat's first message is, and how the run is arranged for it. 'Lane' is the word people see; `engine` names a row of .claude/engine.json lanes (model and effort), and `route` a route id every department pack has (plan, do, quick). Read by the Machine app's gate. A lane fills only what is open: the person's pick, the Settings pin, a profile lock and a formula win, and a lane never grants permission or moves private work. Triggers are whole words or phrases, matched with the gate's folding; `departments` raise a lane only when the words already put it ahead of every other. `flow` lines are added to the run's words. Bump `version` when lines change. Small talk (lane `chat`) is answered by the front layer and runs no agent.",
-  "version": 1,
+  "version": 2,
   "clear": { "score": 2, "margin": 1 },
   "lanes": [
     {
@@ -24,7 +24,10 @@
           "where is",
           "status",
           "list the",
-          "show me"
+          "show me",
+          "which",
+          "how much",
+          "what is our"
         ],
         "ar": [
           "ما المفتوح",
@@ -38,7 +41,9 @@
           "وين",
           "ما حالة",
           "اعرض",
-          "ورني"
+          "ورني",
+          "اي",
+          "كم"
         ]
       },
       "flow": [
@@ -63,7 +68,8 @@
           "walk me through",
           "help me understand",
           "what does",
-          "difference between"
+          "difference between",
+          "why are"
         ],
         "ar": [
           "اشرح",
@@ -73,7 +79,8 @@
           "ليه",
           "فهمني",
           "ما معنى",
-          "ما الفرق"
+          "ما الفرق",
+          "ليش"
         ]
       },
       "flow": [
@@ -101,7 +108,8 @@
           "i am thinking",
           "i want you to think",
           "scenarios",
-          "how about"
+          "how about",
+          "give me ideas"
         ],
         "ar": [
           "عصف ذهني",
@@ -115,7 +123,9 @@
           "رايك شنو",
           "فكر معي",
           "خلينا نفكر",
-          "سيناريوهات"
+          "سيناريوهات",
+          "اعطني افكار",
+          "اعطني افكارا"
         ]
       },
       "flow": [
@@ -216,7 +226,9 @@
           "can't",
           "cannot",
           "won't",
-          "not loading"
+          "not loading",
+          "repair",
+          "repair it"
         ],
         "ar": [
           "اصلح",
@@ -255,7 +267,8 @@
           "is it ready",
           "verify",
           "look over",
-          "test the"
+          "test the",
+          "check"
         ],
         "ar": [
           "راجع",
@@ -362,7 +375,15 @@
           "poster",
           "carousel",
           "animation",
-          "render"
+          "render",
+          "create an image",
+          "create a video",
+          "an image",
+          "a picture",
+          "a video",
+          "a poster",
+          "a reel",
+          "a logo"
         ],
         "ar": [
           "صورة",

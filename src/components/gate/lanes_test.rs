@@ -40,8 +40,8 @@ fn the_labelled_cases_against_the_shipped_table() {
     };
     let (none, tech) = (tally("", false), tally("tech", true));
     println!("right, unsure, wrong of {}: no department {none:?}, tech selected {tech:?}", cases.as_array().unwrap().len());
-    assert_eq!(none, (27, 48, 0));
-    assert_eq!(tech, (34, 41, 0));
+    assert_eq!(none, (48, 27, 0));
+    assert_eq!(tech, (49, 26, 0));
 }
 
 #[test]
@@ -71,9 +71,9 @@ fn a_longer_phrase_weighs_more_and_no_word_counts_twice() {
     ]));
     assert_eq!(named(&t, "ship it", ""), Some("operate"));
     // Two words against three: the longer phrase is ahead.
-    assert_eq!(named(&t, "ship it, is it ready", ""), Some("check"));
+    assert_eq!(named(&t, "today ship it, is it ready", ""), Some("check"));
     assert_eq!(named(&t, "ship", ""), None, "one word is under the clear score");
-    assert_eq!(named(&t, "ship ship", ""), None, "a phrase counts once");
+    assert_eq!(named(&t, "today ship ship", ""), None, "a phrase counts once");
 }
 
 #[test]
@@ -86,7 +86,22 @@ fn a_department_adds_one_only_to_a_lane_that_already_scored() {
     assert_eq!(named(&t, "a bug here", "sales"), None);
     assert_eq!(named(&t, "في خطأ", "tech"), Some("fix"), "the gate's folding");
     assert_eq!(named(&t, "hello there", "tech"), None, "the department alone names nothing");
-    assert_eq!(named(&t, "build the bug", "tech"), None, "a tie is unsure");
+    assert_eq!(named(&t, "today build the bug", "tech"), None, "a tie is unsure");
+}
+
+#[test]
+fn the_word_that_opens_a_request_says_what_it_is() {
+    let t = table((2, 1), &json!([
+        { "id": "explain", "triggers": { "en": ["explain"], "ar": ["اشرح"] } },
+        { "id": "build", "triggers": { "en": ["build"], "ar": ["ابن"] } },
+        { "id": "research", "triggers": { "ar": ["ابحث"] } },
+    ]));
+    assert_eq!(named(&t, "explain how we build the table", ""), Some("explain"));
+    assert_eq!(named(&t, "hey, can you please explain the build", ""), Some("explain"));
+    assert_eq!(named(&t, "the build is on the page they explain", ""), None, "neither opens it");
+    assert_eq!(named(&t, "explain", ""), None, "one word alone is no request yet");
+    assert_eq!(named(&t, "لو سمحت اشرح لي الجدول", ""), Some("explain"));
+    assert_eq!(named(&t, "ابحثوا عن مدارس جديدة", ""), Some("research"), "an order to several people");
 }
 
 #[test]

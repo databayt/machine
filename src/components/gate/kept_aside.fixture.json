@@ -1,0 +1,485 @@
+{
+ "notes": "60 requests written and labelled by another model (Codex, 23 Dec 2026) that saw neither the rules nor the first set. Never tuned against: read the score, not the rows. ONE_REQUEST_SET=kept_aside with one_request_eval.",
+ "rows": [
+  {
+   "text": "Hey, why are login codes arriving late for some school staff?",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "explain",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Please find three schools that may need a simpler attendance system.",
+   "selected": "rnd",
+   "want": "sales",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "The attendance page freezes after I choose a class, can someone help?",
+   "selected": "tech",
+   "want": "support",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Draft a friendly post announcing online fee payments for parents.",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": "write",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Could you check whether our biggest customer renewal is still on track?",
+   "selected": "ceo",
+   "want": "ceo",
+   "kind": "check",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Brainstorm Ramadan campaign ideas for our rental marketplace.",
+   "selected": "image",
+   "want": "marketing",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Plan the migration from the old assistant search index this week.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Make a square poster for a furnished apartment near the university.",
+   "selected": "image",
+   "want": "image",
+   "kind": "make",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Our rental checkout needs a clearer availability calendar component.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "What is our monthly spend on database and AI services?",
+   "selected": "business",
+   "want": "business",
+   "kind": "ask",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Research school management competitors offering parent mobile apps.",
+   "selected": "rnd",
+   "want": "rnd",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "We need a plan to reduce late invoice follow-ups.",
+   "selected": "ceo",
+   "want": "business",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Deploy the hotfix for duplicate student enrollment records.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "operate",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "The teacher cannot export grades, please sort this out.",
+   "selected": "support",
+   "want": "support",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Write a polite reply to a school asking for pricing details.",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "write",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Should we bundle rentals with airport pickup this season?",
+   "selected": "ceo",
+   "want": "ceo",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Check whether the assistant app passes its Arabic search tests.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "check",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Can you explain how parents reset their school portal passwords?",
+   "selected": "tech",
+   "want": "support",
+   "kind": "explain",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Create a short reel showing teachers taking attendance on mobile.",
+   "selected": "video",
+   "want": "video",
+   "kind": "make",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "I need someone to decide who owns the delayed campaign replies.",
+   "selected": "marketing",
+   "want": "sales",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Please prepare a follow-up sequence for schools that requested demos.",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "The dashboard charts load forever after yesterday's update.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Look up the current curriculum requirements for grade seven science.",
+   "selected": "rnd",
+   "want": "rnd",
+   "kind": "ask",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Write an apology message for parents affected by the outage.",
+   "selected": "support",
+   "want": "marketing",
+   "kind": "write",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Release notes are ready; publish version 2.4 to production.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "operate",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Could we offer annual plans with a discount for small schools?",
+   "selected": "business",
+   "want": "business",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Review these apartment listing photos for consistency and missing shots.",
+   "selected": "marketing",
+   "want": "image",
+   "kind": "check",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Help me understand why the support queue doubled this month.",
+   "selected": "business",
+   "want": "business",
+   "kind": "explain",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "Build an internal page for tracking school onboarding milestones.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "What should take priority next week: rentals growth or school renewals?",
+   "selected": "business",
+   "want": "ceo",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "هلا، وين ألقى خطوات إضافة طالب جديد في النظام؟",
+   "selected": "support",
+   "want": "support",
+   "kind": "ask",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ليش مزامنة بيانات المدارس مع المساعد تتأخر أحياناً؟",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "explain",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "وش رايكم نسوي حملة بسيطة للمدارس قبل بداية الترم؟",
+   "selected": "ceo",
+   "want": "marketing",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "رتب لنا خطة لتجديد عقود الموردين خلال هذا الشهر.",
+   "selected": "business",
+   "want": "business",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "نبني صفحة تعرض حجوزات الشقق للمالك بشكل أوضح.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "المدرس يقول كشف الدرجات ما يفتح عنده، شوفوا المشكلة.",
+   "selected": "tech",
+   "want": "support",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "تأكدوا إذا إشعارات الغياب وصلت لأولياء الأمور اليوم.",
+   "selected": "support",
+   "want": "support",
+   "kind": "check",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ابحثوا عن مناهج الرياضيات الجديدة للصف الثامن بالسودان.",
+   "selected": "rnd",
+   "want": "rnd",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "اكتب رد مختصر لمدرسة سألت عن سعر الباقة السنوية.",
+   "selected": "marketing",
+   "want": "sales",
+   "kind": "write",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "أبغى بوستر مرتب لشقة مفروشة مع عرض نهاية الأسبوع.",
+   "selected": "marketing",
+   "want": "image",
+   "kind": "make",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "انشروا حملة التسجيل المبكر بعد مراجعة النص النهائي.",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": "operate",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "مصروفاتنا زادت كثير، نركز على خفضها ولا نرفع الأسعار؟",
+   "selected": "business",
+   "want": "ceo",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "في مدرسة سألت: هل عندكم تجربة مجانية قبل التعاقد؟",
+   "selected": "sales",
+   "want": "sales",
+   "kind": "ask",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "نحتاج خطة لنقل ملفات الطلاب للسيرفر الجديد بدون تعطيل.",
+   "selected": "business",
+   "want": "tech",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ابنِ تنبيه داخلي إذا تأخر رد الفريق على تذكرة.",
+   "selected": "tech",
+   "want": "tech",
+   "kind": "build",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "يا جماعة التطبيق يطلعني من الحساب كل شوي، صلحوه.",
+   "selected": "support",
+   "want": "tech",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ابحث عن مدارس خاصة قريبة تحتاج نظام رسوم إلكتروني.",
+   "selected": "rnd",
+   "want": "sales",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "اكتب لنا شرح بسيط للأهالي عن دفع الرسوم أونلاين.",
+   "selected": "support",
+   "want": "support",
+   "kind": "write",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "سوي ريل قصير يشرح حجز الشقة من الجوال.",
+   "selected": "image",
+   "want": "video",
+   "kind": "make",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "جددوا عقد الاستضافة قبل ما تنتهي الخدمة، لو سمحت.",
+   "selected": "business",
+   "want": "business",
+   "kind": "operate",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ممكن نفكر بطريقة نقلل فيها تكلفة إعلانات الإيجارات؟",
+   "selected": "ceo",
+   "want": "business",
+   "kind": "brainstorm",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "راجعوا منشور اليوم، فيه خطأ إملائي في عنوان العرض.",
+   "selected": "marketing",
+   "want": "marketing",
+   "kind": "check",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "ابحثوا عن تصاميم منافسين لإعلانات الشقق العائلية.",
+   "selected": "rnd",
+   "want": "image",
+   "kind": "research",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "خططوا لفيلم تعريفي للنظام قبل معرض التعليم القادم.",
+   "selected": "video",
+   "want": "video",
+   "kind": "plan",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "نبغى نبني نموذج طلب صيانة داخل تطبيق المستأجرين.",
+   "selected": "marketing",
+   "want": "tech",
+   "kind": "build",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "الإعلان شغال لكن ما جاب طلبات، عدلوا الاستهداف.",
+   "selected": "tech",
+   "want": "marketing",
+   "kind": "fix",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "انشروا الريل بعد إضافة الترجمة العربية عليه.",
+   "selected": "marketing",
+   "want": "video",
+   "kind": "operate",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "الأسبوع مزدحم، نأجل ميزة الإيجارات ولا توظيف الدعم؟",
+   "selected": "ceo",
+   "want": "ceo",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "كم باقي من ميزانية التشغيل لهذا الربع؟",
+   "selected": "sales",
+   "want": "business",
+   "kind": "ask",
+   "signals": {},
+   "split": "holdout"
+  },
+  {
+   "text": "المستخدم يقول التطبيق بطيء جداً، هل نرد عليه أو نصلح أولاً؟",
+   "selected": "support",
+   "want": "support",
+   "kind": null,
+   "signals": {},
+   "split": "holdout"
+  }
+ ]
+}

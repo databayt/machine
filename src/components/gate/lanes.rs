@@ -82,6 +82,26 @@ fn number(v: Option<&Value>, or: usize) -> usize {
     v.and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok()).unwrap_or(or)
 }
 
+/// What stands before a request and says nothing of it, folded.
+const BEFORE: &[&str] = &[
+    "please", "pls", "hey", "hi", "hello", "ok", "okay", "so", "now", "then", "can", "could", "would", "will", "you", "we", "i", "need", "want", "to", "just", "kindly", "help", "me", "من", "فضلك", "لو", "سمحت", "ممكن",
+    "يا", "جماعه", "هلا", "مرحبا", "السلام", "عليكم", "طيب", "نريد", "اريد", "ابغي", "نبغي", "نحتاج", "محتاج", "لنا", "لي",
+];
+
+/// The folded words, and where the request itself begins. An order to several people (ابحثوا) is read as one to one (ابحث).
+fn opening(words: &str) -> (Folded, usize) {
+    let mut found = Folded::new(words);
+    let at = found.toks.iter().position(|t| !BEFORE.contains(&t.as_str())).unwrap_or(0);
+    if let Some(one) = found.toks.get(at).and_then(|t| t.strip_suffix("وا")).filter(|t| t.chars().count() >= 3).map(str::to_owned) {
+        let mut toks = found.toks.clone();
+        toks[at] = one;
+        found = Folded::new(&toks.join(" "));
+    }
+    // One word alone is no request yet: it opens nothing.
+    let opens = if at + 1 < found.toks.len() { at } else { usize::MAX };
+    (found, opens)
+}
+
 impl LaneTable {
     /// The table from its JSON and engine.json's lanes. A lane without an id is dropped; anything else missing is empty.
     #[must_use]
@@ -125,8 +145,8 @@ impl LaneTable {
     /// What the words give each lane, in the table's order: the numbers [`Self::classify`] decides by.
     #[must_use]
     pub fn scores(&self, words: &str, dept: &str) -> Vec<LaneScore> {
-        let found = Folded::new(words);
-        let raw: Vec<usize> = self.lanes.iter().map(|l| l.score(&found)).collect();
+        let (found, opens) = opening(words);
+        let raw: Vec<usize> = self.lanes.iter().map(|l| l.score(&found, opens)).collect();
         self.lanes
             .iter()
             .enumerate()
@@ -175,8 +195,9 @@ impl LaneTable {
 
 impl Lane {
     /// The words of the trigger phrases found. A longer phrase weighs more, and no word of the text counts twice: "ship it"
-    /// is 2, not the 3 that "ship" and "ship it" would add up to.
-    fn score(&self, found: &Folded) -> usize {
+    /// is 2, not the 3 that "ship" and "ship it" would add up to. The words that open the request (`opens`) weigh one more: "explain
+    /// how the table is built" asks for an explanation.
+    fn score(&self, found: &Folded, opens: usize) -> usize {
         let mut hits: Vec<(usize, Vec<usize>)> = self.triggers.iter().map(|w| (w.len(), found.find(w))).filter(|(_, at)| !at.is_empty()).collect();
         hits.sort_by_key(|(len, _)| std::cmp::Reverse(*len));
         let mut taken = vec![false; found.toks.len()];
@@ -184,7 +205,7 @@ impl Lane {
         for (len, at) in hits {
             if let Some(&start) = at.iter().find(|&&s| taken[s..s + len].iter().all(|t| !t)) {
                 taken[start..start + len].fill(true);
-                score += len;
+                score += len + usize::from(start == opens);
             }
         }
         score
