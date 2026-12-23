@@ -184,7 +184,7 @@ pub fn meta_from(root: &Path, kun: &Path, dept: &str) -> Result<PackMeta, PackEr
         parse_routes(&raw.routes, raw.default_route.as_deref(), run.as_ref(), &lanes);
     let name = |v: &Option<String>| v.clone().filter(|n| valid_name(n));
     Ok(PackMeta {
-        data: DataClass::from_pack(raw.data.as_deref()),
+        data: super::policy::held(kun, DataClass::from_pack(raw.data.as_deref())),
         routes,
         default_route,
         lead: name(&raw.lead),

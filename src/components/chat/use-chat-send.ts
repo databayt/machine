@@ -39,7 +39,7 @@ import { SPEC_FORMULA } from "../pack/formula-id";
 
 export function useChatSend(s: Bag6) {
   const {
-    messages, busy, starter, chatPrivate, isArRef, setMessages, markPrivate, stationRef, tapRef, sourceRef, setFill,
+    messages, busy, starter, chatPrivate, chatCites, isArRef, setMessages, markPrivate, stationRef, tapRef, sourceRef, setFill,
     runModel, setFormulaModel, setFormulaEffort, busJobs, setJobId, routes, chatDirs, stageChat, scrollToBottom,
     sessionDept, session, frontSkip, patchLast, onEvent, ctx, chatRepo, rejected, isAr, catalog, hidden, focusRef,
     explainRef, setFirstScores, setFirstDept, setPinned, late, stoppedRef, speakRef, sessionCtx, lastRunLane,
@@ -95,7 +95,7 @@ export function useChatSend(s: Bag6) {
         ]);
         return;
       }
-      if (priv) markPrivate();
+      if (priv || hasCrm(text)) markPrivate();
       const seen = readable(text); // the gate, the front layer and the title never read the CRM record
       const timing = { formula: stationRef.current?.id ?? null, tTap: tapRef.current, tSend: Date.now() };
       tapRef.current = null;
@@ -244,7 +244,7 @@ export function useChatSend(s: Bag6) {
         const toSeat = runTarget.startsWith("seat:");
         const lane = laneOf(runTarget);
         const handoff =
-          lastRunLane.current && lastRunLane.current !== lane && !toSeat && !(lane !== "claude" && (chatPrivate.current || base.some((m) => m.trace?.route?.dataClass === "private")))
+          lastRunLane.current && lastRunLane.current !== lane && !toSeat && !(lane !== "claude" && answerPrivate(chatPrivate.current, base.some((m) => m.trace?.route?.dataClass === "private")))
             ? formatHandoff(base.filter((m) => !m.local && !m.error && m.text.trim()).map((m) => ({ role: m.role, text: m.text }))) || null
             : null;
         lastRunLane.current = lane;
@@ -261,7 +261,7 @@ export function useChatSend(s: Bag6) {
           if (aware) trace = traceAware(trace, awareLine(aware, isAr));
           if (aware) keepTrace();
         }
-        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), plain: !lead, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), plain: !lead, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatCites.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         const raw = String(err instanceof Error ? err.message : err);

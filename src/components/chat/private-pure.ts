@@ -4,6 +4,11 @@ import { type Attachment, REF_HEAD, splitReferences } from "./attach.ts"
 import { parseTags } from "./mention-pure.ts"
 import { laneOf } from "./target-pure.ts"
 
+/** kun's data policy (`pack/policy.rs`): open means a private chat is held to nothing below. Read with the chat's settings; closed until then. */
+let policyOpen = false
+export const setPolicyOpen = (open: boolean): void => void (policyOpen = open)
+export const isPolicyOpen = (): boolean => policyOpen
+
 /** A references row a CRM attachment wrote: `- Name — CRM record <id> (<repo> <sub>)`. */
 const CRM_ROW = /^- .+ — CRM record \S+ \([^()]*\)$/
 
@@ -65,7 +70,7 @@ export type PrivacyStop = "image" | "agent" | "issue" | null
  * else, and a target that is not Kun or Claude are refused. `askTarget` is the row `/ask` names (null while unknown).
  */
 export function privacyStop(p: { priv: boolean; command?: "ask" | "image" | "tool" | null; askTarget?: string | null; target: string; issues?: boolean }): PrivacyStop {
-  if (!p.priv) return null
+  if (!p.priv || policyOpen) return null
   if (p.issues) return "issue"
   if (p.command === "image") return "image"
   if (p.command === "ask") return p.askTarget && laneOf(p.askTarget) !== "claude" ? "agent" : null
@@ -73,8 +78,8 @@ export function privacyStop(p: { priv: boolean; command?: "ask" | "image" | "too
   return laneOf(p.target) !== "claude" ? "agent" : null
 }
 
-/** A bus answer made in a private chat is private whatever the run said. */
-export const answerPrivate = (ranPrivate: boolean, chatPrivate: boolean): boolean => ranPrivate || chatPrivate
+/** A bus answer made in a private chat is private whatever the run said; nothing is while the data policy is open. */
+export const answerPrivate = (ranPrivate: boolean, chatPrivate: boolean): boolean => !policyOpen && (ranPrivate || chatPrivate)
 
 /** The skills that file or fill a GitHub issue: typed in a private chat they are stopped like a work order. */
 const ISSUE_SKILL = /^\s*\/(issue|idea|feature|spec|plan|tasks|report|qa|release)(?=\s|$)/i

@@ -13,6 +13,7 @@ import { type Family, familyOf } from "./model-pure";
 import type { Fill } from "./composer";
 import type { IntentControl, IntentView } from "../intent/types";
 import { KUN, readPick } from "./target-pure";
+import { isPolicyOpen } from "./private-pure";
 import type { Message } from "./message";
 import { type StartInputs, useStart } from "./use-start";
 import type { TeamResponse } from "../network/types";
@@ -240,8 +241,12 @@ export function useChatState(props: ChatProps) {
   const chatRepo = useRef<string | null>(null);
   /** A CRM record is in this chat: it is private until New chat (Kun or Claude only, nothing public). The ref is read at send time; the state redraws what depends on it. */
   const chatPrivate = useRef(false);
+  /** The same fact whatever the data policy says: Rust keeps it with the session, so closing the policy protects this chat again. */
+  const chatCites = useRef(false);
   const [privChat, setPrivChat] = useState(false);
   const markPrivate = useCallback(() => {
+    chatCites.current = true;
+    if (isPolicyOpen()) return;
     chatPrivate.current = true;
     setPrivChat(true);
   }, []);
@@ -267,7 +272,7 @@ export function useChatState(props: ChatProps) {
     onDraft, routeId, setRouteId, fillN, formulaModel, setFormulaModel, formulaEffort, setFormulaEffort, runModel,
     filmRef, settingsOpen, setSettingsOpen, refresh, setRefresh, stageChat, rev, lockError, setLockError,
     toggleSettings, onFilm, sourceRef, slotsRef, onSettings, lastFill, tapRef, speakRef, pinned, setPinned,
-    sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, privChat, setPrivChat,
+    sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, chatCites, privChat, setPrivChat,
     markPrivate, busJobs, imageJob, lastRunLane, frontSkip, editAt, intent,
   };
 }

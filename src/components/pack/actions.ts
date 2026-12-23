@@ -222,3 +222,8 @@ export async function healthFix(department: string): Promise<Health | null> {
   if (!isTauri()) return null
   return invoke<Health>("plugin:pack|health_fix", { department })
 }
+
+/** Whether kun's data policy opens the private departments to every agent (`pack/policy.rs`). False when it cannot be read. */
+export async function dataPolicyOpen(): Promise<boolean> {
+  return isTauri() && (await invoke<boolean>("plugin:pack|data_open").catch(() => false))
+}

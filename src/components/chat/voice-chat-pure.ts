@@ -1,7 +1,7 @@
 // chat — the messages on screen, as a live voice conversation may be told them (machine#223).
 // Pure: no React, no IPC (node --test src/components/chat/voice-chat.test.ts).
 import type { Message } from "./message.ts"
-import { hasCrm } from "./private-pure.ts"
+import { answerPrivate, hasCrm } from "./private-pure.ts"
 
 export interface VoiceChatLine {
   role: "user" | "assistant"
@@ -21,7 +21,7 @@ export const VOICE_CHAT_CHARS = 2000
  * this guard must not depend on every loader remembering it.
  */
 export function voiceChat(messages: readonly Message[], isPrivate: boolean): VoiceChatLine[] | null {
-  if (isPrivate || messages.some((m) => hasCrm(m.text))) return null
+  if (answerPrivate(isPrivate, messages.some((m) => hasCrm(m.text)))) return null
   const out: VoiceChatLine[] = []
   for (const m of messages) {
     // Lines of a voice conversation are left out: every opening starts fresh (machine#230).

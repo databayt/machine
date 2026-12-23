@@ -23,6 +23,7 @@ mod lanes;
 mod link;
 mod meta;
 mod paths;
+mod policy;
 mod rename;
 mod routes;
 pub mod station;
@@ -55,6 +56,7 @@ pub use meta::{departments_in, info_in, meta_from, meta_in};
 pub use lanes::{LaneSpec, Lanes, parse_lanes, read_lanes};
 pub use routes::{find_route, route_flags, route_flags_for, turn_agent, with_agent, with_override};
 pub use formulas::{data_class, formula_data, formula_files, formula_header, formula_path, formulas_in, parse_formula};
+pub use policy::{data_open, data_open_now};
 pub use rename::{canonical, same};
 pub use workspace::{
     Workspace, ensure_workspace_in, ensure_workspace_with, settings_json, workspace,

@@ -30,17 +30,25 @@ pub(super) fn run_class(task_private: bool, formula: Option<DataClass>, pack_cla
 }
 
 /// [`run_class`] read from kun's files for `department` and the formula id the UI names. An id that is
-/// not a formula of the department (or has no class) leaves the department's class standing.
+/// not a formula of the department (or has no class) leaves the department's class standing. With kun's data policy open
+/// (`pack::data_open`) a private task does not raise it.
 pub(crate) async fn run_class_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<DataClass, ChatError> {
     let (department, formula) = (department.to_owned(), formula.map(str::to_owned));
     tokio::task::spawn_blocking(move || {
         let kun = pack::kun_dir()?;
         let meta = pack::meta_in(&kun, &department)?;
         let own = formula.and_then(|id| pack::formula_data(&kun, &department, &id));
-        Ok::<_, ChatError>(run_class(task_private, own, meta.data))
+        Ok::<_, ChatError>(run_class(task_private && !pack::data_open(&kun), own, meta.data))
     })
     .await
     .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
+}
+
+/// [`run_class_in`], raised when the message or its session cites client data; with the data policy open it is not raised.
+pub(super) async fn held_class(department: &str, formula: Option<&str>, task_private: bool, cites: bool) -> Result<DataClass, ChatError> {
+    let class = run_class_in(department, formula, task_private).await?;
+    let raise = cites && !tokio::task::spawn_blocking(pack::data_open_now).await.unwrap_or(false);
+    Ok(raise_class(class, raise))
 }
 
 /// Whether the task started in this run's working folder is private (its `TASK.private` marker).

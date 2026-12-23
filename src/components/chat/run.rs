@@ -26,6 +26,8 @@ pub(super) struct RunCtx {
     pub(super) block: Option<String>,
     /// The worker is Claude Code as it is; the session keeps it.
     pub(super) plain: bool,
+    /// The run is private or its chat cites client data: the session keeps the mark, also while the data policy is open.
+    pub(super) cites: bool,
     /// What the chat bus needs to register this run's agent process (see `door::bus`).
     pub(super) bus: crate::door::bus::CallerCtx,
 }
@@ -132,7 +134,7 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
     if let Some(id) = id {
         if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), kind, ctx.task.as_deref(), ctx.sub.as_deref(), ctx.block.as_deref()) {
             tracing::warn!("could not record session: {e}");
-        } else if ctx.bus.private && let Err(e) = sessions::mark_private(&id) {
+        } else if ctx.cites && let Err(e) = sessions::mark_private(&id) {
             tracing::warn!("could not mark session private: {e}");
         }
         if ctx.plain && let Err(e) = sessions::mark_plain(&id) {

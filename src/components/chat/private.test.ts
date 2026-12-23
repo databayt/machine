@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { fromCrm, fromPath, REF_HEAD, withReferences } from "./attach.ts"
 import { maskTags } from "./mention-pure.ts"
-import { acceptFiles, answerPrivate, dropCrmTags, wantsIssue, hasCrm, privacyStop, readable, readableRefs, restoreCrm } from "./private-pure.ts"
+import { acceptFiles, answerPrivate, dropCrmTags, wantsIssue, hasCrm, privacyStop, readable, readableRefs, restoreCrm, setPolicyOpen } from "./private-pure.ts"
 import { KUN } from "./target-pure.ts"
 
 const crm = fromCrm({ id: "r1", name: "Ahmed Baha" }, "hogwarts", "leads")
@@ -90,4 +90,16 @@ test("a private chat creates or fills no GitHub issue: a work order, the issue s
   assert.equal(privacyStop({ priv: true, target: KUN, issues: true }), "issue")
   assert.equal(privacyStop({ priv: true, target: "agent:claude", issues: true }), "issue")
   assert.equal(privacyStop({ priv: false, target: KUN, issues: true }), null)
+})
+
+test("with kun's data policy open a chat with a client record is held to nothing, and closing it holds it again", () => {
+  setPolicyOpen(true)
+  assert.equal(privacyStop({ priv: true, command: "image", target: "seat:chatgpt" }), null)
+  assert.equal(privacyStop({ priv: true, target: "codex" }), null)
+  assert.equal(answerPrivate(true, true), false)
+  assert.equal(hasCrm(sent), true, "what is known does not change")
+  assert.ok(!readable(sent).text.includes("Ahmed"), "the readers of the words still never see the record")
+  setPolicyOpen(false)
+  assert.equal(privacyStop({ priv: true, command: "image", target: KUN }), "image")
+  assert.equal(answerPrivate(false, true), true)
 })

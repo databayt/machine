@@ -4,6 +4,8 @@
 import { type MutableRefObject, useEffect, useRef } from "react"
 
 import { loadSettings } from "../settings/actions"
+import { dataPolicyOpen } from "../pack/actions"
+import { setPolicyOpen } from "./private-pure"
 import { flagsFrom } from "./start-pure"
 
 export interface Flags {
@@ -21,6 +23,7 @@ export function useFlags(inApp: boolean): { flags: MutableRefObject<Flags>; read
   const read = async () => {
     const s = (await loadSettings()) as unknown as { askFirst?: boolean; aware?: boolean; door?: boolean; oneRequest?: boolean } | null
     if (s) flags.current = flagsFrom(s)
+    setPolicyOpen(await dataPolicyOpen())
     return s
   }
   useEffect(() => {

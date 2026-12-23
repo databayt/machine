@@ -22,7 +22,7 @@ pub fn parse_formula(raw: Option<&Value>) -> Option<Formula> {
 }
 
 /// The data class a formula declares in its header (its file, see [`formula_path`]; the first block is one JSON
-/// object between two `---` lines). None when it declares none or anything fails.
+/// object between two `---` lines), held to the data policy (`policy.rs`). None when it declares none or anything fails.
 #[must_use]
 pub fn formula_data(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
     if !valid_name(dept) || !station::valid_formula_id(id) {
@@ -32,7 +32,7 @@ pub fn formula_data(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
     let rest = text.trim_start().strip_prefix("---")?;
     let header = &rest[..rest.find("\n---")?];
     match serde_json::from_str::<Value>(header).ok()?.get("data")?.as_str()? {
-        "private" => Some(DataClass::Private),
+        "private" => Some(super::policy::held(kun, DataClass::Private)),
         "own" => Some(DataClass::Own),
         _ => None,
     }

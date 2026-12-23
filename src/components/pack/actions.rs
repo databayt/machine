@@ -206,6 +206,12 @@ async fn sync_repos(channel: Channel<SyncEvent>) -> Result<(), PackError> {
     })
 }
 
+/// `data_open` — whether kun's data policy opens the private departments to every agent (`policy.rs`).
+#[tauri::command(async)]
+fn data_open() -> bool {
+    super::policy::data_open_now()
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
@@ -222,6 +228,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         fill,
         questions,
         match_text,
+        data_open,
         station_settings,
         station_compose,
         station_stage,
