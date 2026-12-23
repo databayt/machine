@@ -95,6 +95,8 @@ fn start(job: &Job) -> Result<Started, DriverError> {
         .args(&lead)
         .args(&args)
         .current_dir(&job.cwd)
+        // opencode believes PWD over its real folder, and the app's own PWD is `/`: it looked for the repo's files there.
+        .env("PWD", &job.cwd)
         .envs(job.env.iter().map(|(k, v)| (k, v)))
         .stdin(if piped(job) { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
