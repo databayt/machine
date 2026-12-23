@@ -22,6 +22,7 @@ export const outCopy = {
   textLoading: { en: "Loading the message…", ar: "جارٍ تحميل الرسالة…" },
   textMissing: { en: "The text of this message is not available.", ar: "نص هذه الرسالة غير متاح." },
   showAll: { en: "Show all", ar: "اعرض الكل" },
+  control: { en: "Switch and details", ar: "المفتاح والتفاصيل" },
   refresh: { en: "Refresh", ar: "تحديث" },
   ready: { en: "ready for a first message", ar: "جاهزة لأول رسالة" },
   channels: { email: { en: "Email", ar: "البريد" }, whatsapp: { en: "WhatsApp", ar: "واتساب" } } as Record<string, Copy>,

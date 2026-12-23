@@ -12,12 +12,12 @@ export function useShellCount(): number {
   return runningShells(useSessions(useInMachine() === true)?.sessions ?? []);
 }
 
-export function ShellsLink({ lang, count }: { lang: Locale; count: number }) {
+export function ShellsLink({ lang, count, dot }: { lang: Locale; count: number; /** Something stands before it on the line. */ dot: boolean }) {
   if (count === 0) return null;
   return (
     <>
-      <span aria-hidden className="text-xs text-muted-foreground">·</span>
-      <Link href={`/${lang}/terminal/`} dir={lang === "ar" ? "rtl" : "ltr"} className="shrink-0 rounded-lg px-2 py-1 text-xs text-[#005faf] transition-colors hover:bg-foreground/5 dark:text-[#5fafff]">
+      {dot && <span aria-hidden className="text-sm text-muted-foreground">·</span>}
+      <Link href={`/${lang}/terminal/`} dir={lang === "ar" ? "rtl" : "ltr"} className="shrink-0 rounded-lg px-2 py-1 text-sm text-[#005faf] transition-colors hover:bg-foreground/5 dark:text-[#5fafff]">
         {shellsText(count, lang === "ar")}
       </Link>
     </>

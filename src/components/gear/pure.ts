@@ -56,6 +56,8 @@ export interface SettingTab {
   groups: SettingGroup[]
   /** Null or absent (the film strip's fallback tabs): the tab always shows. */
   when?: TabWhen | null
+  /** Drawn inside the first of these tabs that is on screen, not in the row (gear/within.ts). */
+  within?: string[]
 }
 
 export interface SettingsDoc {
@@ -126,7 +128,8 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
     const groups = Array.isArray(t.groups) ? t.groups.map(parseGroup).filter((g): g is SettingGroup => g !== null) : []
     const source = str(t.source)
     if (!source && groups.length === 0) continue
-    tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups, when: parseWhen(t.when) })
+    const within = nameList(t.within)
+    tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups, when: parseWhen(t.when), ...(within?.length ? { within } : {}) })
   }
   const jobs = Array.isArray(raw.jobs) ? raw.jobs.map(parseJob).filter((j): j is SettingsJob => j !== null) : []
   const reason = str(raw.bundledReason) ?? str(raw.reason) ?? str(raw.why)

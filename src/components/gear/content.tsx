@@ -29,6 +29,7 @@ import {
   tabForSource,
   tabsFor,
 } from "./pure"
+import { rowIdOf, rowTabs } from "./within"
 
 // The panel opens with the settings, never on the home's first paint: it loads when it is first shown.
 const ProductionStrip = dynamic(() => import("../production/content").then((m) => m.ProductionStrip))
@@ -159,7 +160,7 @@ export function useGear(o: GearOptions): Gear {
   }, [doc, ledger, sub, repo, block])
 
   const tabKey = `${key}|${sub}`
-  const tab = shown ? tabAmong(shown, tabMemory[tabKey]) : null
+  const tab = shown ? tabAmong({ ...shown, tabs: rowTabs(shown.tabs) }, tabMemory[tabKey]) : null
   const openTab = useCallback(
     (id: string) => {
       setTabMemory((m) => ({ ...m, [tabKey]: id }))
@@ -170,7 +171,7 @@ export function useGear(o: GearOptions): Gear {
   const openSource = useCallback(
     (source: string) => {
       const t = shown ? tabForSource(shown, source) : null
-      if (t) openTab(t.id)
+      if (t && shown) openTab(rowIdOf(t.id, shown.tabs))
     },
     [shown, openTab],
   )

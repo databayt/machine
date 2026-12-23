@@ -2236,24 +2236,6 @@
     },
     "tabs": [
       {
-        "id": "out",
-        "label": {
-          "ar": "الصادر اليوم",
-          "en": "Going out"
-        },
-        "source": "sales-out",
-        "when": {
-          "repos": [
-            "hogwarts",
-            "mkan",
-            "kun"
-          ],
-          "subs": [
-            "outreach"
-          ]
-        }
-      },
-      {
         "id": "wave",
         "label": {
           "ar": "الطابور",
@@ -2272,18 +2254,37 @@
         }
       },
       {
-        "id": "funnel",
+        "id": "out",
         "label": {
-          "ar": "القمع",
-          "en": "Funnel"
+          "ar": "الإرسال",
+          "en": "Sending"
         },
-        "source": "sales-funnel",
+        "source": "sales-out",
         "when": {
           "repos": [
-            "hogwarts"
+            "hogwarts",
+            "mkan",
+            "kun"
           ],
           "subs": [
-            "outreach",
+            "outreach"
+          ]
+        }
+      },
+      {
+        "id": "board",
+        "label": {
+          "ar": "اللوحة",
+          "en": "Board"
+        },
+        "source": "crm-board",
+        "when": {
+          "repos": [
+            "hogwarts",
+            "mkan",
+            "kun"
+          ],
+          "subs": [
             "deals"
           ]
         }
@@ -2291,8 +2292,8 @@
       {
         "id": "today",
         "label": {
-          "ar": "المتابعة",
-          "en": "Follow up"
+          "ar": "اليوم",
+          "en": "Today"
         },
         "source": "sales-today",
         "when": {
@@ -2306,50 +2307,19 @@
         }
       },
       {
-        "id": "line",
+        "id": "funnel",
         "label": {
-          "ar": "الخط",
-          "en": "Line"
+          "ar": "القمع",
+          "en": "Funnel"
         },
-        "source": "sales-line",
+        "source": "sales-funnel",
         "when": {
           "repos": [
             "hogwarts"
           ],
           "subs": [
-            "outreach"
-          ]
-        }
-      },
-      {
-        "id": "doors",
-        "label": {
-          "ar": "الأبواب",
-          "en": "Doors"
-        },
-        "source": "sales-doors",
-        "when": {
-          "repos": [
-            "hogwarts"
-          ],
-          "subs": [
-            "outreach"
-          ]
-        }
-      },
-      {
-        "id": "chats",
-        "label": {
-          "ar": "المحادثات",
-          "en": "Chats"
-        },
-        "source": "sales-chats",
-        "when": {
-          "repos": [
-            "hogwarts"
-          ],
-          "subs": [
-            "chat"
+            "outreach",
+            "deals"
           ]
         }
       },
@@ -2384,6 +2354,22 @@
           "subs": [
             "outreach",
             "deals"
+          ]
+        }
+      },
+      {
+        "id": "chats",
+        "label": {
+          "ar": "المحادثات",
+          "en": "Chats"
+        },
+        "source": "sales-chats",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "chat"
           ]
         }
       },
@@ -2452,10 +2438,29 @@
         }
       },
       {
+        "id": "doors",
+        "label": {
+          "ar": "الأبواب",
+          "en": "Doors"
+        },
+        "source": "sales-doors",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        },
+        "within": [
+          "today"
+        ]
+      },
+      {
         "id": "new",
         "label": {
-          "ar": "الجديد اليوم",
-          "en": "New today"
+          "ar": "عملاء جدد",
+          "en": "New leads"
         },
         "source": "sales-new",
         "when": {
@@ -2468,7 +2473,30 @@
             "outreach",
             "leads"
           ]
-        }
+        },
+        "within": [
+          "today",
+          "viewings"
+        ]
+      },
+      {
+        "id": "line",
+        "label": {
+          "ar": "خط واتساب",
+          "en": "WhatsApp line"
+        },
+        "source": "sales-line",
+        "when": {
+          "repos": [
+            "hogwarts"
+          ],
+          "subs": [
+            "outreach"
+          ]
+        },
+        "within": [
+          "out"
+        ]
       },
       {
         "id": "words",
@@ -2486,24 +2514,6 @@
           "subs": [
             "outreach",
             "chat"
-          ]
-        }
-      },
-      {
-        "id": "board",
-        "label": {
-          "ar": "اللوحة",
-          "en": "Board"
-        },
-        "source": "crm-board",
-        "when": {
-          "repos": [
-            "hogwarts",
-            "mkan",
-            "kun"
-          ],
-          "subs": [
-            "deals"
           ]
         }
       },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { flatRows, isFollowup, resultOf, timeOf, localTime, needsPerson, outIds, sentLine, waitingLanes, waitWords, whyWaits } from "./out-pure.ts"
+import { flatRows, isFollowup, otherLanes, resultOf, timeOf, localTime, needsPerson, outIds, sentLine, waitingLanes, waitWords, whyWaits } from "./out-pure.ts"
 import type { LaneRow, OutLane, OutToday } from "./types.ts"
 
 const lane = (o: Partial<OutLane>): OutLane => ({ brand: "hogwarts", lane: "schools", channel: "email", on: true, cap: 3, sentToday: 2, status: null, sent: [], next: [], ready: 0, ...o }) as OutLane
@@ -24,6 +24,14 @@ test("the waiting lanes leave out the ones already in the out list", () => {
   assert.deepEqual(w.list.map((r) => r.id), ["nurseries"])
   assert.deepEqual(w.person.map((r) => r.id), ["brokers"])
   assert.deepEqual(waitingLanes(null, []), { list: [], person: [] })
+})
+test("a lane is in the out list, waits, or is one of the others: none is missing", () => {
+  const rows = [row("hogwarts", "schools", "active"), row("hogwarts", "nurseries", "waiting-for-list"), row("mkan", "hosts", "parked"), row("mkan", "tenants", "active")]
+  const out = [{ brand: "hogwarts", lane: "schools" }]
+  assert.deepEqual(otherLanes(rows, out).map((r) => r.id), ["hosts", "tenants"])
+  const w = waitingLanes(rows, out)
+  assert.equal(w.list.length + w.person.length + otherLanes(rows, out).length + out.length, rows.length)
+  assert.deepEqual(otherLanes(null, []), [])
 })
 test("the collapsed words count the lanes", () => {
   assert.equal(waitWords(1, "list", false), "1 lane waits for a list")

@@ -29,16 +29,30 @@ export async function modeStart(): Promise<{ mode: Mode; bypass: boolean }> {
   return { mode: startMode(run?.permission, bypass), bypass }
 }
 
+// Every press of shift+tab, counted: the line beside the selects shows for a moment on each one, even when the mode stayed.
+let presses = 0
+const pressed = new Set<() => void>()
+export const modePresses = (): number => presses
+export const onModePress = (f: () => void): (() => void) => {
+  pressed.add(f)
+  return () => void pressed.delete(f)
+}
+const press = (): void => {
+  presses += 1
+  pressed.forEach((f) => f())
+}
+
 /** Moves the chat to the next stop. Free and Long run on Settings' mode, and moving on turns them off. */
 export async function cycleMode(offer: Omit<Offer, "bypass">): Promise<void> {
   const start = await modeStart()
   // A held goal is waiting for its yes: changing Long now would drop the person's words.
-  if (chatLong().held) return
+  if (chatLong().held) return press()
   const next = nextStop(stopOf(mode ?? start.mode, chatPay() === "free", chatLong().on), { ...offer, bypass: start.bypass })
   if (chatLong().on !== (next === "long")) setChatLong(next === "long")
   if (next === "free") setChatPay("free")
   else if (chatPay() === "free") clearChatPay()
   put(next === "free" || next === "long" ? null : next)
+  press()
 }
 
 /** A plan was accepted: a chat that was planning goes back to the mode it starts in, and to auto when that one plans too. */

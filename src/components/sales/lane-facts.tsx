@@ -1,6 +1,6 @@
 "use client"
 
-// sales — the facts of one outreach lane under the Queue's lane pills: what it waits for, who sends it, its last progress and its next step, and
+// sales — the facts of one outreach lane, opened from its line in Sending: what it waits for, who sends it, its last progress and its next step, and
 // "Stalled" when nothing moved for 7 days. Rust decides all of it; this only words it. A lane with no record says "no record yet" and is never called stalled.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"

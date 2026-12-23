@@ -23,6 +23,12 @@ export function waitingLanes(rows: LaneRow[] | null, out: Pick<OutLane, "brand" 
   return { list: rest.filter((r) => r.state === "waiting-for-list"), person: rest.filter((r) => r.state === "waiting-for-person") }
 }
 
+/** The lanes that wait for nothing (they send, or are set aside) and still have no line in the out list: never silently missing. */
+export function otherLanes(rows: LaneRow[] | null, out: Pick<OutLane, "brand" | "lane">[]): LaneRow[] {
+  const shown = new Set(out.map((l) => `${l.brand}/${l.lane}`))
+  return (rows ?? []).filter((r) => !shown.has(`${r.brand}/${r.id}`) && r.state !== "waiting-for-list" && r.state !== "waiting-for-person")
+}
+
 /** "3 lanes wait for a list" / "1 lane waits for a list". */
 export function waitWords(n: number, what: "list" | "person", isAr: boolean): string {
   if (isAr) {

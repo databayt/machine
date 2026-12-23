@@ -3,9 +3,8 @@
 // gear/panel — the generic panel of the gear: one row (selects, then the tabs), the choice chips and the registry's sources.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { TabLabel } from "./tab-label"
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose } from "../pack/actions"
@@ -15,8 +14,11 @@ import { warmSocial } from "../social/gear-bridge"
 import { socialViewOfSource } from "../social/pure"
 import { supportViewOfSource } from "../support/pure"
 import { copy as chatCopy, tr } from "../chat/config"
+import { Fold } from "./fold"
+import { TabRow } from "./tab-row"
 import type { EnoughKit } from "./use-enough"
 import { useSocialPicks } from "./use-social-picks"
+import { partsOf, rowIdOf, rowTabs } from "./within"
 import {
   type Composed,
   type L,
@@ -90,9 +92,7 @@ export function GearPanel({
   const isAr = lang === "ar"
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
-  // How often each tab's word has played its motion: a hover or a pick plays it again.
-  const [plays, setPlays] = useState<Record<string, number>>({})
-  const play = (id: string) => setPlays((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 }))
+  const row = rowTabs(doc.tabs)
   const storeKey = gearPickKey(dept, null)
   // What the person chose, over every tab ever shown; what counts is only the choices of the tabs on screen.
   const [saved, setSaved] = useState<Record<string, string>>(() => readSaved(storeKey))
@@ -212,7 +212,7 @@ export function GearPanel({
   /** The tab that draws a source, when this sub and repo show one. */
   const openSourceTab = (source: string) => {
     const next = tabForSource(doc, source)
-    if (next) onTab(next.id)
+    if (next) onTab(rowIdOf(next.id, doc.tabs))
   }
   /** What a tab draws. */
   const body = (x: (typeof doc.tabs)[number]) => {
@@ -243,34 +243,18 @@ export function GearPanel({
       <div role="region" aria-label={t(chatCopy.settings)} className="mx-1 mt-2 border-t border-border/60 pb-1 pt-2">
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
-          {/* One row, no horizontal padding, on one baseline: sub, block, then the tabs. It stays put; only the content scrolls. */}
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 ps-1.75 font-sans text-sm">
-            {selects}
-            <TabsList className="h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
-              {doc.tabs.map((x) => (
-                <TabsTrigger
-                  key={x.id}
-                  value={x.id}
-                  // Keep focus in the box: Radix switches on mousedown and skips a prevented event, so switch here.
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    onTab(x.id)
-                    play(x.id)
-                  }}
-                  onPointerEnter={() => (play(x.id), socialViewOfSource(x.source) && warmSocial())}
-                  className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
-                >
-                  <TabLabel text={l(x.label)} isAr={isAr} run={plays[x.id] ?? 0} />
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+          <TabRow tabs={row} tab={tab} onTab={onTab} onHover={(x) => socialViewOfSource(x.source) && warmSocial()} selects={selects} isAr={isAr} />
 
-          {doc.tabs.map((x) => (
-            // A Queue shows a post or a school with its film: it gets more room than the other tabs.
-            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" || x.source === "sales-wave" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
+          {row.map((x) => (
+            // A Queue shows a post or a school with its film, and Sending holds the switches: they get more room than the other tabs.
+            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" || x.source === "sales-wave" || x.source === "sales-out" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
               {/* A tab's code loads on its first open: only its own content waits, never the row. */}
               <Suspense fallback={null}>{body(x)}</Suspense>
+              {partsOf(x.id, doc.tabs).map((p) => (
+                <Fold key={p.id} label={l(p.label)} className="border-foreground/10 mt-3 border-t pt-2">
+                  <Suspense fallback={null}>{body(p)}</Suspense>
+                </Fold>
+              ))}
             </TabsContent>
           ))}
         </Tabs>

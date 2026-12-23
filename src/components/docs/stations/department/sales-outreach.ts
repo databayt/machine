@@ -142,7 +142,7 @@ export const SALES_OUTREACH: Page[] = [
           T("Daily: the follow-up list, who needs a person today.", "يومياً: قائمة المتابعة، من يحتاج شخصاً اليوم."),
           T("Thursday: the next wave is proposed for your yes. It asks first, because it files a public issue.", "الخميس: تُقترح الموجة القادمة لموافقتك. ويسأل أولاً لأنه يفتح قضية عامة."),
         ],
-        menu: [T("Hogwarts: Queue (it opens here), Funnel, Follow up and Line. Mkan: Funnel and Viewings.", "هوغورتس: الطابور (تفتح عليه)، والقمع، والمتابعة، والخط. مكان: القمع والمعاينات.")],
+        menu: [T("Hogwarts: Queue (it opens here), Sending with the switches, Today, Funnel. Mkan: Funnel and Viewings.", "هوغورتس: الطابور (تفتح عليه)، والإرسال وفيه المفاتيح، واليوم، والقمع. مكان: القمع والمعاينات.")],
       }),
       {
         head: T("The funnel", "القمع"),

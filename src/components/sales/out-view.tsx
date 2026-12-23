@@ -1,7 +1,7 @@
 "use client"
 
-// sales — Sales > Going out: each lane that sends (channel, on or off, how many went of how many may, why nothing goes, a mark when a person must act),
-// then what was sent today and what goes next, each school with the message behind a click. Lanes that send nothing yet fold into one line each.
+// sales — Sales > Sending: every lane of the repo's brands (out-lanes: how many went, why nothing goes, and its switch folded under it), then what was sent
+// today and what goes next, each school with the message behind a click.
 // hogwarts writes the figures, kun keeps them, this only reads; a school's name comes from the CRM and is held in memory only.
 import { useMemo, useState } from "react"
 
@@ -11,8 +11,11 @@ import type { Locale } from "@/components/local/config"
 import { ErrorLine, Muted, Pill, type T } from "../support/parts"
 import { AsOf } from "./parts"
 import { outCopy } from "./out-config"
-import { LaneCard, OutRowLine, laneTitle } from "./out-parts"
-import { type OutItem, flatRows, outIds, waitWords, waitingLanes } from "./out-pure"
+import type { JobSpec } from "./jobs"
+import { OutLanes } from "./out-lanes"
+import { OutRowLine } from "./out-parts"
+import { type OutItem, flatRows, outIds } from "./out-pure"
+import { brandsOf } from "./queue-lanes"
 import { shownRows } from "./new-pure"
 import { salesOpeners, salesOut } from "./words-actions"
 import { openerById } from "./words-pure"
@@ -21,58 +24,37 @@ import { useLanes } from "./use-lanes"
 import { useLoad } from "./use-load"
 import { useNames } from "./use-names"
 
-export function OutView({ lang }: { lang: Locale }) {
+export function OutView({ lang, repo, jobs }: { lang: Locale; /** The repo picked under the card: only its brands' lanes show. */ repo?: string; /** The department's jobs, for a job lane's switch. */ jobs: JobSpec[] }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const out = useLoad(salesOut)
-  const lanes = useLanes()
-  const rows = useMemo(() => flatRows(out.value), [out.value])
-  const { names } = useNames(useMemo(() => outIds(out.value), [out.value]))
+  const read = useLoad(salesOut)
+  const all = useLanes()
+  const brands = useMemo(() => brandsOf(repo) as string[], [repo])
+  const out = useMemo(() => read.value && { ...read.value, lanes: read.value.lanes.filter((l) => brands.includes(l.brand)) }, [read.value, brands])
+  const lanes = useMemo(() => all && all.filter((l) => brands.includes(l.brand)), [all, brands])
+  const rows = useMemo(() => flatRows(out), [out])
+  const { names } = useNames(useMemo(() => outIds(out), [out]))
   const texts = useTexts()
 
-  if (!out.inApp) return null
-  if (!out.loaded && !out.value) return <Muted>{t(outCopy.loading)}</Muted>
-  if (out.error && !out.value) return <ErrorLine error={`${t(outCopy.failed)} ${out.error}`} />
-  if (!out.value) return <Muted>{t(outCopy.none)}</Muted>
-  const waits = waitingLanes(lanes, out.value.lanes)
-
+  if (!read.inApp) return null
+  if (!read.loaded && !out) return <Muted>{t(outCopy.loading)}</Muted>
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">
-      <ul className="divide-foreground/10 flex flex-col divide-y">
-        {out.value.lanes.map((lane) => (
-          <li key={`${lane.brand}/${lane.lane}/${lane.channel}`} className="py-2 first:pt-0 last:pb-0">
-            <LaneCard lane={lane} t={t} isAr={isAr} />
-          </li>
-        ))}
-      </ul>
-      <Rows label={t(outCopy.sentToday)} empty={t(outCopy.nothingSent)} items={rows.sent} names={names} texts={texts} t={t} />
-      <Rows label={t(outCopy.next)} empty={t(outCopy.nothingNext)} items={rows.next} names={names} texts={texts} t={t} />
-      <Folded rows={waits.list} what="list" isAr={isAr} t={t} />
-      <Folded rows={waits.person} what="person" isAr={isAr} t={t} />
+      {out ? null : read.error ? <ErrorLine error={`${t(outCopy.failed)} ${read.error}`} /> : <Muted>{t(outCopy.none)}</Muted>}
+      <OutLanes out={out?.lanes ?? []} rows={lanes} jobs={jobs} lang={lang} t={t} />
+      {out && out.lanes.length > 0 ? (
+        <>
+          <Rows label={t(outCopy.sentToday)} empty={t(outCopy.nothingSent)} items={rows.sent} names={names} texts={texts} t={t} />
+          <Rows label={t(outCopy.next)} empty={t(outCopy.nothingNext)} items={rows.next} names={names} texts={texts} t={t} />
+        </>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
-        <AsOf iso={out.value.asOf} t={t} />
-        <Pill variant="ghost" onClick={out.reload}>
+        {out ? <AsOf iso={out.asOf} t={t} /> : <span />}
+        <Pill variant="ghost" onClick={read.reload}>
           {t(outCopy.refresh)}
         </Pill>
       </div>
     </div>
-  )
-}
-
-/** The lanes that do not send yet, as one collapsed line that opens to their names. */
-function Folded({ rows, what, isAr, t }: { rows: { brand: string; id: string }[]; what: "list" | "person"; isAr: boolean; t: T }) {
-  if (rows.length === 0) return null
-  return (
-    <details className="text-muted-foreground text-xs">
-      <summary className="cursor-pointer">{waitWords(rows.length, what, isAr)}</summary>
-      <ul className="ps-4 pt-1">
-        {rows.map((r) => (
-          <li key={`${r.brand}/${r.id}`} dir="auto">
-            {laneTitle(r.brand, r.id, t)}
-          </li>
-        ))}
-      </ul>
-    </details>
   )
 }
 

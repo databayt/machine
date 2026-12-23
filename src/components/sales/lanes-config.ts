@@ -1,4 +1,4 @@
-// sales — the strings of the Queue tab's lane facts, ar + en. Keyed by the ids Rust sends (a lane's state, its next step, what its last progress was).
+// sales — the strings of a lane's facts (in Sending), ar + en. Keyed by the ids Rust sends (a lane's state, its next step, what its last progress was).
 import type { Copy } from "../chat/config.ts"
 
 export const laneCopy = {
