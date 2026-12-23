@@ -28,10 +28,14 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub block: Option<String>,
-    /// The chat cited private data (a CRM record) at some point: every later run of it is private. Absent for older sessions.
+    /// The chat's work is private (its department's, its formula's, or a client's record it cites): every later run of it is. Absent for older sessions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(skip)]
+    pub private: bool,
+    /// A client's record is in the chat itself: opened again, it still files no public issue. Absent for older sessions.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
-    pub private: bool,
+    pub cited: bool,
     /// The chat's worker is Claude Code as it is, not a department's lead: every later turn keeps it. Absent for older sessions.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(skip)]

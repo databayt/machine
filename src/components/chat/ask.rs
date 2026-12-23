@@ -193,7 +193,7 @@ pub(super) async fn ask_turn(
     let title = session_title(&prompt, title.as_deref());
     // A called Claude must keep the workspace's deny rules, so the bus knows the workspace before anything runs.
     let workspace = super::setup::workspace_of(&inputs.resolved).await?;
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), plain, cites: client, bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), plain, cites: client, cited: cited_private, bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();

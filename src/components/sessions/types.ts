@@ -36,6 +36,6 @@ sub?: string,
  */
 block?: string, 
 /**
- * The chat cited private data (a CRM record) at some point: every later run of it is private. Absent for older sessions.
+ * A client's record is in the chat itself: opened again, it still files no public issue. Absent for older sessions.
  */
-private?: boolean, created_at: number, updated_at: number, };
+cited?: boolean, created_at: number, updated_at: number, };

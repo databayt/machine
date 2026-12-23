@@ -63,6 +63,12 @@ pub(super) async fn held_class(department: &str, formula: Option<&str>, task_pri
 pub(super) fn keyless(mut job: Job, client: bool, route: Brain) -> Job {
     if client && !private_allowed(job.driver, route, job.seat.is_some()) {
         job.prompt = redact(&job.prompt).0;
+        // A slash message's surroundings (the chat before it, memory) go in the system prompt.
+        for i in 1..job.extra_args.len() {
+            if job.extra_args[i - 1] == "--append-system-prompt" {
+                job.extra_args[i] = redact(&job.extra_args[i]).0;
+            }
+        }
         if let Some(t) = &mut job.thread {
             t.said = redact(&t.said).0;
         }

@@ -24,7 +24,7 @@ export function useChatResume(s: Bag5) {
       .then((s) => {
         setResumed(s?.title ?? resumeTitle ?? null);
         // It cited a client's record before: the mark comes back with it, so it still files no public issue.
-        if (live && s?.private) markPrivate();
+        if (live && s?.cited) markPrivate();
         // The session keeps the department it started in (the gate may have sent it elsewhere than the one selected now):
         // later turns ask Rust for it again, and its routes are the ones accept and the follow-ups use.
         sessionCtx.current = s && (s.sub || s.block) ? { sub: s.sub ?? "", block: s.block ?? "" } : null;

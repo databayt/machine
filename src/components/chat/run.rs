@@ -28,6 +28,8 @@ pub(super) struct RunCtx {
     pub(super) plain: bool,
     /// The run is private or its chat cites client data: the session keeps the mark, also while the data policy is open.
     pub(super) cites: bool,
+    /// The page says a client's record is in the chat itself.
+    pub(super) cited: bool,
     /// What the chat bus needs to register this run's agent process (see `door::bus`).
     pub(super) bus: crate::door::bus::CallerCtx,
 }
@@ -136,6 +138,9 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
             tracing::warn!("could not record session: {e}");
         } else if ctx.cites && let Err(e) = sessions::mark_private(&id) {
             tracing::warn!("could not mark session private: {e}");
+        }
+        if ctx.cited && let Err(e) = sessions::mark_cited(&id) {
+            tracing::warn!("could not mark the session's client record: {e}");
         }
         if ctx.plain && let Err(e) = sessions::mark_plain(&id) {
             tracing::warn!("could not mark session plain: {e}");

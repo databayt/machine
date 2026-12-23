@@ -57,6 +57,7 @@ pub fn upsert_in(
                 sub: sub.and_then(clean_keyword),
                 block: block.and_then(clean_keyword),
                 private: false,
+                cited: false,
                 plain: false,
                 created_at: at,
                 updated_at: at,
@@ -75,6 +76,22 @@ pub fn upsert_in(
 /// On a bad id, an unknown id, or a file failure.
 pub fn mark_private_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
     mark_in(dir, id, |s| &mut s.private)
+}
+
+/// Marks that a client's record is in the chat itself.
+///
+/// # Errors
+/// On a bad id, an unknown id, or a file failure.
+pub fn mark_cited_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
+    mark_in(dir, id, |s| &mut s.cited)
+}
+
+/// [`mark_cited_in`] on the app's own folder.
+///
+/// # Errors
+/// See [`mark_cited_in`].
+pub fn mark_cited(id: &str) -> Result<(), SessionsError> {
+    mark_cited_in(&machine_dir()?, id)
 }
 
 /// Marks the session as Claude Code's own: a later turn of it never becomes a department lead's.

@@ -18,7 +18,7 @@ fn job(driver: DriverKind, seat: Option<&str>) -> Job {
         cwd: "/tmp".into(),
         session: None,
         timeout_secs: None,
-        extra_args: Vec::new(),
+        extra_args: vec!["--append-system-prompt".into(), words.clone()],
         env: Vec::new(),
         permission_mode: PermissionMode::ReadOnly,
         seat: seat.map(str::to_owned),
@@ -27,7 +27,7 @@ fn job(driver: DriverKind, seat: Option<&str>) -> Job {
 }
 
 fn holds_key(j: &Job) -> bool {
-    let all = format!("{} {}", j.prompt, j.thread.as_ref().map_or("", |t| t.said.as_str()));
+    let all = format!("{} {} {}", j.prompt, j.extra_args.join(" "), j.thread.as_ref().map_or("", |t| t.said.as_str()));
     all.contains(KEY) || all.contains("hunter2x")
 }
 
@@ -45,4 +45,11 @@ fn private_work_leaves_claude_without_its_keys() {
 fn claude_and_own_work_keep_the_words_as_they_are() {
     assert!(holds_key(&keyless(job(DriverKind::Claude, None), true, Brain::Claude)));
     assert!(holds_key(&keyless(job(DriverKind::Codex, None), false, Brain::Claude)));
+}
+
+#[test]
+fn a_commit_an_id_and_a_path_are_not_keys() {
+    // What one agent asks another goes through the same pass, also in own work.
+    let text = "review 88b1c9d4f0a2b6c8d1e3f5a7b9c0d2e4f6a8b0c1 in src/components/chat/class.rs, session 01a2a2b5-b3ff-76a3-b129-7a546659a34d";
+    assert_eq!(crate::gate::redact::redact(text), (text.to_owned(), 0));
 }

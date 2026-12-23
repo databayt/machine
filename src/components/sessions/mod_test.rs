@@ -99,6 +99,7 @@ fn newest_first() {
         sub: None,
         block: None,
         private: false,
+        cited: false,
         plain: false,
         created_at: at,
         updated_at: at,
@@ -349,6 +350,10 @@ fn old_session_files_load_as_not_private_and_a_damaged_one_counts_as_private() {
     // A public record does not write the field; a private one does.
     assert!(!serde_json::to_string(&s).unwrap().contains("private"));
     mark_private_in(d.path(), "old").unwrap();
+    // Private work is not a cited client: a Sales chat opened again keeps its long runs and its tasks.
+    assert!(!get_in(d.path(), "old").unwrap().cited);
+    mark_cited_in(d.path(), "old").unwrap();
+    assert!(get_in(d.path(), "old").unwrap().cited);
     assert!(serde_json::to_string(&get_in(d.path(), "old").unwrap()).unwrap().contains(r#""private":true"#));
 
     std::fs::write(d.path().join("sessions.json"), "{ not json").unwrap();
