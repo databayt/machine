@@ -6,7 +6,7 @@ use crate::pack::{Sub, info_in, meta_from};
 /// A made-up pack in the shape a repo writes it: every title is `{ar, en}`.
 const PACK: &str = r#"{
   "name": "studio", "title": {"ar": "ورشة", "en": "Workshop"}, "description": {"ar": "وصف", "en": "Words"},
-  "roles": ["A"], "labels": ["x"], "repos": ["bizra", "kun"],
+  "roles": ["A"], "labels": ["x"], "repos": ["sajiyah", "kun"],
   "subs": [
     {"name": "one", "title": {"ar": "أول", "en": "One"}, "description": {"en": "d"}, "order": 1, "blocks": []},
     {"name": "two", "title": {"en": "Two"}}, {"name": "three", "title": {"ar": "ثالث"}},
@@ -22,7 +22,7 @@ fn write(path: &Path, text: &str) {
 }
 
 fn clone_in(root: &Path) -> PathBuf {
-    let clone = root.join("bizra");
+    let clone = root.join("sajiyah");
     write(&clone.join("departments/studio/pack.json"), PACK);
     write(&clone.join("departments/studio/prompt.md"), "# Workshop");
     write(&clone.join(".agents/skills/weave/SKILL.md"), "---\nname: weave\n---");
@@ -45,15 +45,15 @@ fn a_pack_with_titles_in_two_languages_gives_all_its_parts() {
 
 #[test]
 fn only_the_repo_in_the_table_brings_a_department() {
-    assert_eq!(department_of_repo("bizra"), Some("studio"));
+    assert_eq!(department_of_repo("sajiyah"), Some("studio"));
     assert_eq!((department_of_repo("hogwarts"), repo_of_department("tech")), (None, None));
     let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let roots = [a.path().to_path_buf(), b.path().to_path_buf()];
-    assert_eq!(clone_under(&roots, "bizra"), None);
+    assert_eq!(clone_under(&roots, "sajiyah"), None);
     // A folder of that name without the department is not it; the next root is looked at.
-    fs::create_dir_all(a.path().join("bizra")).unwrap();
+    fs::create_dir_all(a.path().join("sajiyah")).unwrap();
     let clone = clone_in(b.path());
-    assert_eq!(clone_under(&roots, "bizra"), Some(clone));
+    assert_eq!(clone_under(&roots, "sajiyah"), Some(clone));
     assert_eq!(clone_under(&roots, "hogwarts"), None);
     // The company's departments are kun's, wherever the clones are.
     assert_eq!(source_of(a.path(), "tech"), a.path());

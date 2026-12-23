@@ -39,14 +39,14 @@ test("a clone without access says who to ask; any other failure says to try agai
 
 test("a department a repo brings shows with that repo only, and always has it", () => {
   type D = { name: string; home: string | null }
-  const p: { departments: D[]; repo_departments: D[] } = { departments: [{ name: "tech", home: null }], repo_departments: [{ name: "studio", home: "bizra" }] }
-  assert.deepEqual(departmentsFor(p, "bizra").map((d) => d.name), ["tech", "studio"])
+  const p: { departments: D[]; repo_departments: D[] } = { departments: [{ name: "tech", home: null }], repo_departments: [{ name: "studio", home: "sajiyah" }] }
+  assert.deepEqual(departmentsFor(p, "sajiyah").map((d) => d.name), ["tech", "studio"])
   assert.deepEqual(departmentsFor(p, "hogwarts").map((d) => d.name), ["tech"])
-  assert.deepEqual(departmentsFor({ ...p, repo_departments: [] }, "bizra").map((d) => d.name), ["tech"])
-  assert.deepEqual(departmentsFor(null, "bizra"), [])
-  assert.equal(departmentNamed(p, "studio")?.home, "bizra")
-  const entries = [...menu, { name: "bizra", word: null }]
-  assert.equal(repoFor("bizra", "kun", entries), "bizra")
+  assert.deepEqual(departmentsFor({ ...p, repo_departments: [] }, "sajiyah").map((d) => d.name), ["tech"])
+  assert.deepEqual(departmentsFor(null, "sajiyah"), [])
+  assert.equal(departmentNamed(p, "studio")?.home, "sajiyah")
+  const entries = [...menu, { name: "sajiyah", word: null }]
+  assert.equal(repoFor("sajiyah", "kun", entries), "sajiyah")
   assert.equal(repoFor(null, "kun", entries), "kun")
-  assert.equal(repoFor("bizra", undefined, menu), "hogwarts")
+  assert.equal(repoFor("sajiyah", undefined, menu), "hogwarts")
 })

@@ -6,7 +6,7 @@ import { MAILBOXES } from "./config.ts"
 import type { Party } from "./types.ts"
 
 /** The repos on the home menu: the only ones a message can belong to. Keep in step with chat/repo_menu.rs. */
-export const MENU_REPOS = ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog", "bizra"] as const
+export const MENU_REPOS = ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog", "sajiyah"] as const
 
 /** The domains of our customers and partners → the repo they use. databayt.org is ours: it names no repo and is not "known". */
 export const DOMAIN_REPOS: Record<string, string> = {

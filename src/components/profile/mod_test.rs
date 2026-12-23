@@ -473,15 +473,15 @@ fn a_repo_brings_its_department_only_where_it_is_allowed_and_cloned() {
     let dir = clone.path().join("departments/studio");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("pack.json"), r#"{"title":{"en":"Workshop","ar":"ورشة"},"subs":[{"name":"one","title":{"en":"One"}}]}"#).unwrap();
-    let here = |r: &str| (r == "bizra").then(|| clone.path().to_path_buf());
+    let here = |r: &str| (r == "sajiyah").then(|| clone.path().to_path_buf());
     let mut p = resolve_in(kun.path(), "moed", DriverKind::Claude).unwrap().profile;
     p.access.engine = false;
     assert!(super::queries::repo_departments(kun.path(), &p, here).is_empty(), "the profile does not list it");
-    p.repos.push("bizra".into());
+    p.repos.push("sajiyah".into());
     assert!(super::queries::repo_departments(kun.path(), &p, |_| None).is_empty(), "not cloned here");
     p.repo_departments = super::queries::repo_departments(kun.path(), &p, here);
     let d = p.department_named("studio").unwrap();
-    assert_eq!((d.title.as_str(), d.home.as_deref(), d.subs.len()), ("Workshop", Some("bizra"), 1));
+    assert_eq!((d.title.as_str(), d.home.as_deref(), d.subs.len()), ("Workshop", Some("sajiyah"), 1));
     // The company's own list is what kun's API and the queue read: it never holds it.
     assert!(p.departments.iter().all(|x| x.name != "studio" && x.home.is_none()));
     assert_eq!(effective_department(&p, "studio"), "studio");

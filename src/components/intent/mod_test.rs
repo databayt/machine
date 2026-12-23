@@ -1108,7 +1108,7 @@ fn answer_the_missing_recorded_cases() {
 fn words_typed_in_a_department_a_repo_brings_stay_there() {
     let (engine, _) = load();
     let v = engine.fold_vocab(&Vocab::default());
-    let read = |dept: &str| engine.run_gate(&v, &GateInput { raw: "write a facebook post and a video script for the campaign", source: "typed", selected_dept: dept, repo: Some("bizra"), hidden: &[] });
+    let read = |dept: &str| engine.run_gate(&v, &GateInput { raw: "write a facebook post and a video script for the campaign", source: "typed", selected_dept: dept, repo: Some("sajiyah"), hidden: &[] });
     assert!(read("tech").dept.is_some(), "the same words do move a message out of the company's own department");
     let g = read("studio");
     assert_eq!((g.dept.as_deref(), g.used_dept.as_str(), g.formula.as_deref()), (None, "studio", None));

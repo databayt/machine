@@ -16,7 +16,7 @@ interface Dept {
   home: string | null
 }
 
-/** Every department a person may pick: the company's, then the one the chosen repo brings (Studio while `bizra` is chosen). */
+/** Every department a person may pick: the company's, then the one the chosen repo brings (Studio while `sajiyah` is chosen). */
 export const departmentsFor = <D extends Dept>(p: { departments: D[]; repo_departments: D[] } | null, repo: string): D[] =>
   p ? [...p.departments, ...p.repo_departments.filter((d) => d.home === repo)] : []
 

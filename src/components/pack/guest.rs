@@ -7,7 +7,7 @@ use std::{fs, path::{Path, PathBuf}};
 use super::{link, types::PackError};
 
 /// The repo, and the one department of its `departments/` folder that the app shows.
-const TABLE: [(&str, &str); 1] = [("bizra", "studio")];
+const TABLE: [(&str, &str); 1] = [("sajiyah", "studio")];
 
 /// The department `repo` brings, if it brings one.
 #[must_use]

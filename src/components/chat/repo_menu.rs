@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub const FIRST: &str = "hogwarts";
 
 /// The menu, in order: databayt repos on GitHub.
-pub const REPOS: [&str; 9] = ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog", "bizra"];
+pub const REPOS: [&str; 9] = ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog", "sajiyah"];
 
 /// One row of the menu.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
