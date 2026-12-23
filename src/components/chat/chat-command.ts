@@ -3,6 +3,7 @@
 // chat — the chat commands, the model pick, and Retry
 import { setChatPay } from "./chat-pay";
 import { cutBefore } from "./voice-lines-pure";
+import { isPolicyOpen } from "./private-pure";
 import { type ArgEnv, IMAGE_SEATS, type ModelMatch, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, reply as commandReply, landing, matchEffort, matchModel, matchRow, parseCommand, parseImage, splitAsk, statusReply } from "./command-pure";
 import { KUN, type Target, laneOf, readPick, readTarget, setChatPick, writePick, writeTarget } from "./target-pure";
 import type { Message } from "./message";
@@ -120,7 +121,7 @@ export function chatCommand(s: Bag18) {
       case "new":
         return newChat();
       case "free":
-        if (messages.some((m) => m.private)) return say(typed, t(commandCopy.freePrivate));
+        if (!isPolicyOpen() && messages.some((m) => m.private)) return say(typed, t(commandCopy.freePrivate));
         // A department whose work is private runs on Claude only: saying yes here would be refused at the next message.
         if (pack?.data !== "own") return say(typed, t(commandCopy.freeDept));
         setChatPay("free");

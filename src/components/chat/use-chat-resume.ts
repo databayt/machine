@@ -12,7 +12,7 @@ import { useEffect } from "react";
 import type { Bag5 } from "./chat-bag";
 
 export function useChatResume(s: Bag5) {
-  const { inApp, resume, seatOpen, setResumed, setMessages, resumeTitle, sessionCtx, sessionDept, setPinned } = s;
+  const { inApp, resume, seatOpen, setResumed, setMessages, resumeTitle, sessionCtx, sessionDept, setPinned, markPrivate } = s;
   useEffect(() => {
     if (!inApp || !resume) return;
     let live = true;
@@ -23,6 +23,8 @@ export function useChatResume(s: Bag5) {
     void getSession(resume)
       .then((s) => {
         setResumed(s?.title ?? resumeTitle ?? null);
+        // It cited a client's record before: the mark comes back with it, so it still files no public issue.
+        if (live && s?.private) markPrivate();
         // The session keeps the department it started in (the gate may have sent it elsewhere than the one selected now):
         // later turns ask Rust for it again, and its routes are the ones accept and the follow-ups use.
         sessionCtx.current = s && (s.sub || s.block) ? { sub: s.sub ?? "", block: s.block ?? "" } : null;

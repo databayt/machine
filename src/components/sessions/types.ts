@@ -34,4 +34,8 @@ sub?: string,
 /**
  * The repository block the chat is about (a lowercase keyword); absent for older sessions.
  */
-block?: string, created_at: number, updated_at: number, };
+block?: string, 
+/**
+ * The chat cited private data (a CRM record) at some point: every later run of it is private. Absent for older sessions.
+ */
+private?: boolean, created_at: number, updated_at: number, };

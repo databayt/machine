@@ -100,7 +100,7 @@ export default function ChatContent(props: ChatProps) {
               longAsk={s.longAsk}
               contextLine={s.contextLine}
               task={s.task}
-              privChat={s.privChat}
+              citesChat={s.citesChat}
               lang={s.lang}
               draft={s.draft}
               afterSubmit={s.afterSubmit}
@@ -193,6 +193,7 @@ export default function ChatContent(props: ChatProps) {
           contextLine={s.contextLine}
           task={s.task}
           privChat={s.privChat}
+          citesChat={s.citesChat}
           lang={s.lang}
           draft={s.draft}
           afterSubmit={s.afterSubmit}

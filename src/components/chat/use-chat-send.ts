@@ -117,7 +117,7 @@ export function useChatSend(s: Bag6) {
       const seatPath = (opts?.target ?? readTarget()).startsWith("seat:") && localRefs(text).length > 0;
       setMessages([
         ...base,
-        { role: "user", text, tools: [], live: null, ...extra, ...(opts?.dirs?.length ? { dirs: opts.dirs } : {}), ...(seatPath ? { seatPath: true } : {}), ...(priv ? { private: true } : {}) },
+        { role: "user", text, tools: [], live: null, ...extra, ...(opts?.dirs?.length ? { dirs: opts.dirs } : {}), ...(seatPath ? { seatPath: true } : {}), ...(chatCites.current ? { private: true } : {}) },
         {
           role: "assistant",
           text: "",

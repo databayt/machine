@@ -120,7 +120,8 @@ impl Bus {
         let job = Job {
             job_id: format!("bus-{}", req.id),
             driver: kind,
-            prompt: req.prompt.clone(),
+            // Another agent may be asked from private work (the data policy): it never gets the keys.
+            prompt: if kind == DriverKind::Claude { req.prompt.clone() } else { crate::gate::redact::redact(&req.prompt).0 },
             cwd: rec.cwd.clone(),
             session: None,
             timeout_secs: Some(AGENT_SECS),

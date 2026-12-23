@@ -100,7 +100,8 @@ fn scan(dir: &Path, seats: &[String], with_bus: bool) -> Vec<Work> {
 
 /// Asks one claimed request, writes its answer and frees its seat.
 pub(super) async fn serve<A: Asker>(dir: &Path, asker: &A, req: Request) {
-    let events = asker.ask(&req.seat, &req.prompt).await;
+    // A chat site never gets a key or a password, whatever the agent that asks has put in its question.
+    let events = asker.ask(&req.seat, &crate::gate::redact::redact(&req.prompt).0).await;
     let reply = reply_from(&req.id, &events);
     if let Err(e) = write_out(dir, &reply) {
         tracing::warn!("door: could not write the answer for {}: {e}", req.id);

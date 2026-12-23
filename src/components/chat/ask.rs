@@ -16,7 +16,7 @@ use crate::{
 };
 
 use super::class::{
-    class_formula, held_class, moves_to_claude, private_allowed, started_task_is_private,
+    class_formula, held_class, keyless, moves_to_claude, private_allowed, started_task_is_private,
 };
 use super::blocked::{self, last_event, why_of};
 use super::extras::tagged_dirs;
@@ -106,7 +106,7 @@ pub(super) async fn ask_turn(
         Some(id) => started_task_is_private(&resolved, &department, id).await,
         None => false,
     };
-    let class = held_class(&department, class_formula(resumed, timing.formula.as_deref()), task_private, cited_private || session_private).await?;
+    let (class, client) = held_class(&department, class_formula(resumed, timing.formula.as_deref()), task_private, cited_private || session_private).await?;
     let private = class == DataClass::Private;
     // Another agent picked for private work gives way to the person's own Claude, with one line on the first turn.
     let asked = kind;
@@ -193,7 +193,7 @@ pub(super) async fn ask_turn(
     let title = session_title(&prompt, title.as_deref());
     // A called Claude must keep the workspace's deny rules, so the bus knows the workspace before anything runs.
     let workspace = super::setup::workspace_of(&inputs.resolved).await?;
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), plain, cites: private || cited_private || session_private, bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), plain, cites: client, bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -224,7 +224,7 @@ pub(super) async fn ask_turn(
         job.thread = thread.clone().map(|id| crate::brainstorm::ThreadAsk { id, said: prompt.clone() });
         job.timeout_secs = setup.timeout;
         job.permission_mode = setup.permission;
-        Ok(job)
+        Ok(keyless(job, client, setup.brain))
     };
     // The same words for another rung of the ladder: a fresh run (the session belongs to Claude), on
     // another agent, or on a web seat that gets the person's words only.
@@ -240,7 +240,7 @@ pub(super) async fn ask_turn(
         job.seat = alt_seat.map(str::to_owned);
         job.timeout_secs = setup.timeout;
         job.permission_mode = setup.permission;
-        Ok(job)
+        Ok(keyless(job, client, setup.brain))
     };
     let ctx_sent = if seat.is_some() { seat_context.as_deref() } else { context.as_deref() };
     let route_trace = route_event(kind, inputs.route.as_deref(), inputs.mode.as_deref(), &setup, class, ctx_sent);

@@ -17,7 +17,7 @@ import type { Bag17 } from "./chat-bag";
 
 export function chatBus(s: Bag17) {
   const {
-    busy, chatPrivate, say, isAr, markPrivate, busJobs, setJobId, setMessages, scrollToBottom, ctx, sessionDept,
+    busy, chatPrivate, chatCites, say, isAr, markPrivate, busJobs, setJobId, setMessages, scrollToBottom, ctx, sessionDept,
     chatDirs, patchLast, t, stoppedRef, busAnswers, imageJob,
   } = s;
   /**
@@ -31,13 +31,13 @@ export function chatBus(s: Bag17) {
     const priv = answerPrivate(hasCrm(typed), chatPrivate.current);
     const stop = privacyStop({ priv, command: "ask", askTarget: row.target, target: readTarget() });
     if (stop) return say(typed, stopLine(stop, isAr));
-    if (priv) markPrivate();
+    if (priv || hasCrm(typed)) markPrivate();
     const id = crypto.randomUUID();
     rememberJob(busJobs.current, id);
     setJobId(id);
     setMessages((all) => [
       ...all,
-      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true, dirs: dirs.length ? dirs : undefined, ...(row.target.startsWith("seat:") && localRefs(typed).length ? { seatPath: true } : {}), ...(priv ? { private: true } : {}) },
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true, dirs: dirs.length ? dirs : undefined, ...(row.target.startsWith("seat:") && localRefs(typed).length ? { seatPath: true } : {}), ...(chatCites.current ? { private: true } : {}) },
       { role: "assistant", text: "", tools: [], live: null, streaming: true, local: true, front: "answer", command: true },
     ]);
     requestAnimationFrame(() => scrollToBottom());
@@ -49,7 +49,7 @@ export function chatBus(s: Bag17) {
     let stopped = false;
     const settle = (m: Message): Message => (m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m);
     try {
-      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target, dirs: mergeDirs(chatDirs.current, dirs), private: priv }, (e) => {
+      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target, dirs: mergeDirs(chatDirs.current, dirs), private: chatCites.current }, (e) => {
         if (e.kind === "route") wasPrivate = e.data_class === "private";
         if (e.kind === "text") {
           answer = answer ? `${answer}\n\n${e.text}` : e.text;

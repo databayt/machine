@@ -17,14 +17,14 @@ import type { Bag } from "./chat-bag";
 
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
-  composerBase, suggested, keepEnd, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
+  composerBase, suggested, keepEnd, longAsk, contextLine, task, privChat, citesChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
   retry, sendOn, busy, atDoor, doorStart, ctx, pinned, setPinned, sessionDept,
 }: Pick<
   Bag,
   | "atDoor" | "doorStart" | "retry" | "sendOn" | "busy" | "ctx" | "pinned" | "setPinned" | "sessionDept"
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
   | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "longAsk" | "contextLine" | "task"
-  | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
+  | "privChat" | "citesChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
 >) {
   const [closed, setClosed] = useState<Message | null>(null);
   const blocked = !busy && lastTurn?.blocked && !lastTurn.streaming && closed?.blocked !== lastTurn.blocked ? lastTurn.blocked : null;
@@ -40,7 +40,7 @@ export function ChatFooter({
     // The chat's first message is the one Kun placed. A formula's run is sent filled, so its card holds the words that were typed.
     const first = messages.find((m) => m.role === "user" && !m.local);
     const words = first?.card?.sentence ?? first?.text ?? "";
-    if (first && !first.private && !privChat) void recordMove(splitReferences(words)?.body ?? words, from, to);
+    if (first && !first.private && !citesChat) void recordMove(splitReferences(words)?.body ?? words, from, to);
   };
   const heldText = asked && !asked.private && !privChat ? asked.text : null;
   return (
@@ -93,7 +93,7 @@ export function ChatFooter({
       {longAsk}
       {contextLine}
       <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />
-      {task && !privChat && (
+      {task && !citesChat && (
         <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
       )}
       <div className="h-3" aria-hidden />

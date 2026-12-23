@@ -2,7 +2,8 @@
 
 use crate::{
     model::Brain,
-    driver::DriverKind,
+    driver::{DriverKind, Job},
+    gate::redact::redact,
     network::valid_task_id,
     pack::{self, DataClass, PackError},
     profile::Resolved,
@@ -33,22 +34,40 @@ pub(super) fn run_class(task_private: bool, formula: Option<DataClass>, pack_cla
 /// not a formula of the department (or has no class) leaves the department's class standing. With kun's data policy open
 /// (`pack::data_open`) a private task does not raise it.
 pub(crate) async fn run_class_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<DataClass, ChatError> {
+    Ok(classes_in(department, formula, task_private).await?.0)
+}
+
+/// The class a run is held to, and the one kun's files declare for it whatever the data policy says.
+async fn classes_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<(DataClass, DataClass), ChatError> {
     let (department, formula) = (department.to_owned(), formula.map(str::to_owned));
     tokio::task::spawn_blocking(move || {
         let kun = pack::kun_dir()?;
         let meta = pack::meta_in(&kun, &department)?;
-        let own = formula.and_then(|id| pack::formula_data(&kun, &department, &id));
-        Ok::<_, ChatError>(run_class(task_private && !pack::data_open(&kun), own, meta.data))
+        let own = formula.as_deref().and_then(|id| pack::formula_data(&kun, &department, id));
+        let said = formula.as_deref().and_then(|id| pack::formula_records(&kun, &department, id));
+        Ok::<_, ChatError>((run_class(task_private && !pack::data_open(&kun), own, meta.data), run_class(task_private, said, meta.records)))
     })
     .await
     .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
 }
 
 /// [`run_class_in`], raised when the message or its session cites client data; with the data policy open it is not raised.
-pub(super) async fn held_class(department: &str, formula: Option<&str>, task_private: bool, cites: bool) -> Result<DataClass, ChatError> {
-    let class = run_class_in(department, formula, task_private).await?;
+/// Beside it: whether the work is private at all, whatever the policy. Then its session keeps the mark and [`keyless`] applies.
+pub(super) async fn held_class(department: &str, formula: Option<&str>, task_private: bool, cites: bool) -> Result<(DataClass, bool), ChatError> {
+    let (class, declared) = classes_in(department, formula, task_private).await?;
     let raise = cites && !tokio::task::spawn_blocking(pack::data_open_now).await.unwrap_or(false);
-    Ok(raise_class(class, raise))
+    Ok((raise_class(class, raise), cites || declared == DataClass::Private))
+}
+
+/// The job as it may leave: private work the data policy lets out of the person's own Claude goes without its keys and passwords.
+pub(super) fn keyless(mut job: Job, client: bool, route: Brain) -> Job {
+    if client && !private_allowed(job.driver, route, job.seat.is_some()) {
+        job.prompt = redact(&job.prompt).0;
+        if let Some(t) = &mut job.thread {
+            t.said = redact(&t.said).0;
+        }
+    }
+    job
 }
 
 /// Whether the task started in this run's working folder is private (its `TASK.private` marker).
@@ -86,3 +105,7 @@ pub(super) fn moves_to_claude(kind: DriverKind, private: bool, locked: bool) -> 
 pub(super) fn refine_allowed(pack_class: DataClass, route: Brain) -> bool {
     pack_class != DataClass::Private || !route.is_free()
 }
+
+#[cfg(test)]
+#[path = "class_test.rs"]
+mod tests;
