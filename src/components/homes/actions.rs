@@ -11,7 +11,7 @@ const SCRIPT: &str = "mkan.mjs";
 /// Each part has 18 s inside the script, and they run together.
 const LIST_TIMEOUT: Duration = Duration::from_secs(45);
 /// Photos start detached; a job's run waits for `jobs.mjs`.
-const ACT_TIMEOUT: Duration = Duration::from_secs(120);
+const ACT_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// `homes_list` — photos, today's posts and the Mkan jobs (`mkan.mjs list --json`).
 #[tauri::command]
