@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kun Dev",
+  "identifier": "org.databayt.machine.dev",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "url": "en/",
+        "title": "Kun Dev",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 380,
+        "minHeight": 520,
+        "maximized": true,
+        "visible": false,
+        "backgroundColor": "#ffffff"
+      }
+    ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "icon": [
+      "icons/dev/32x32.png",
+      "icons/dev/128x128.png",
+      "icons/dev/128x128@2x.png",
+      "icons/dev/icon.icns",
+      "icons/dev/icon.ico"
+    ]
+  }
+}

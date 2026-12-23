@@ -13,7 +13,9 @@ cannot do in a webview happens in Rust over local IPC. The app talks to kun's AP
 
 ```bash
 pnpm dev                 # the UI alone on http://localhost:3000 (a browser has no IPC: features show their fallback)
-pnpm tauri dev           # the real app: starts `pnpm dev`, opens the window
+pnpm app:dev             # the real app, live reload: starts `pnpm dev`, opens the window as Kun Dev (black icon)
+pnpm app:install         # builds this tree and installs it as /Applications/Kun Dev.app (no port, opens from the Dock)
+pnpm app:copies          # deletes every Kun app on this Mac except the two below (`--dry-run` lists them)
 pnpm build               # static export to out/
 pnpm tauri build --debug --no-bundle   # prove the shell compiles, no installers
 
@@ -44,6 +46,14 @@ Rust 1.95, Node 24, pnpm 10.
 - A release is a `v*` tag (`release.yml`); it runs `gate.yml` first and builds nothing when the gate
   fails. The push workflow never publishes. The version is written in
   `package.json`, `machine/Cargo.toml` and `machine/tauri.conf.json`.
+
+### Two Kun apps on the Mac, never more
+
+`/Applications/Kun.app` is the latest release (white icon). `/Applications/Kun Dev.app` is local work (black
+icon, id `org.databayt.machine.dev`, from `machine/tauri.dev.conf.json`). A trial, rehearsal or recording build
+uses the Kun Dev config and never leaves another `.app`, `.bak` or `.dmg` behind. Run `pnpm app:copies` after a
+release or any hand-made build. The two apps share `~/.kun/machine/`; web sign-ins inside the app are separate.
+`KunTeamReader.app` is the hidden helper that reads the team WhatsApp group, not a copy: leave it.
 
 ## How a feature is wired
 
