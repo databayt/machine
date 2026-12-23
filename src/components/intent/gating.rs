@@ -10,6 +10,19 @@ use super::{
 };
 use crate::pack::guest;
 
+const REPO_FILES: &[&str] = &["readme", "changelog", "dockerfile", "makefile"];
+/// What a repository holds. A PDF, a sheet or a clip is anybody's.
+const REPO_ENDINGS: &[&str] = &["md", "mdx", "ts", "tsx", "js", "jsx", "mjs", "json", "css", "html", "rs", "toml", "yml", "yaml", "sql", "prisma", "py", "sh"];
+
+/// The text names a file of a repository: `README`, `src/app/page.tsx`. A site's address is not one.
+fn names_file(text: &str) -> bool {
+    text.split(|c: char| c.is_whitespace() || "`\"'(),،؛;:«»".contains(c)).map(|w| w.trim_end_matches(['.', '?', '؟', '!'])).any(|w| {
+        let name = w.rsplit('/').next().unwrap_or(w);
+        REPO_FILES.iter().any(|f| name.eq_ignore_ascii_case(f))
+            || (!w.contains("//") && name.rsplit_once('.').is_some_and(|(stem, end)| !stem.is_empty() && REPO_ENDINGS.contains(&end.to_ascii_lowercase().as_str())))
+    })
+}
+
 impl Engine {
     /// Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate.
     #[must_use]
@@ -18,11 +31,12 @@ impl Engine {
     }
 
     /// One ordinary word ("edit", "invoice") argues for `away` while the sentence as a whole reads like `home`: the request
-    /// stays where the person is. The same word may count as a skill and as a sub, so words are counted, not reasons.
+    /// stays where the person is. A file of a repository named in Tech says the same more surely: "edit the title in README.md" is no
+    /// film. The same word may count as a skill and as a sub, so words are counted, not reasons.
     fn one_word_away(&self, text: &str, home: &str, away: &str, why: &[String], without: Option<&str>) -> bool {
         let mut said = why.iter().map(|w| w.rsplit(':').next().unwrap_or(w).to_lowercase());
         let Some(first) = said.next() else { return false };
-        first != "learned" && said.all(|w| w == first) && self.learned.lean(&words_of(text), home, away, without).is_some_and(|l| l >= LEAN_HOME)
+        first != "learned" && said.all(|w| w == first) && ((home == "tech" && names_file(text)) || self.learned.lean(&words_of(text), home, away, without).is_some_and(|l| l >= LEAN_HOME))
     }
 
     /// [`Engine::run_gate`] for an exam: `without` is the department of a question the engine has learned from, so it is
@@ -158,4 +172,19 @@ impl Engine {
         }
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names_file;
+
+    #[test]
+    fn a_repositorys_file_is_told_from_anybodys() {
+        for yes in ["change the title in README.md", "أضف سطراً في README يقول", "fix `src/app/page.tsx`, please", "what is in package.json?", "Dockerfile"] {
+            assert!(names_file(yes), "{yes}");
+        }
+        for no in ["cut the reel", "send the offer.pdf", "open https://example.com/x.html", "the license fee", "a contributing school", "e.g. this", ".md"] {
+            assert!(!names_file(no), "{no}");
+        }
+    }
 }
