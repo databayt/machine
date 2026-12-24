@@ -37,7 +37,7 @@ pub(super) fn kun() -> Result<HttpApi, SalesError> {
 }
 
 /// The current profile's login.
-fn login() -> Result<String, SalesError> {
+pub(super) fn login() -> Result<String, SalesError> {
     Ok(profile::current().map_err(|e| SalesError::Run(e.to_string()))?.profile.login)
 }
 
@@ -296,5 +296,5 @@ async fn sales_crm_watch<R: Runtime>(app: AppHandle<R>, on: bool, repo: String, 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, edit_cmd::sales_edit_message, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch, line_cmd::sales_line, line_cmd::sales_line_act, line_cmd::sales_line_watch, line_cmd::sales_chats, line_cmd::sales_chats_watch, line_cmd::sales_chat_messages, line_cmd::sales_chat_act, doors_cmd::sales_doors, doors_cmd::sales_door_answer, lanes_cmd::sales_lanes, out_cmd::sales_out, new_cmd::sales_new, words_cmd::sales_funnel_text, words_cmd::sales_openers, words_cmd::sales_suggestions, words_cmd::sales_suggest, words_cmd::sales_suggest_decide, words_cmd::sales_suggest_remove, super::opening_cmd::sales_opening, super::opening_cmd::sales_opening_save, super::runner_cmd::sales_runner, super::runner_cmd::sales_runner_set]
+    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, edit_cmd::sales_edit_message, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch, line_cmd::sales_line, line_cmd::sales_line_act, line_cmd::sales_line_watch, line_cmd::sales_chats, line_cmd::sales_chats_watch, line_cmd::sales_chat_messages, line_cmd::sales_chat_act, doors_cmd::sales_doors, doors_cmd::sales_door_answer, lanes_cmd::sales_lanes, out_cmd::sales_out, new_cmd::sales_new, words_cmd::sales_funnel_text, words_cmd::sales_openers, words_cmd::sales_suggestions, words_cmd::sales_suggest, words_cmd::sales_suggest_decide, words_cmd::sales_suggest_remove, super::opening_cmd::sales_opening, super::opening_cmd::sales_opening_save, super::runner_cmd::sales_runner, super::runner_cmd::sales_runner_set, super::email_queue_cmd::sales_email_queue, super::email_queue_cmd::sales_email_save, super::email_queue_cmd::sales_email_hold, super::email_queue_cmd::sales_email_release, super::email_queue_cmd::sales_email_top]
 }

@@ -1,5 +1,5 @@
 {
-  "$comment": "One file that says what every sales outreach lane is (kun#548, parent kun#547). The app's queue (machine src/components/docs/stations/department/sales-outreach-queue.ts) and this file must list the same lanes; src/lib/__tests__/sales-lanes.test.ts fails when they differ. Only schools email today. An opener is a draft until a person reads it. No phone numbers or personal emails in this file.",
+  "$comment": "One file that says what every sales outreach lane is (kun#548, parent kun#547). The app's queue (machine src/components/docs/stations/department/sales-outreach-queue.ts) and this file must list the same lanes; src/lib/__tests__/sales-lanes.test.ts fails when they differ. Schools and Databayt businesses email today, three a day together. An opener is a draft until a person reads it. No phone numbers or personal emails in this file.",
   "domainCap": {
     "coldPerDay": 3,
     "why": "Every lane of every brand sends from the one company domain, so the three a day are shared, not per lane."
@@ -828,9 +828,9 @@
         3,
         10
       ],
-      "dailyCap": 0,
-      "state": "waiting-for-person",
-      "why": "A person approves every first touch before it goes out.",
+      "dailyCap": 1,
+      "state": "active",
+      "why": "One first email a day, from the queue a person reads and edits in Messages; a follow-up is still a person's.",
       "control": {
         "kind": "job",
         "key": "sales-businesses"

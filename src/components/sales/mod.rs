@@ -27,6 +27,8 @@ mod config;
 mod doors;
 mod doors_cmd;
 mod edit_cmd;
+mod email_queue;
+mod email_queue_cmd;
 mod crm_parse;
 mod crm_types;
 mod figures;
@@ -60,6 +62,7 @@ mod watch;
 mod words;
 mod words_cmd;
 
+pub use email_queue::{EmailQueue, EmailQueueBrand, EmailQueueRow};
 pub use doors::{DoorWeek, DoorsState, OpenLead};
 pub use lanes::{LaneControl, LaneRow};
 pub use new_today::{NewBrand, NewDay, NewRow, NewSource, NewToday};
@@ -115,6 +118,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "email_queue_test.rs"]
+mod email_queue_tests;
 
 #[cfg(test)]
 #[path = "doors_test.rs"]

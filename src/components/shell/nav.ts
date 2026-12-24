@@ -11,7 +11,7 @@ import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../setup/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "queue" | "repositories"
 
 export interface NavNode {
   id: string
@@ -99,8 +99,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   }
   // Notes: the open note (`?f=<path>`) is its child. The meeting room (`/meeting`) is reached from an event, not from the tree: no place.
   if (rest === "/notes") return { ...none, parent: "notes", child: params.get("f") || null }
-  // Contacts: one flat list per mailbox (`?box=`); no child in the tree.
-  if (rest === "/contacts") return { ...none, parent: "contacts" }
+  // Contacts (one flat list per mailbox, `?box=`) and the sales email Queue: no child in the tree.
+  if (rest === "/contacts" || rest === "/queue") return { ...none, parent: rest.slice(1) as ParentId }
   // Repos: its own tab (the org and our references); a tool-row page, no child in the tree.
   if (rest === "/repositories") return { ...none, parent: "repositories" }
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
@@ -148,6 +148,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   messages: "/messages/",
   notes: "/notes/",
   contacts: "/contacts/",
+  queue: "/queue/",
   repositories: "/repositories/",
 }
 

@@ -19,7 +19,7 @@ use crate::profile;
 
 /// The argument vector after `pnpm`: `<flag> --dir <hogwarts> exec tsx scripts/funnel/<script>.ts <rest...>`. The flag stops
 /// pnpm from refusing to run a script because the checkout's install is behind its lockfile; it installs nothing.
-fn funnel_args(hogwarts: &Path, script: &str, rest: &[String]) -> Vec<String> {
+pub(super) fn funnel_args(hogwarts: &Path, script: &str, rest: &[String]) -> Vec<String> {
     let mut args: Vec<String> = ["--config.verify-deps-before-run=false", "--dir", &hogwarts.display().to_string(), "exec", "tsx", &format!("scripts/funnel/{script}.ts")].map(str::to_owned).to_vec();
     args.extend(rest.iter().cloned());
     args
@@ -131,7 +131,7 @@ fn last_json_line(text: &str) -> Option<Value> {
 }
 
 /// The answer object of a script that prints one JSON line: `{"ok":true,...}` is returned; `{"ok":false,"error":..}` and anything else is an error.
-fn script_answer(text: &str, what: &str) -> Result<Value, SalesError> {
+pub(super) fn script_answer(text: &str, what: &str) -> Result<Value, SalesError> {
     let Some(v) = last_json_line(text) else { return Err(SalesError::Run(format!("the {what} script printed no answer"))) };
     match v.get("ok").and_then(Value::as_bool) {
         Some(true) => Ok(v),

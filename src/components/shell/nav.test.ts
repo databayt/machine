@@ -288,6 +288,12 @@ test("contacts: a parent with no child; back goes to the chat; not in the tree",
   assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "contacts"))
 })
 
+test("queue: a place with no child (the open email stays on it); back goes to the chat; not in the tree", () => {
+  assert.deepEqual(trail("/ar/queue/", "item=databayt%3Ax"), { parent: "queue", child: null, leaf: null })
+  assert.equal(backHref("/en/queue/", q("")), "/en/")
+  assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "queue"))
+})
+
 test("notes: the open note is the child, back goes to the list; the meeting room is no place in the tree", () => {
   assert.deepEqual(trail("/ar/notes/"), { parent: "notes", child: null, leaf: null })
   assert.deepEqual(trail("/en/notes/", "f=2026-12-02%20plan.md"), { parent: "notes", child: "2026-12-02 plan.md", leaf: null })

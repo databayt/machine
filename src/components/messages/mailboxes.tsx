@@ -2,11 +2,11 @@
 
 // The mailbox pane, Apple Mail's left column: six generic folders (Inbox, Drafts, Sent, Archive, Junk,
 // Trash), each spanning every connected account with the counts summed, and the Office (Calendar with today's count,
-// Contacts, Notes, Meetings, a quiet "Connect mail accounts" row while an account is not connected, today's events) directly under the folders, so the rest of the
+// Contacts, Notes, Meetings, the sales Queue, a quiet "Connect mail accounts" row while an account is not connected, today's events) directly under the folders, so the rest of the
 // office is visible from the mail; the whole column is one scroller. `folders` and `counts` arrive narrowed to
 // the mailbox filter's pick, so the sums follow it. `useMailboxes` holds the folders and counts of every connected account; counts ask again with
 // `tick` (new mail, a read, a move).
-import { Archive, CalendarDays, ChevronLeft, FileText, Folder, Inbox, NotebookText, Plug, Send, ShieldX, Trash2, Users, Video } from "lucide-react"
+import { Archive, CalendarDays, ChevronLeft, FileText, Folder, Inbox, ListOrdered, NotebookText, Plug, Send, ShieldX, Trash2, Users, Video } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
@@ -190,6 +190,7 @@ export function Mailboxes({
         <Row href={`/${lang}/contacts/`} on={screen === "contacts"} icon={Users} label={t(copy.contacts)} />
         <Row href={`/${lang}/notes/`} on={screen === "notes"} icon={NotebookText} label={t(copy.notes)} />
         <Row href={`/${lang}/meeting/`} on={screen === "meeting"} icon={Video} label={t(copy.meetings)} />
+        <Row href={`/${lang}/queue/`} on={screen === "queue"} icon={ListOrdered} label={t(copy.queue)} />
         {missing && (
           <Link href={SETTINGS_MAIL(lang)} className={cn(SIDE_ROW, "text-muted-foreground hover:bg-muted text-xs transition-colors")}>
             <Plug className="size-3.5 shrink-0" aria-hidden />

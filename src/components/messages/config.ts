@@ -100,6 +100,7 @@ export const copy = {
   notes: { en: "Notes", ar: "الملاحظات" },
   contacts: { en: "Contacts", ar: "جهات الاتصال" },
   meetings: { en: "Meetings", ar: "الاجتماعات" },
+  queue: { en: "Queue", ar: "قائمة الإرسال" },
   connectAccounts: { en: "Connect mail accounts", ar: "اربط حسابات البريد" },
   today: { en: "Today", ar: "اليوم" },
   noEventsToday: { en: "No events today", ar: "لا أحداث اليوم" },

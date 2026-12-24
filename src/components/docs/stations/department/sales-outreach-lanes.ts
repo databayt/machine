@@ -144,5 +144,5 @@ export const BUSINESSES: Audience = {
   list: T("The website leads, found and checked by the leads script.", "عملاء المواقع، يجدهم ويفحصهم نص العملاء."),
   opener: T("One finding about their site and one build like it.", "ملاحظة واحدة عن موقعهم ومشروع شبيه."),
   gate: T("A person approves every first touch.", "يعتمد شخص كل رسالة أولى."),
-  state: T("Built for drafting. The app's menu also shows these leads under Kun.", "مبني للمسودات. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن أيضاً."),
+  state: T("Sends one first email a day from the Queue in Messages. The app's menu also shows these leads under Kun.", "يرسل رسالة أولى واحدة يومياً من قائمة الإرسال في الرسائل. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن أيضاً."),
 }
