@@ -12,7 +12,7 @@ use super::check::{apply_signin_in, hermes_provider, parse_claude, parse_codex, 
 #[cfg(unix)]
 use super::check::{check_due, probe};
 use super::clock::parse_until;
-use super::rows::{blocked_in, blocked_target_in, image_rows_in, rows_in};
+use super::rows::{add_runner_limits, blocked_in, blocked_target_in, image_rows_in, rows_in};
 use super::store::{agent_target, read_in, set_in};
 use super::types::{Ready, Reason, State};
 use super::watch::{Watch, classify_text};
@@ -418,4 +418,20 @@ fn an_agent_with_no_check_is_tried_again_after_its_wait_and_a_checked_one_is_not
     }
     set_in(d.path(), &agent_target(DriverKind::Codex), State::Login, None, NOW);
     assert!(blocked_in(d.path(), DriverKind::Codex, "Codex", NOW + 30 * 86_400).is_some());
+}
+
+#[test]
+fn a_limit_the_picture_runner_met_shows_until_it_ends() {
+    let d = tempfile::tempdir().unwrap();
+    let text = r#"{"gemini": {"limitedUntil": null}, "chatgpt": {"limitedUntil": "2026-12-25T04:42:00.000Z"}}"#;
+    let end = parse_until("2026-12-25T04:42:00.000Z").unwrap();
+    let rows = |now: u64, text: &str| {
+        let mut rows = image_rows_in(d.path(), now);
+        add_runner_limits(&mut rows, text, now);
+        rows.into_iter().map(|r| (r.target, r.reason)).collect::<Vec<_>>()
+    };
+    let limited = |now: u64, text: &str| rows(now, text).into_iter().filter(|(_, why)| why.is_some()).collect::<Vec<_>>();
+    assert_eq!(limited(end - 60, text), [("image:chatgpt".to_owned(), Some(Reason::Limit))]);
+    assert!(limited(end, text).is_empty(), "it comes back by itself");
+    assert!(limited(end - 60, "").is_empty(), "no file, nothing known");
 }

@@ -48,11 +48,12 @@ pub fn source_of(kun: &Path, dept: &str) -> PathBuf {
 }
 
 /// The settings menu a repo gives its own department (`departments/<dept>/gear.json`, the shape the station answers in).
-/// `None` for the company's departments; an error when the clone or the file is not here.
+/// `None` for the company's departments; an error when another repo is chosen, or the clone or the file is not here.
 #[must_use]
-pub fn gear(dept: &str) -> Option<Result<serde_json::Value, PackError>> {
+pub fn gear(dept: &str, chosen: Option<&str>) -> Option<Result<serde_json::Value, PackError>> {
     let repo = repo_of_department(dept)?;
-    Some(clone_of(repo).and_then(|c| gear_in(&c, dept)).ok_or_else(|| PackError::Station(format!("no settings for {dept}"))))
+    let mine = chosen.is_none_or(|c| c == repo);
+    Some(clone_of(repo).filter(|_| mine).and_then(|c| gear_in(&c, dept)).ok_or_else(|| PackError::Station(format!("no settings for {dept}"))))
 }
 
 /// [`gear`] in a given clone.

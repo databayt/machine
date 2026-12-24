@@ -88,7 +88,7 @@ async fn answer(args: Vec<String>) -> Result<Value, LoopError> {
 #[tauri::command]
 async fn orderchain_tools() -> Result<Value, LoopError> {
     let mut tools = runner::run(vec!["tools".to_owned()], QUICK).await?;
-    let ready = tokio::task::spawn_blocking(|| crate::chat::ready::rows_now(false)).await.unwrap_or_default();
+    let ready = tokio::task::spawn_blocking(crate::chat::ready::rows_with_runner).await.unwrap_or_default();
     let mine: Vec<_> = ready.into_iter().filter(|r| r.target == "agent:claude" || r.target.starts_with("image:")).collect();
     tools["accounts"] = json!(mine);
     Ok(tools)

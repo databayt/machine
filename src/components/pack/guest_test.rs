@@ -95,5 +95,6 @@ fn a_repos_department_brings_its_own_settings_menu() {
     write(&file, r#"{"tabs": [{"id": "a", "label": {"ar": "أ", "en": "A"}, "source": "repo-loop"}]}"#);
     assert_eq!(gear_in(&clone, "studio").unwrap()["tabs"][0]["source"], "repo-loop");
     // The company's departments are never asked here.
-    assert!(gear("tech").is_none());
+    assert!(gear("tech", None).is_none());
+    assert!(gear("studio", Some("hogwarts")).unwrap().is_err(), "the menu belongs to its own repo");
 }

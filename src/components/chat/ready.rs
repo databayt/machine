@@ -27,7 +27,7 @@ pub use types::{EVENT, Ready, Reason, State, Stored};
 pub use store::{agent_target, image_target, read_in, seat_target, set, set_in, set_notifier};
 pub use watch::{classify_text, Watch};
 pub use check::{apply_signin_in, hermes_provider, note_signed_in, parse_claude, parse_codex, parse_hermes, parse_opencode, probe};
-pub use rows::{blocked, blocked_in, blocked_target_in, image_blocked, image_rows_in, note_image, rows_in, rows_now};
+pub use rows::{blocked, blocked_in, blocked_target_in, image_blocked, image_rows_in, note_image, rows_in, rows_now, rows_with_runner};
 
 #[cfg(test)]
 #[path = "ready_test.rs"]

@@ -8,7 +8,7 @@ use crate::{
 };
 
 use super::check::run_checks;
-use super::clock::now_secs;
+use super::clock::{now_secs, parse_until};
 use super::store::{
     agent_target, agents, effective, image_target, read_in, seat_target, set, store_dir,
 };
@@ -110,6 +110,27 @@ pub fn image_rows_in(dir: &Path, now: u64) -> Vec<Ready> {
             stored.get(&target).map_or_else(|| Ready::ok(&target), |s| row_from(&target, s, now))
         })
         .collect()
+}
+
+/// The picture seats' limits as kun's own picture runner keeps them (`limitedUntil`), laid over `rows`: a pack drawn outside
+/// the app reaches the same accounts, and the store hears nothing of it. `text` is the runner's file.
+pub(super) fn add_runner_limits(rows: &mut [Ready], text: &str, now: u64) {
+    let Ok(seats) = serde_json::from_str::<serde_json::Value>(text) else { return };
+    for row in rows.iter_mut().filter(|r| r.ready) {
+        let until = row.target.strip_prefix("image:").and_then(|id| seats[id]["limitedUntil"].as_str());
+        if let Some(until) = until.filter(|u| parse_until(u).is_some_and(|end| end > now)) {
+            *row = Ready::not(&row.target, Reason::Limit, Some(until.to_owned()));
+        }
+    }
+}
+
+/// [`rows_now`] with [`add_runner_limits`] from this computer's file.
+#[must_use]
+pub fn rows_with_runner() -> Vec<Ready> {
+    let mut rows = rows_now(false);
+    let text = dirs::home_dir().and_then(|h| std::fs::read_to_string(h.join(".claude").join("state").join("media-seats.json")).ok());
+    add_runner_limits(&mut rows, &text.unwrap_or_default(), now_secs());
+    rows
 }
 
 /// `rows` for the app. `fresh` waits for the checks; otherwise the store answers at once and the due checks run behind it,

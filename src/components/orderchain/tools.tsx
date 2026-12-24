@@ -79,14 +79,17 @@ export function ToolsPanel({ lang }: { lang: Locale }): React.JSX.Element {
 }
 
 function AccountRow({ account: a, used, isAr, t }: { account: Account; used: boolean; isAr: boolean; t: T }) {
+  // A seat the loop never asks is not vouched for: nothing here has tried it.
+  const state = [
+    a.ready ? (used ? t(states.ready) : "") : word(states, a.reason ?? "unknown", t),
+    a.reason === "limit" && a.until ? `${t(copy.until)} ${whenOf(a.until, new Date(), isAr ? "ar" : "en")}` : "",
+  ]
   return (
     <li className="flex items-center gap-3 py-1.5 text-sm">
-      <Dot tone={a.ready ? "ok" : a.reason === "limit" ? "run" : "fail"} />
+      <Dot tone={a.ready ? (used ? "ok" : "none") : a.reason === "limit" ? "run" : "fail"} />
       <span className="min-w-0 flex-1 truncate">{word(accounts, a.target, t)}</span>
       <span className="text-muted-foreground shrink-0 text-xs">
-        {a.ready ? t(states.ready) : word(states, a.reason ?? "unknown", t)}
-        {a.reason === "limit" && a.until ? ` ${t(copy.until)} ${whenOf(a.until, new Date(), isAr ? "ar" : "en")}` : ""}
-        {used ? "" : ` · ${t(copy.notUsed)}`}
+        {[state.filter(Boolean).join(" "), used ? "" : t(copy.notUsed)].filter(Boolean).join(" · ")}
       </span>
     </li>
   )

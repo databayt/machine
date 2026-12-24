@@ -130,7 +130,7 @@ pub(super) async fn settings_in(kun: &Path, home: &Path, dept: &str, repo: Optio
 /// live answer and no bundled copy.
 pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
     // kun knows nothing of a department that a repo brings: its menu is in the repo.
-    if let Some(own) = super::guest::gear(dept) {
+    if let Some(own) = super::guest::gear(dept, repo) {
         return own;
     }
     match (kun_dir(), dirs::home_dir()) {
