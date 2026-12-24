@@ -215,7 +215,36 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   )
   assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])
-  assert.equal(childrenOf("wallet", PAGES).length, 5)
+  assert.deepEqual(childrenOf("wallet", PAGES).map((p) => p.id), ["model", "compassion", "work", "owed", "coin", "contract", "fair", "refs"].map((s) => `wallet-${s}`))
+  assert.deepEqual(childrenOf("wallet-work", PAGES).map((p) => p.id), ["wallet-did", "wallet-scored", "wallet-ledger"])
+})
+
+test("chains, people and links: both languages, their pages and photo exist, links are https, slots are known", () => {
+  const both = (page: string, t: { en: string; ar: string }) => {
+    assert.ok(t.en.trim() && t.ar.trim(), `${page}: a text is missing a language`)
+    assert.match(t.ar, /[؀-ۿ]/, `${page}: the Arabic is not Arabic: ${t.ar}`)
+  }
+  for (const p of PAGES) for (const b of blocksOf(p)) {
+    if (b.live) assert.ok(["rounds", "graph", "score", "verify", "owed"].includes(b.live), `${p.id}: no widget ${b.live}`)
+    if (b.chain) {
+      const { stations, feedback } = b.chain
+      for (const s of stations) {
+        for (const t of [s.name, s.note, ...s.points]) both(p.id, t)
+        assert.ok(PAGES.some((q) => q.id === s.page), `${p.id}: no page ${s.page}`)
+      }
+      for (const t of [feedback.name, feedback.note]) both(p.id, t)
+      for (const i of [feedback.from, feedback.to]) assert.ok(stations[i], `${p.id}: no station ${i}`)
+    }
+    if (b.person) {
+      for (const t of [b.person.name, b.person.role, b.person.credit, ...b.person.lines]) both(p.id, t)
+      assert.ok(existsSync(join(SRC, "../../public", b.person.photo)), `${p.id}: ${b.person.photo}`)
+    }
+    for (const l of [...(b.links ?? []), ...(b.person?.links ?? [])]) {
+      both(p.id, l.text)
+      both(p.id, l.by)
+      assert.ok(l.url.startsWith("https://"), `${p.id}: ${l.url}`)
+    }
+  }
 })
 
 test("a card opens a page that exists, with its line in both languages and a mark that is on disk", () => {
@@ -283,10 +312,11 @@ test("a folder opens with a card for each of its pages, in order", () => {
 
 test("a page opens with its chart (the Chat page with its models), and its lists stay short", () => {
   for (const p of PAGES.filter((q) => !q.view)) {
-    // Jobs says where they run first, then draws its chart.
-    const first = p.blocks[p.id === "order-doors-jobs" ? 1 : 0]
+    // Jobs says where they run first, then draws its chart; the Wallet's model opens with who it is from, then its chain.
+    if (p.id === "wallet-model") assert.ok(p.blocks[0]?.person && p.blocks[1]?.chain, `${p.id}: the person first, then the chain`)
+    const first = p.blocks[p.id === "order-doors-jobs" || p.id === "wallet-model" ? 1 : 0]
     if (childrenOf(p.id, PAGES).length === 0) {
-      const opens = (b?: Block): boolean => !!(b?.flow || b?.phases || b?.models || b?.network || (b?.picker?.length && b.picker.every((c) => opens(c.blocks[0]))))
+      const opens = (b?: Block): boolean => !!(b?.flow || b?.phases || b?.chain || b?.links || b?.models || b?.network || (b?.picker?.length && b.picker.every((c) => opens(c.blocks[0]))))
       assert.ok(opens(first), `${p.id}: no chart first`)
     }
     for (const b of blocksOf(p)) assert.ok((b.items?.length ?? 0) <= 7, `${p.id}: ${b.head?.en} has ${b.items?.length} items`)

@@ -14,30 +14,19 @@ export const WEIGHTS = {
   commit: 0.1,
 } as const
 
-/** The money to share, per window. The company sets it; until then it is 0 and no one is owed an invented number. */
+/** The money left above every salary, per window. The company sets it; until then it is 0 and no one is owed an invented number. */
 export const POOL = { sprint: 0, month: 0, all: 0, currency: "" } as const
 
 /** The graph's palette (GitHub's greens), local to the wallet; dark mode lifts the empty cell. */
 export const LEVEL_COLORS = ["var(--wallet-level-0, #ebedf0)", "#9be9a8", "#40c463", "#30a14e", "#216e39"] as const
 
-export const SECTIONS = ["did", "scored", "owed", "ledger", "fair"] as const
-export type SectionId = (typeof SECTIONS)[number]
+/** Fills `{name}` places in a string. */
+export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""))
 
 export const copy = {
   title: { en: "Wallet", ar: "المحفظة" },
-  index: { en: "Index", ar: "الفهرس" },
-  intro: {
-    en: "Money, offers and compensation, in the open: what you did, how it is scored, what you are owed, and a ledger anyone can check.",
-    ar: "المال والعروض والتعويض في العلن: ما فعلته، وكيف يُحتسب، وما يستحقه كل واحد، وسجلّ يستطيع أي شخص أن يتحقق منه.",
-  },
-  sections: {
-    did: { en: "What you did", ar: "ما فعلته" },
-    scored: { en: "How it is scored", ar: "كيف يُحتسب" },
-    owed: { en: "What you are owed", ar: "ما تستحقه" },
-    ledger: { en: "The ledger", ar: "السجلّ" },
-    fair: { en: "Fairness", ar: "العدالة" },
-  },
   // did
+  graphLabel: { en: "What you did", ar: "ما فعلته" },
   year: { en: "Year", ar: "السنة" },
   total: { en: "contributions in", ar: "مساهمة في" },
   commits: { en: "Commits", ar: "الإيداعات" },
@@ -59,31 +48,19 @@ export const copy = {
   // scored
   formula: { en: "Score = ledger points × {point} + reviews × {review} + pull requests × {pr} + issues opened × {issue} + commits × {commit}", ar: "الدرجة = نقاط السجلّ × {point} + المراجعات × {review} + طلبات الدمج × {pr} + القضايا المفتوحة × {issue} + الإيداعات × {commit}" },
   scoredNote: {
-    en: "Ledger points are all time. The rest is the year chosen in the graph. The weights are one list in the app's config: anyone can read them, and changing them is a public change.",
-    ar: "نقاط السجلّ إجمالية. والباقي للسنة المختارة في الرسم. الأوزان قائمة واحدة في إعدادات التطبيق: يقرؤها الجميع، وتغييرها تغيير علني.",
+    en: "Ledger points are all time. The rest is the year picked on your grid.",
+    ar: "نقاط السجلّ إجمالية. والباقي للسنة المختارة في شبكتك.",
   },
   yourScore: { en: "Your score", ar: "درجتك" },
   // owed
   sprint: { en: "This sprint", ar: "هذه الدورة" },
   month: { en: "This month", ar: "هذا الشهر" },
   all: { en: "All time", ar: "الإجمالي" },
-  person: { en: "Name", ar: "الاسم" },
   yourShare: { en: "Your share", ar: "حصتك" },
-  poolLabel: { en: "Pool", ar: "المال" },
-  poolUnset: { en: "pool set by the company", ar: "المال تحدّده الشركة" },
-  shareFormula: { en: "Your share = your points ÷ everyone's points × the pool.", ar: "حصتك = نقاطك ÷ نقاط الجميع × المال." },
-  shareNote: { en: "A point is a share of the money, never a fixed price.", ar: "النقطة حصة من المال، وليست سعراً ثابتاً." },
-  countNote: {
-    en: "A task counts when its issue carries a rate and a named person closes it as completed.",
-    ar: "تُحتسب المهمة حين تحمل نقاطها قبل البدء ويغلقها شخص مسمّى على أنها مكتملة.",
-  },
-  pointsFailed: { en: "Could not read the points.", ar: "تعذّرت قراءة النقاط." },
-  pointsNone: { en: "No one has points yet.", ar: "لا نقاط لأحد بعد." },
+  poolLabel: { en: "Left above salaries", ar: "ما تبقّى فوق الرواتب" },
+  poolUnset: { en: "nothing yet", ar: "لا شيء بعد" },
+  shareFormula: { en: "Above every salary: your share = your points ÷ everyone's points × what is left.", ar: "فوق كل الرواتب: حصتك = نقاطك ÷ نقاط الجميع × ما تبقّى." },
   // ledger
-  ledgerIntro: {
-    en: "Every closed task is a line. Each line's hash is sha256(previous hash + the line), so changing one line breaks every line after it.",
-    ar: "كل مهمة مغلقة سطر. وبصمة كل سطر هي sha256(بصمة السابق + السطر)، فتغيير سطر واحد يكسر كل ما بعده.",
-  },
   verify: { en: "Verify", ar: "تحقّق" },
   verifying: { en: "Checking…", ar: "جارٍ التحقق…" },
   okLine: { en: "All {n} lines match. Head:", ar: "كل الأسطر ({n}) متطابقة. الرأس:" },
@@ -95,19 +72,10 @@ export const copy = {
   colPoints: { en: "Points", ar: "النقاط" },
   colHash: { en: "Hash", ar: "البصمة" },
   noLedger: { en: "The ledger is empty.", ar: "السجلّ فارغ." },
-  // fair
-  principles: {
-    en: [
-      ["Who decides", "The company sets the pool and the rate of a task before the work starts. A person cannot raise their own rate."],
-      ["How disputes go", "Open an issue on the task. The reply is on GitHub, in writing, with the reason. A fix is a new line in the ledger, never an edit to an old one."],
-      ["Everything is visible", "Points, weights, pool and ledger are open to every member. What you can see about someone else is what they can see about you."],
-      ["No surprises", "A rule changes only in the open, and only for work that starts after the change."],
-    ],
-    ar: [
-      ["من يقرّر", "تحدّد الشركة المال ونقاط المهمة قبل بدء العمل. لا يرفع أحد نقاطه بنفسه."],
-      ["كيف تُحَلّ الخلافات", "افتح قضية على المهمة. الردّ يكون على GitHub مكتوباً مع السبب. والتصحيح سطر جديد في السجلّ، لا تعديل لسطر قديم."],
-      ["كل شيء مرئي", "النقاط والأوزان والمال والسجلّ مفتوحة لكل عضو. ما تراه عن غيرك يراه غيرك عنك."],
-      ["بلا مفاجآت", "لا تتغيّر قاعدة إلا علناً، ولا تسري إلا على عمل يبدأ بعد التغيير."],
-    ],
-  },
+  // rounds: a try-it with made-up people; salaries are private and are never read here
+  madeUp: { en: "Made-up salaries", ar: "رواتب افتراضية" },
+  monthMoney: { en: "Month's money", ar: "مال الشهر" },
+  salaryMet: { en: "Salary met", ar: "اكتمل الراتب" },
+  paidOf: { en: "{name}: {paid} of {salary}", ar: "{name}: {paid} من {salary}" },
+  above: { en: "{n} is left above every salary and is shared by KunCoin.", ar: "يتبقّى {n} فوق كل الرواتب، ويُقسَم حسب كن كوين." },
 } as const

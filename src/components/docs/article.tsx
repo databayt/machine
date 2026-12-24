@@ -11,13 +11,16 @@ import { ListIcon } from "lucide-react"
 import { MenuSelect } from "../chat/department-select"
 import { ChatNet } from "./chat-net"
 import { Group, PageCards, Prose } from "./cards"
-import { PAGES, type Block, type Page } from "./config"
+import type { Block, Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import { LanesMap } from "./lanes-map"
 import { chatSlots, DiscussPage } from "./slots"
 import { ModelCards } from "./model-panel"
+import { usePages } from "./pages"
 import { PassesMap } from "./passes-map"
 import Chain from "./order"
+import { ORDER_CHAIN } from "./order-pure"
+import { LinkList, PersonCard } from "./person"
 import { Strip, useFitWords } from "./strip"
 import { neighbours } from "./story-pure"
 
@@ -49,6 +52,7 @@ export function Article({
   onPick,
   columns,
   rest,
+  live,
 }: {
   page: Page
   lang: Locale
@@ -58,11 +62,13 @@ export function Article({
   columns: React.ReactNode
   /** The index of the child the strip rests on after a new page: the first of the last two columns. */
   rest: number
+  /** Live widgets by slot id (the Wallet); a block that names one draws it here. */
+  live?: Record<string, React.ReactNode>
 }) {
   const t = tr(lang === "ar")
   // What each select shows, by page and block; a page opens on its first choice.
   const [picked, setPicked] = useState<Record<string, string>>({})
-  const nb = neighbours(page, PAGES)
+  const nb = neighbours(page, usePages())
   const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
   const links = (
     <>
@@ -82,11 +88,14 @@ export function Article({
   if (page.view === "order")
     groups.push(
       <Group key="chain" top>
-        <Chain lang={lang} onStation={onPick} foot={links} />
+        <Chain data={ORDER_CHAIN} lang={lang} onPick={onPick} foot={links} />
       </Group>,
     )
   const draw = (b: Block, key: string) => {
     if (b.discuss) return void groups.push(<Group key={key}><DiscussPage page={page} lang={lang} /></Group>)
+    const slot = b.live ? live?.[b.live] : undefined
+    // A block that is only a slot the host does not fill draws nothing: no heading, no empty room.
+    if (b.live && !slot && ![b.lines, b.items, b.track, b.cards, b.models, b.network, b.flow, b.phases, b.chain, b.person, b.links].some(Boolean)) return
     const items = b.items?.map(t)
     groups.push(
       <Group key={key} head={b.head && t(b.head)}>
@@ -113,7 +122,11 @@ export function Article({
             ))}
           </Prose>
         )}
+        {b.person && <PersonCard person={b.person} lang={lang} />}
         {b.cards && <PageCards cards={b.cards} lang={lang} onPick={onPick} />}
+        {b.chain && <Chain data={b.chain} lang={lang} onPick={onPick} />}
+        {b.links && <LinkList links={b.links} lang={lang} />}
+        {slot}
         {b.models && <ModelCards ids={b.models} lang={lang} />}
         {b.network === "lanes" && <LanesMap lang={lang} />}
         {b.network === "passes" && <PassesMap lang={lang} />}

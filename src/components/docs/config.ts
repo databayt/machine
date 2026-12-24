@@ -12,7 +12,7 @@ import { SESSIONS } from "./guide/sessions.ts"
 import { SETTINGS } from "./guide/settings.ts"
 import { START } from "./guide/start.ts"
 import { TERMINAL } from "./guide/terminal.ts"
-import { WALLET } from "./guide/wallet.ts"
+import { WALLET } from "./guide/wallet/index.ts"
 import { DEPARTMENT } from "./stations/department.ts"
 import { DOORS } from "./stations/doors.ts"
 import { GABRIEL } from "./stations/gabriel.ts"
@@ -32,6 +32,38 @@ import { SUPPORT_LINE } from "./stations/support-line.ts"
 export interface Text {
   en: string
   ar: string
+}
+
+/** One card of a chain: a name, what it is for in one line, three short points, and the page it opens. */
+export interface Station {
+  id: string
+  page: string
+  name: Text
+  note: Text
+  points: Text[]
+}
+
+/** Cards in a row, and the dashed way back that runs between two of them (`from` and `to` are station indexes). */
+export interface ChainData {
+  stations: Station[]
+  feedback: { name: Text; note: Text; from: number; to: number }
+}
+
+/** A titled link and who it is by. */
+export interface LinkRow {
+  text: Text
+  by: Text
+  url: string
+}
+
+/** A person's card: the photo (under public/), who they are, a few lines, links and the photo's credit. */
+export interface Person {
+  photo: string
+  name: Text
+  role: Text
+  lines: Text[]
+  credit: Text
+  links: LinkRow[]
 }
 
 export interface Block {
@@ -57,6 +89,13 @@ export interface Block {
   network?: "lanes" | "passes" | "chat"
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
+  /** A slot the host page fills with a live widget (the Wallet); not drawn when the host gives none. */
+  live?: string
+  /** A chain of cards with its way back (order.tsx). */
+  chain?: ChainData
+  person?: Person
+  /** A quiet list of links. */
+  links?: LinkRow[]
   /** A Discuss line that starts a plan-only chat about the whole page (slots.tsx `DiscussPage`, discuss-pure.ts `pagePrompt`). */
   discuss?: boolean
 }

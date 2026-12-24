@@ -1,14 +1,12 @@
 // docs/order — the seven stations drawn on the "Orderchain" page, as plain data.
 
-export interface T {
-  en: string
-  ar: string
-}
+import type { ChainData } from "./config.ts"
 
 /** Every station reads the same way: what it is for in one line, then three short points. */
-export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
+export const STATIONS: ChainData["stations"] = [
   {
     id: "doors",
+    page: "order-doors",
     name: { en: "Doors", ar: "الأبواب" },
     note: { en: "Where a request comes in.", ar: "من هنا يدخل الطلب." },
     points: [
@@ -19,6 +17,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "gate",
+    page: "order-gate",
     name: { en: "Gate", ar: "البوابة" },
     note: { en: "Finds the right department.", ar: "تجد القسم المناسب." },
     points: [
@@ -29,6 +28,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "prompt",
+    page: "order-prompt",
     name: { en: "Prompt", ar: "الطلب" },
     note: { en: "Writes a clear brief.", ar: "يكتب طلباً واضحاً." },
     points: [
@@ -39,6 +39,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "jibril",
+    page: "order-gabriel",
     name: { en: "Gabriel", ar: "جبريل" },
     note: { en: "Splits the big requests.", ar: "يقسّم الطلبات الكبيرة." },
     points: [
@@ -49,6 +50,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "department",
+    page: "order-department",
     name: { en: "Department", ar: "القسم" },
     note: { en: "Does the work.", ar: "ينجز العمل." },
     points: [
@@ -59,6 +61,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "steps",
+    page: "order-steps",
     name: { en: "Steps", ar: "الخطوات" },
     note: { en: "Tracks every piece.", ar: "تتابع كل جزء." },
     points: [
@@ -69,6 +72,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   },
   {
     id: "ledger",
+    page: "order-ledger",
     name: { en: "Ledger", ar: "السجل" },
     note: { en: "Closes the loop.", ar: "يغلق الحلقة." },
     points: [
@@ -78,3 +82,14 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
     ],
   },
 ]
+
+/** The Orderchain page: the seven stations, and what the ledger (the last) sends back to the gate (the second). */
+export const ORDER_CHAIN: ChainData = {
+  stations: STATIONS,
+  feedback: {
+    name: { en: "Feedback", ar: "التغذية الراجعة" },
+    note: { en: "The ledger teaches the gate new words and the routes it got wrong.", ar: "يعلّم السجل البوابة كلمات جديدة والمسارات التي أخطأت فيها." },
+    from: 6,
+    to: 1,
+  },
+}

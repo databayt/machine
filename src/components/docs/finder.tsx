@@ -9,16 +9,29 @@ import type { Locale } from "@/components/local/config"
 
 import { Column, type ColumnEntry } from "../files/browser"
 import { Article } from "./article"
-import { childrenOf, pathOf, PAGES, type Page } from "./config"
+import { childrenOf, pathOf, type Page } from "./config"
+import { usePages } from "./pages"
 
-export default function Finder({ lang, id, onPick }: { lang: Locale; id: string; onPick: (id: string) => void }) {
+export default function Finder({
+  lang,
+  id,
+  onPick,
+  live,
+}: {
+  lang: Locale
+  id: string
+  onPick: (id: string) => void
+  /** Live widgets by slot id, for the blocks that name one. */
+  live?: Record<string, React.ReactNode>
+}) {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const path = pathOf(id)
-  const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
+  const all = usePages()
+  const path = pathOf(id, all)
+  const page = all.find((p) => p.id === id) ?? all[0]
 
-  const entry = (p: Page): ColumnEntry => ({ name: p.id, label: t(p.title), kind: childrenOf(p.id).length ? "dir" : "file", size: 0, modified: 0, blocked: false })
-  const lists = [PAGES.filter((p) => !p.parent), ...path.map((pid) => childrenOf(pid)).filter((c) => c.length > 0)]
+  const entry = (p: Page): ColumnEntry => ({ name: p.id, label: t(p.title), kind: childrenOf(p.id, all).length ? "dir" : "file", size: 0, modified: 0, blocked: false })
+  const lists = [all.filter((p) => !p.parent), ...path.map((pid) => childrenOf(pid, all)).filter((c) => c.length > 0)]
 
   const columns = lists.map((pages, i) => (
     <Column
@@ -35,7 +48,7 @@ export default function Finder({ lang, id, onPick }: { lang: Locale; id: string;
   ))
   return (
     <div className="flex min-h-80 min-w-0 flex-1 flex-col">
-      <Article key={isAr ? "ar" : "en"} page={page} lang={lang} onPick={onPick} columns={columns} rest={Math.max(0, lists.length - 2)} />
+      <Article key={isAr ? "ar" : "en"} page={page} lang={lang} onPick={onPick} columns={columns} live={live} rest={Math.max(0, lists.length - 2)} />
     </div>
   )
 }

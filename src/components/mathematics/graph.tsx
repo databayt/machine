@@ -128,7 +128,7 @@ export function ContributionGraph({ isAr, onData }: { isAr: boolean; onData?: (c
                 </span>
               ))}
             </div>
-            <div className="flex" style={{ gap: GAP }} role="img" aria-label={`${t(copy.sections.did)} ${year}`}>
+            <div className="flex" style={{ gap: GAP }} role="img" aria-label={`${t(copy.graphLabel)} ${year}`}>
               {weeks.map((w, wi) => (
                 <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
                   {w.map((c, di) =>

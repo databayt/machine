@@ -1,21 +1,37 @@
-// docs/guide/wallet — the Wallet folder (route /mathematics): its five sections, one page each, in the order of mathematics/config.ts SECTIONS.
-// Weights and rules are the ones mathematics/config.ts holds; the pool is set by the company and shown as unset until it is.
-import type { Page } from "../config.ts"
-import { B, C, S, T } from "../stations/helpers.ts"
+// docs/guide/wallet/work — the Work folder: how every work is recorded, then the three pages that read the record. The weights are the ones
+// mathematics/config.ts holds. `live` names a widget the Wallet screen draws there (mathematics/); Docs leaves it out.
+import type { Page } from "../../config.ts"
+import { B, C, S, T } from "../../stations/helpers.ts"
 
-const WALLET_PAGE: Page = {
-  id: "wallet",
-  title: T("Wallet", "المحفظة"),
-  lead: T("Money and credit in the open: what you did, how it is scored, what you are owed, and a ledger anyone can check.", "المال والتقدير في العلن: ما فعلته، وكيف يُحتسب، وما تستحقه، وسجلّ يستطيع أي شخص أن يتحقق منه."),
+const WORK_PAGE: Page = {
+  id: "wallet-work",
+  parent: "wallet",
+  title: T("Work", "العمل"),
+  heading: T("Every work has an issue", "لكل عمل قضية"),
+  lead: T(
+    "Technical or not, each piece of work is a GitHub issue. A call, a sale, a design and a fix are recorded the same way, so the points each person deserves can be read, not guessed.",
+    "تقنياً كان أم لا، كل عمل قضية على GitHub. المكالمة والبيعة والتصميم والإصلاح تُسجَّل بالطريقة نفسها، فتُقرأ النقاط التي يستحقها كل شخص ولا تُخمَّن.",
+  ),
   blocks: [
     {
-      head: T("Inside Wallet", "داخل المحفظة"),
+      head: T("Inside Work", "داخل العمل"),
       cards: [
         C("wallet-did", "Activity", "Your GitHub year, drawn as a grid.", "سنتك على GitHub مرسومة كشبكة."),
         C("wallet-scored", "Gauge", "The formula and its weights.", "المعادلة وأوزانها."),
-        C("wallet-owed", "HandCoins", "Your share of the money.", "حصتك من المال."),
         C("wallet-ledger", "Link", "Every closed task, chained and checkable.", "كل مهمة مغلقة، مسلسلة وقابلة للفحص."),
-        C("wallet-fair", "Scale", "Who decides, disputes and what is visible.", "من يقرّر والخلافات وما هو مرئي."),
+      ],
+    },
+    {
+      head: T("What is recorded", "ما الذي يُسجَّل"),
+      flow: [
+        S("start", "Someone has work to do", "عند أحدهم عمل"),
+        S("step", "It becomes an issue with its points, before the work starts", "يصير قضية تحمل نقاطها قبل أن يبدأ العمل"),
+        S("ask", "Is it technical?", "هل هو تقني؟", undefined, undefined, [
+          B("yes", "نعم", [S("step", "The proof is a commit, a link or a screenshot", "الدليل إيداع أو رابط أو لقطة شاشة")]),
+          B("no", "لا", [S("step", "The proof is a note, a file, a signed paper or a reply", "الدليل ملاحظة أو ملف أو ورقة موقّعة أو ردّ")]),
+        ]),
+        S("step", "The work is accepted and the issue closes", "يُقبل العمل وتُغلق القضية"),
+        S("end", "The points are written in the ledger", "تُكتب النقاط في السجلّ"),
       ],
     },
   ],
@@ -23,14 +39,14 @@ const WALLET_PAGE: Page = {
 
 const DID_PAGE: Page = {
   id: "wallet-did",
-  parent: "wallet",
-  title: T("Work", "العمل"),
+  parent: "wallet-work",
+  title: T("Activity", "النشاط"),
   lead: T("Your GitHub contributions, drawn as a year.", "مساهماتك على GitHub مرسومة كسنة."),
   blocks: [
     {
       head: T("From GitHub to your grid", "من GitHub إلى شبكتك"),
       flow: [
-        S("start", "You open What you did", "تفتح «ما فعلته»"),
+        S("start", "You open Activity", "تفتح «النشاط»"),
         S("ask", "Is GitHub ready on this computer?", "هل GitHub جاهز على هذا الحاسوب؟", undefined, undefined, [
           B("yes", "نعم", [
             S("step", "Your year is drawn as a grid, from Less to More", "تُرسم سنتك كشبكة، من «أقل» إلى «أكثر»"),
@@ -42,6 +58,7 @@ const DID_PAGE: Page = {
         ]),
       ],
     },
+    { head: T("Your year", "سنتك"), live: "graph" },
     {
       head: T("How it is counted", "كيف يُعدّ"),
       items: [
@@ -59,7 +76,7 @@ const DID_PAGE: Page = {
 
 const SCORED_PAGE: Page = {
   id: "wallet-scored",
-  parent: "wallet",
+  parent: "wallet-work",
   title: T("Scoring", "الاحتساب"),
   lead: T("One formula, with its weights written out for everyone to read.", "معادلة واحدة، وأوزانها مكتوبة ليقرأها الجميع."),
   blocks: [
@@ -73,6 +90,7 @@ const SCORED_PAGE: Page = {
         S("end", "The page shows the formula, then Your score as a number", "تعرض الصفحة المعادلة ثم «درجتك» رقماً"),
       ],
     },
+    { head: T("Your score now", "درجتك الآن"), live: "score" },
     {
       head: T("The weights", "الأوزان"),
       items: [
@@ -86,43 +104,8 @@ const SCORED_PAGE: Page = {
     {
       head: T("Good to know", "للعلم"),
       items: [
+        T("Only ledger points become KunCoin and share money. The activity part shows how busy a year was.", "نقاط السجلّ وحدها تصير كن كوين وتُقسم بها الأموال. أما جزء النشاط فيبيّن كم كانت السنة حافلة."),
         T("The weights are one list in the app's config. Anyone can read them, and changing them is a public change.", "الأوزان قائمة واحدة في إعدادات التطبيق. يقرؤها الجميع، وتغييرها تغيير علني."),
-      ],
-    },
-  ],
-}
-
-const OWED_PAGE: Page = {
-  id: "wallet-owed",
-  parent: "wallet",
-  title: T("Share", "الحصة"),
-    heading: T("What you are owed", "ما تستحقه"),
-  lead: T("Your share is your points over everyone's points, times the pool.", "حصتك هي نقاطك على نقاط الجميع، مضروبة في المال."),
-  blocks: [
-    {
-      head: T("From points to money", "من النقاط إلى المال"),
-      flow: [
-        S("start", "Points are read for this sprint (if one runs), this month and all time", "تُقرأ النقاط لهذه الدورة (إن وُجدت دورة جارية) ولهذا الشهر وللإجمالي"),
-        S("step", "Your share is your points over everyone's points", "حصتك هي نقاطك على نقاط الجميع"),
-        S("ask", "Has the company set the pool for that row?", "هل حدّدت الشركة المال لهذا الصف؟", undefined, undefined, [
-          B("no", "لا", [S("end", "The row shows your share and “pool set by the company”", "يعرض الصف حصتك و«المال تحدّده الشركة»")]),
-          B("yes", "نعم", [S("end", "The row also shows what you are owed: your share times the pool", "يعرض الصف أيضاً ما تستحقه: حصتك مضروبة في المال")]),
-        ]),
-      ],
-    },
-    {
-      head: T("What you see", "ما تراه"),
-      items: [
-        T("Each row shows Your share and the Pool.", "يعرض كل صف «حصتك» و«المال»."),
-        T("Below it, a table of everyone's points, by Name.", "وتحته جدول بنقاط الجميع، مرتبة بحسب «الاسم»."),
-      ],
-    },
-    {
-      head: T("Good to know", "للعلم"),
-      items: [
-        T("No one is shown an invented amount: until the company sets the pool, there is only a share.", "لا يُعرض لأحد مبلغ مختلق: وإلى أن تحدّد الشركة المال لا تظهر إلا الحصة."),
-        T("A point is a share of the money, never a fixed price.", "النقطة حصة من المال، وليست سعراً ثابتاً."),
-        T("The same points table opens on its own at the Points view.", "ويُفتح جدول النقاط نفسه وحده في عرض «النقاط»."),
       ],
     },
   ],
@@ -130,7 +113,7 @@ const OWED_PAGE: Page = {
 
 const LEDGER_PAGE: Page = {
   id: "wallet-ledger",
-  parent: "wallet",
+  parent: "wallet-work",
   title: T("Ledger", "السجل"),
   lead: T("Every closed task is a line, chained so that no line can be changed quietly.", "كل مهمة مغلقة سطر، مسلسل بحيث لا يمكن تغيير سطر بصمت."),
   blocks: [
@@ -147,6 +130,7 @@ const LEDGER_PAGE: Page = {
         ]),
       ],
     },
+    { head: T("Check it yourself", "تحقّق بنفسك"), live: "verify" },
     {
       head: T("Reading the ledger", "قراءة السجلّ"),
       items: [
@@ -171,37 +155,4 @@ const LEDGER_PAGE: Page = {
   ],
 }
 
-const FAIR_PAGE: Page = {
-  id: "wallet-fair",
-  parent: "wallet",
-  title: T("Fairness", "العدالة"),
-  lead: T("Four rules that keep the money fair and the rules in the open.", "أربع قواعد تبقي المال عادلاً والقواعد في العلن."),
-  blocks: [
-    {
-      head: T("The rules, step by step", "القواعد خطوة خطوة"),
-      flow: [
-        S("start", "A task is planned", "تُخطَّط مهمة"),
-        S("step", "The company sets the pool and the task's points first", "تحدّد الشركة المال ونقاط المهمة أولاً"),
-        S("step", "Points, weights, pool and ledger are open to every member", "النقاط والأوزان والمال والسجلّ مفتوحة لكل عضو"),
-        S("step", "A rule changes only in the open, for later work only", "لا تتغيّر قاعدة إلا علناً، ولعمل لاحق فقط"),
-        S("ask", "Do you disagree with a result?", "هل تختلف مع نتيجة؟", undefined, undefined, [
-          B("no", "لا", [S("end", "Nothing more to do", "لا شيء آخر تفعله")]),
-          B("yes", "نعم", [
-            S("step", "Open an issue on the task", "افتح قضية على المهمة"),
-            S("step", "The reply is on GitHub, in writing, with the reason", "الردّ على GitHub مكتوباً مع السبب"),
-            S("end", "A fix is a new ledger line, never an edit to an old one", "التصحيح سطر جديد في السجلّ، لا تعديل لسطر قديم"),
-          ]),
-        ]),
-      ],
-    },
-    {
-      head: T("Good to know", "للعلم"),
-      items: [
-        T("The company sets the rate of a task before the work starts. A person cannot raise their own rate.", "تحدّد الشركة نقاط المهمة قبل بدء العمل. لا يرفع أحد نقاطه بنفسه."),
-        T("What you can see about someone else is what they can see about you.", "ما تراه عن غيرك يراه غيرك عنك."),
-      ],
-    },
-  ],
-}
-
-export const WALLET: Page[] = [WALLET_PAGE, DID_PAGE, SCORED_PAGE, OWED_PAGE, LEDGER_PAGE, FAIR_PAGE]
+export const WORK: Page[] = [WORK_PAGE, DID_PAGE, SCORED_PAGE, LEDGER_PAGE]

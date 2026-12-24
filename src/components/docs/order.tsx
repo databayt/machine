@@ -1,15 +1,11 @@
 "use client"
 
-// docs/order — the body of the "Orderchain" page: its seven stations, drawn in HTML so the Arabic page runs right to left by itself.
+// docs/order — a chain of cards and its way back (the Orderchain page's seven stations, and any block's `chain`), drawn in HTML
+// so the Arabic page runs right to left by itself.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { STATIONS } from "./order-pure"
-
-const feedback = {
-  name: { en: "Feedback", ar: "التغذية الراجعة" },
-  note: { en: "The ledger teaches the gate new words and the routes it got wrong.", ar: "يعلّم السجل البوابة كلمات جديدة والمسارات التي أخطأت فيها." },
-}
+import type { ChainData } from "./config"
 
 /** A thin grey line with a small head at the end side: the same arrow as the flowcharts. */
 function Arrow() {
@@ -21,15 +17,18 @@ function Arrow() {
   )
 }
 
-/** The seven stations as clickable cards in a row, and the feedback that runs from the ledger back to the gate. */
-export default function Chain({ lang, onStation, foot }: { lang: Locale; onStation: (id: string) => void; foot: React.ReactNode }) {
+/** The stations as clickable cards in a row, and the feedback that runs from one of them back to an earlier one. */
+export default function Chain({ data, lang, onPick, foot }: { data: ChainData; lang: Locale; onPick: (id: string) => void; foot?: React.ReactNode }) {
   const t = tr(lang === "ar")
-  // Seven cards of 17rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
+  const { stations, feedback } = data
+  // Cards of 17rem and arrows of 2rem: the loop runs from the middle of card `from` back to the middle of card `to`.
   const mid = (k: number) => 8.5 + 19 * k
+  const start = mid(Math.min(feedback.from, feedback.to))
+  const end = mid(Math.max(feedback.from, feedback.to))
   return (
     <div className="relative flex flex-col self-stretch">
       <div className="flex items-stretch">
-        {STATIONS.map((s, i) => {
+        {stations.map((s, i) => {
           const face = (
             <>
               <span className="block font-docs-head text-2xl font-semibold tracking-[-0.01em]">{t(s.name)}</span>
@@ -44,29 +43,29 @@ export default function Chain({ lang, onStation, foot }: { lang: Locale; onStati
           return (
             <div key={s.id} className="flex items-stretch">
               {i > 0 && <Arrow />}
-              <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex min-h-80 w-[17rem] shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-6 text-start text-[15px] leading-snug">
+              <button type="button" onClick={() => onPick(s.page)} className="flex min-h-80 w-[17rem] shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-6 text-start text-[15px] leading-snug">
                 {face}
               </button>
             </div>
           )
         })}
       </div>
-      {/* The way back: out of the ledger's foot, through the feedback card, up into the gate. */}
+      {/* The way back: out of one card's foot, through the feedback card, up into another. */}
       <div className="relative" style={{ height: 168 }}>
         <div
           aria-hidden
           className="absolute rounded-b-2xl border-2 border-t-0 border-dashed border-foreground/50"
-          style={{ top: 0, height: 116, insetInlineStart: `${mid(1)}rem`, width: `${mid(6) - mid(1)}rem` }}
+          style={{ top: 0, height: 116, insetInlineStart: `${start}rem`, width: `${end - start}rem` }}
         />
-        <span aria-hidden className="absolute size-0 border-x-[7px] border-b-[10px] border-x-transparent border-b-foreground/70" style={{ top: 2, insetInlineStart: `calc(${mid(1)}rem - 6px)` }} />
+        <span aria-hidden className="absolute size-0 border-x-[7px] border-b-[10px] border-x-transparent border-b-foreground/70" style={{ top: 2, insetInlineStart: `calc(${mid(feedback.to)}rem - 6px)` }} />
         {/* Midway, on the page's own colour so the line stops at its edges. */}
-        <div className="absolute flex flex-col justify-center gap-1 rounded-2xl border border-foreground/40 bg-muted px-6 text-[15px] leading-snug" style={{ top: 64, height: 100, insetInlineStart: `${(mid(1) + mid(6)) / 2 - 11}rem`, width: "22rem" }}>
+        <div className="absolute flex flex-col justify-center gap-1 rounded-2xl border border-foreground/40 bg-muted px-6 text-[15px] leading-snug" style={{ top: 64, height: 100, insetInlineStart: `${(start + end) / 2 - 11}rem`, width: "22rem" }}>
           <span className="font-docs-head text-xl font-semibold tracking-[-0.01em]">{t(feedback.name)}</span>
           <span className="text-muted-foreground">{t(feedback.note)}</span>
         </div>
       </div>
-      {/* The way on: at the foot of the page, flush with the ledger card's end. */}
-      <nav className="absolute end-0 bottom-0 flex flex-col items-end gap-2 text-sm">{foot}</nav>
+      {/* The way on: at the foot of the page, flush with the last card's end. */}
+      {foot && <nav className="absolute end-0 bottom-0 flex flex-col items-end gap-2 text-sm">{foot}</nav>}
     </div>
   )
 }
