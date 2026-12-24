@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tauri::{Runtime, ipc::Invoke};
 
 use super::{
-    drive,
+    drive, queue,
     runner::{self, QUICK},
     types::{LoopError, Now, Want},
     validation::{decide_args, run_id, want_args},
@@ -54,10 +54,10 @@ async fn orderchain_stop() {
     drive::stop();
 }
 
-/// `orderchain_now` — what is being worked on. Memory only, so the screen may ask often.
+/// `orderchain_now` — what is being worked on. Memory and one small folder, so the screen may ask often.
 #[tauri::command]
 async fn orderchain_now() -> Now {
-    drive::now()
+    Now { waiting: queue::waiting(), ..drive::now() }
 }
 
 /// `orderchain_decide` — the person's yes, or back with reasons; the work goes on by itself when more is to be done.

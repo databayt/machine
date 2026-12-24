@@ -17,6 +17,10 @@ doing: string | null,
  */
 done: number, total: number, turn: number, 
 /**
+ * Runs from another door that wait their turn.
+ */
+waiting: number, 
+/**
  * Why it stopped before a person was needed.
  */
 error: string | null, };
@@ -24,4 +28,8 @@ error: string | null, };
 /**
  * What the selects say. The clone checks each word against its own lists.
  */
-export type Want = { line: string, issue: string | null, band: string | null, hero: string | null, ask: string | null, };
+export type Want = { line: string, issue: string | null, band: string | null, hero: string | null, ask: string | null, 
+/**
+ * How much care is taken: the clone lists the levels.
+ */
+level: string | null, };

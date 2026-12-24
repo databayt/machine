@@ -7,7 +7,7 @@ export type Line = Item & { uses: string[]; asks: { title: L; options: Item[] } 
 export type Step = Item & { by: string; part: string; model: string | null; effort: string | null }
 export type Part = Item & { who: L | null; status: string; note: L | null; why: L | null; fails: L | null }
 export type Missing = { line: string | null; title: L | null; text: L }
-export type Menu = { lines: Line[]; issues: Item[]; bands: Item[]; heroes: Item[]; steps: Step[]; missing: Missing[]; parts: Part[] }
+export type Menu = { lines: Line[]; issues: Item[]; bands: Item[]; heroes: Item[]; levels: Item[]; steps: Step[]; missing: Missing[]; parts: Part[] }
 
 export type Fault = L & { quote: string | null }
 export type Block =
@@ -17,7 +17,9 @@ export type Block =
 export type Try = { step: string; n: number; at: string; ok: boolean; faults: Fault[]; model: string | null; effort: string | null; broke: string | null }
 export type Row = { id: string; line: string; state: string; made: string; issue: string | null; band: string | null; hero: string | null; ask: string | null; step: L }
 export type Person = { ask: L; reasons: Item[]; pages: number }
-export type Run = Row & { at: Step | null; steps: Step[]; blocks: Block[]; faults: Fault[]; misses: number; most: number; tries: Try[]; notes: { title: L; note: L }[]; person: Person | null }
+export type Run = Row & { at: Step | null; steps: Step[]; blocks: Block[]; faults: Fault[]; misses: number; most: number; tries: Try[]; notes: { title: L; note: L }[]; person: Person | null; level: string | null; given: Given }
+/** What the model was given beside the formula: the request in words, the series, the notes with what to do with each, and lessons. */
+export type Given = { asked: string | null; series: L | null; notes: { title: L; use: L }[]; lessons: number }
 
 export type Tool = { id: string; name: string; kind: string; does: L | null; state: string; why: L | null; model: string | null }
 export type Account = { target: string; ready: boolean; reason: string | null; until: string | null }
@@ -64,6 +66,7 @@ export function parseMenu(raw: unknown): Menu {
     issues: each(m.issues, item),
     bands: each(m.bands, item),
     heroes: each(m.heroes, item),
+    levels: each(m.levels, item),
     steps: each(m.steps, step),
     missing: each(m.missing, (o) => {
       const text = pair(o.text)
@@ -105,6 +108,7 @@ export function parseRun(raw: unknown): Run | null {
   const base = row(r)
   if (!base) return null
   const p = obj(r.person)
+  const g = obj(r.given)
   const ask = pair(p.ask)
   return {
     ...base,
@@ -119,6 +123,16 @@ export function parseRun(raw: unknown): Run | null {
       const [title, note] = [pair(o.title), pair(o.note)]
       return title && note && { title, note }
     }),
+    level: str(r.level),
+    given: {
+      asked: str(g.asked),
+      series: pair(g.series),
+      lessons: num(g.lessons),
+      notes: each(g.notes, (o) => {
+        const [title, use] = [pair(o.title), pair(o.use)]
+        return title && use && { title, use }
+      }),
+    },
     person: base.state === "person" && ask ? { ask, reasons: each(p.reasons, item), pages: num(p.pages) } : null,
   }
 }
@@ -134,24 +148,25 @@ export function parseTools(raw: unknown): Tools {
 }
 
 // ---- the choice ----
-export type Choice = { line: string; issue: string | null; band: string | null; hero: string | null; ask: string | null }
+export type Choice = { line: string; issue: string | null; band: string | null; hero: string | null; ask: string | null; level: string | null }
 /** Before the clone has answered, nothing is known but that it has a first line. */
-export const FIRST: Choice = { line: "story", issue: null, band: null, hero: null, ask: null }
+export const FIRST: Choice = { line: "story", issue: null, band: null, hero: null, ask: null, level: null }
 
+const USUAL = "standard"
 /** What was kept from last time. A thing that is not on the lists falls back to the first of each. */
 export function choiceIn(kept: unknown, m: Menu): Choice {
   const k = obj(kept)
   const pick = (v: unknown, from: Item[]) => (from.some((x) => x.id === v) ? (v as string) : (from[0]?.id ?? null))
   const line = pick(k.line, m.lines) ?? FIRST.line
   const options = m.lines.find((l) => l.id === line)?.asks?.options ?? []
-  return { line, issue: pick(k.issue, m.issues), band: pick(k.band, m.bands), hero: pick(k.hero, m.heroes), ask: options.length ? pick(k.ask, options) : null }
+  return { line, issue: pick(k.issue, m.issues), band: pick(k.band, m.bands), hero: pick(k.hero, m.heroes), ask: options.length ? pick(k.ask, options) : null, level: pick(k.level, m.levels.some((x) => x.id === USUAL) && !m.levels.some((x) => x.id === k.level) ? m.levels.filter((x) => x.id === USUAL) : m.levels) }
 }
 
 /** Only what the line uses is sent: an age means nothing to a layout. */
 export function wantOf(c: Choice, m: Menu): Choice {
   const line = m.lines.find((l) => l.id === c.line)
   const use = (k: "issue" | "band" | "hero") => (line?.uses.includes(k) ? c[k] : null)
-  return { line: c.line, issue: use("issue"), band: use("band"), hero: use("hero"), ask: line?.asks ? c.ask : null }
+  return { line: c.line, issue: use("issue"), band: use("band"), hero: use("hero"), ask: line?.asks ? c.ask : null, level: c.level }
 }
 
 /** The newest run that was made with this very choice. */

@@ -10,6 +10,8 @@ fn want(line: &str, issue: &str) -> Want {
 #[test]
 fn only_plain_words_reach_the_command_line() {
     assert_eq!(want_args("start", &want("copy", "night")).unwrap(), ["start", "--line", "copy", "--issue", "night"]);
+    let care = Want { level: Some("high".to_owned()), ..want("copy", "night") };
+    assert_eq!(want_args("start", &care).unwrap()[5..], ["--level", "high"]);
     // A choice that was not made is left out.
     assert_eq!(want_args("lines", &want("copy", "")).unwrap(), ["lines", "--line", "copy"]);
     for bad in ["--yes", "a b", "../x", "A", "$(x)", "aaaaaaaaaaaaaaaaaaaaaaaaaaaa"] {

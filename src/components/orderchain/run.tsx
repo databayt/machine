@@ -120,6 +120,7 @@ function Status({ run, now, isAr, t }: { run: Run; now: Now | null; isAr: boolea
 }
 
 export function RunView({ run, now, isAr, t, busy, onAnswer, onAgain, onError }: { run: Run; now: Now | null; isAr: boolean; t: T; busy: boolean; onAnswer: Answer; onAgain: () => void; onError: (e: string) => void }) {
+  const given = run.given
   return (
     <div className="flex flex-col gap-4">
       <Status run={run} now={now} isAr={isAr} t={t} />
@@ -135,6 +136,22 @@ export function RunView({ run, now, isAr, t, busy, onAnswer, onAgain, onError }:
       {/* A new round of the same run asks afresh. */}
       <Decide key={`${run.id}:${run.tries.length}:${run.at?.id}`} run={run} isAr={isAr} t={t} busy={busy} onAnswer={onAnswer} />
       <div className="flex flex-col">
+        {given.asked || given.series || given.notes.length || given.lessons ? (
+          <Fold label={t(copy.given)}>
+            {[[copy.asked, given.asked], [copy.series, given.series ? t(given.series) : null], [copy.lessons, given.lessons ? new Intl.NumberFormat(isAr ? "ar-EG" : "en").format(given.lessons) : null]].map(([label, words]) =>
+              words ? (
+                <p key={(label as typeof copy.asked).en} className="text-muted-foreground py-1 text-xs leading-relaxed whitespace-pre-line">
+                  <span className="text-foreground">{t(label as typeof copy.asked)}</span> <span dir="auto">{words as string}</span>
+                </p>
+              ) : null,
+            )}
+            {given.notes.map((n, i) => (
+              <p key={i} className="text-muted-foreground py-1 text-xs leading-relaxed">
+                <span className="text-foreground" dir="auto">{t(n.title)}</span> {t(n.use)}
+              </p>
+            ))}
+          </Fold>
+        ) : null}
         {run.notes.length ? (
           <Fold label={t(copy.notes)}>
             {run.notes.map((n, i) => (

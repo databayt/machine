@@ -18,7 +18,7 @@ pub(super) fn run_id(s: &str) -> Result<&str, LoopError> {
 /// `<verb> --line … --issue …`, without the choices that were not made.
 pub(super) fn want_args(verb: &str, w: &Want) -> Result<Vec<String>, LoopError> {
     let mut a = vec![verb.to_owned()];
-    let all = [("--line", Some(&w.line)), ("--issue", w.issue.as_ref()), ("--band", w.band.as_ref()), ("--hero", w.hero.as_ref()), ("--ask", w.ask.as_ref())];
+    let all = [("--line", Some(&w.line)), ("--issue", w.issue.as_ref()), ("--band", w.band.as_ref()), ("--hero", w.hero.as_ref()), ("--ask", w.ask.as_ref()), ("--level", w.level.as_ref())];
     for (flag, value) in all {
         let Some(v) = value.filter(|v| !v.is_empty()) else { continue };
         if !word(v) {

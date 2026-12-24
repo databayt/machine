@@ -13,22 +13,23 @@ const MENU = parseMenu({
   issues: [{ id: "one", title: L("One") }, { id: "two", title: L("Two") }],
   bands: [{ id: "low", title: L("Low") }],
   heroes: [{ id: "h", title: L("H") }],
+  levels: [{ id: "draft", title: L("Draft") }, { id: "standard", title: L("Standard") }],
   missing: [{ line: "a", title: L("A"), text: L("Needs A") }, { text: L("Needs a thing") }],
   parts: [{ id: "ai", title: L("AI"), who: "somebody", status: "works" }],
 })
 
 test("a choice falls back to the lists, and only what the output uses is sent", () => {
-  assert.deepEqual(choiceIn(null, MENU), { line: "a", issue: "one", band: "low", hero: "h", ask: null })
-  const c = choiceIn({ line: "b", issue: "two", ask: "gone", hero: 7 }, MENU)
-  assert.deepEqual(c, { line: "b", issue: "two", band: "low", hero: "h", ask: "x" })
-  assert.deepEqual(wantOf(c, MENU), { line: "b", issue: null, band: null, hero: null, ask: "x" })
-  assert.deepEqual(wantOf({ ...c, line: "a" }, MENU), { line: "a", issue: "two", band: "low", hero: null, ask: null })
+  assert.deepEqual(choiceIn(null, MENU), { line: "a", issue: "one", band: "low", hero: "h", ask: null, level: "standard" })
+  const c = choiceIn({ line: "b", issue: "two", ask: "gone", hero: 7, level: "draft" }, MENU)
+  assert.deepEqual(c, { line: "b", issue: "two", band: "low", hero: "h", ask: "x", level: "draft" })
+  assert.deepEqual(wantOf(c, MENU), { line: "b", issue: null, band: null, hero: null, ask: "x", level: "draft" })
+  assert.deepEqual(wantOf({ ...c, line: "a" }, MENU), { line: "a", issue: "two", band: "low", hero: null, ask: null, level: "draft" })
 })
 
 test("the menu keeps what it can read", () => {
   assert.equal(MENU.missing[1].line, null)
   assert.deepEqual(MENU.parts[0].who, { en: "somebody", ar: "somebody" })
-  assert.deepEqual(parseMenu("noise"), { lines: [], issues: [], bands: [], heroes: [], steps: [], missing: [], parts: [] })
+  assert.deepEqual(parseMenu("noise"), { lines: [], issues: [], bands: [], heroes: [], levels: [], steps: [], missing: [], parts: [] })
 })
 
 const RUN = {
@@ -36,6 +37,7 @@ const RUN = {
   at: { id: "yes", title: L("Look"), by: "person", part: "feedback" },
   blocks: [{ kind: "text", ar: "نص" }, { kind: "hologram", file: "x" }, { kind: "image", file: "/r/a.png" }, { kind: "image" }],
   faults: [{ ...L("Bad"), quote: "word" }], tries: [{ step: "w", ok: false, broke: "limit" }],
+  level: "high", given: { asked: "For a nursery", series: L("S"), notes: [{ title: L("N"), use: L("Do this") }, { title: L("No use") }], lessons: 2 },
   person: { ask: L("Yes?"), reasons: [{ id: "calm", title: L("Calm") }], pages: 3 },
 }
 test("a run is read, and an unknown kind of block is passed over", () => {
@@ -43,6 +45,9 @@ test("a run is read, and an unknown kind of block is passed over", () => {
   assert.deepEqual(r.blocks.map((b) => b.kind), ["text", "image"])
   assert.equal(r.faults[0].quote, "word")
   assert.equal(r.person?.pages, 3)
+  assert.deepEqual([r.level, r.given.asked, r.given.notes.length, r.given.lessons], ["high", "For a nursery", 1, 2])
+  // A clone from before this printed no such thing.
+  assert.deepEqual(parseRun({ ...RUN, given: undefined })!.given, { asked: null, series: null, notes: [], lessons: 0 })
   // The question is asked only while the run waits for a person.
   assert.equal(parseRun({ ...RUN, state: "done" })?.person, null)
   // A start that needs something first answers no run.
@@ -52,8 +57,8 @@ test("a run is read, and an unknown kind of block is passed over", () => {
 test("the run shown is the newest with this very choice", () => {
   const rows = parseRows({ runs: [{ ...RUN, id: "3", issue: "two" }, { ...RUN, id: "2" }, RUN, { line: "a" }] })
   assert.equal(rows.length, 3)
-  assert.equal(runFor(rows, { line: "a", issue: "one", band: "low", hero: null, ask: null })?.id, "2")
-  assert.equal(runFor(rows, { line: "b", issue: null, band: null, hero: null, ask: "x" }), undefined)
+  assert.equal(runFor(rows, { line: "a", issue: "one", band: "low", hero: null, ask: null, level: "draft" })?.id, "2")
+  assert.equal(runFor(rows, { line: "b", issue: null, band: null, hero: null, ask: "x", level: null }), undefined)
 })
 
 test("an error is a code with words, or a sentence", () => {

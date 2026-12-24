@@ -3,7 +3,7 @@
 // orderchain — the Loop tab of a department that a repository brings: choose an output, run it, watch the part at work, read the
 // draft and say yes or no. The rules and the words come from the clone; the worker is in Rust and goes on when this is closed.
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowUp, BabyIcon, ListIcon, MilestoneIcon, SquareIcon, TargetIcon, WorkflowIcon } from "lucide-react"
+import { ArrowUp, BabyIcon, GemIcon, ListIcon, MilestoneIcon, SquareIcon, TargetIcon, WorkflowIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
@@ -24,6 +24,8 @@ import type { Now } from "./types"
 const KEPT = "kun.orderchain"
 /** While something is worked on, the worker is asked this often; the answer comes from memory. */
 const WATCH_MS = 1_500
+/** While it rests: a run can begin by another door. */
+const REST_MS = 5_000
 
 function kept(): unknown {
   try {
@@ -77,14 +79,14 @@ export function LoopPanel({ lang }: { lang: Locale }): React.JSX.Element {
       if (n) turn.current = n.turn
       setNow(n)
       const working = n?.doing && n.run ? await loadRun(n.run).catch(() => null) : null
-      await read(working ? { line: working.line, issue: working.issue, band: working.band, hero: working.hero, ask: working.ask } : null, working?.id)
+      await read(working ? { line: working.line, issue: working.issue, band: working.band, hero: working.hero, ask: working.ask, level: working.level } : null, working?.id)
     })()
   }, [read])
 
   const working = Boolean(now?.doing)
   const shownId = run?.id
   useEffect(() => {
-    if (!working) return
+    if (!inApp()) return
     let live = true
     const timer = setInterval(() => {
       void loadNow().then(async (n) => {
@@ -98,7 +100,7 @@ export function LoopPanel({ lang }: { lang: Locale }): React.JSX.Element {
           if (live && r) setRun(r)
         }
       }, () => {})
-    }, WATCH_MS)
+    }, working ? WATCH_MS : REST_MS)
     return () => {
       live = false
       clearInterval(timer)
@@ -155,6 +157,7 @@ export function LoopPanel({ lang }: { lang: Locale }): React.JSX.Element {
         {line?.uses.includes("band") ? <Pick isAr={isAr} label={t(copy.age)} icon={MilestoneIcon} items={menu.bands} value={choice.band} onPick={(v) => pick({ band: v })} t={t} /> : null}
         {line?.uses.includes("hero") ? <Pick isAr={isAr} label={t(copy.hero)} icon={BabyIcon} items={menu.heroes} value={choice.hero} onPick={(v) => pick({ hero: v })} t={t} /> : null}
         {line?.asks ? <Pick isAr={isAr} label={t(line.asks.title)} icon={ListIcon} items={line.asks.options} value={choice.ask} onPick={(v) => pick({ ask: v })} t={t} /> : null}
+        {menu.levels.length ? <Pick isAr={isAr} label={t(copy.level)} icon={GemIcon} items={menu.levels} value={choice.level} onPick={(v) => pick({ level: v })} t={t} /> : null}
         <span className="ms-auto flex items-center gap-2">
           {halted ? (
             <Pill disabled={busy} onClick={() => act(() => goOn(halted.id))}>
@@ -183,10 +186,11 @@ export function LoopPanel({ lang }: { lang: Locale }): React.JSX.Element {
           ) : null}
         </div>
       ))}
+      {now?.waiting ? <Muted className="text-xs">{t(copy.queued)} {new Intl.NumberFormat(isAr ? "ar-EG" : "en").format(now.waiting)}</Muted> : null}
       {why ? <TroubleLine error={why} isAr={isAr} t={t} /> : null}
       <LoopDrawing parts={menu.parts} lit={lit} moving={mine !== null} isAr={isAr} t={t} />
       {run ? <RunView run={run} now={mine} isAr={isAr} t={t} busy={busy || working} onAnswer={(yes, reasons, pages) => act(() => decide(run.id, yes, reasons, pages))} onAgain={() => act(() => again(run.id))} onError={setError} /> : null}
-      <Earlier rows={rows.filter((r) => r.id !== run?.id)} menu={menu} isAr={isAr} t={t} onOpen={(r) => void read({ line: r.line, issue: r.issue ?? choice.issue, band: r.band ?? choice.band, hero: r.hero ?? choice.hero, ask: r.ask }, r.id)} />
+      <Earlier rows={rows.filter((r) => r.id !== run?.id)} menu={menu} isAr={isAr} t={t} onOpen={(r) => void read({ line: r.line, issue: r.issue ?? choice.issue, band: r.band ?? choice.band, hero: r.hero ?? choice.hero, ask: r.ask, level: choice.level }, r.id)} />
     </div>
   )
 }

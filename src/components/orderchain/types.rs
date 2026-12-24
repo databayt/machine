@@ -38,6 +38,8 @@ pub struct Want {
     pub band: Option<String>,
     pub hero: Option<String>,
     pub ask: Option<String>,
+    /// How much care is taken: the clone lists the levels.
+    pub level: Option<String>,
 }
 
 /// What the worker is doing. `turn` goes up each time the run on disk changed, so the screen knows when to read it again.
@@ -52,6 +54,8 @@ pub struct Now {
     pub done: u32,
     pub total: u32,
     pub turn: u32,
+    /// Runs from another door that wait their turn.
+    pub waiting: u32,
     /// Why it stopped before a person was needed.
     pub error: Option<String>,
 }
