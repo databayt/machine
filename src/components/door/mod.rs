@@ -20,6 +20,7 @@ pub mod bus;
 mod actions;
 mod asker;
 mod bus_hands;
+mod bus_pack;
 mod bus_parse;
 mod bus_picture;
 mod bus_registry;

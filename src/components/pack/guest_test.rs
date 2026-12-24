@@ -83,3 +83,17 @@ fn the_tools_are_linked_for_the_chosen_repo_and_removed_after() {
     assert!(dir.join(".claude/skills/mine/SKILL.md").is_file(), "a person's own skill stays");
     assert!(clone.join(".agents/skills/weave/SKILL.md").is_file(), "the clone is untouched");
 }
+
+#[test]
+fn a_repos_department_brings_its_own_settings_menu() {
+    let root = tempfile::tempdir().unwrap();
+    let clone = clone_in(root.path());
+    assert!(gear_in(&clone, "studio").is_none(), "no file, no menu");
+    let file = clone.join("departments/studio/gear.json");
+    write(&file, r#"{"tabs": []}"#);
+    assert!(gear_in(&clone, "studio").is_none(), "a menu with no tabs is none");
+    write(&file, r#"{"tabs": [{"id": "a", "label": {"ar": "أ", "en": "A"}, "source": "repo-loop"}]}"#);
+    assert_eq!(gear_in(&clone, "studio").unwrap()["tabs"][0]["source"], "repo-loop");
+    // The company's departments are never asked here.
+    assert!(gear("tech").is_none());
+}

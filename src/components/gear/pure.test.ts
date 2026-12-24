@@ -319,5 +319,6 @@ test("the three new Sales tabs are sources the gear can draw", () => {
 })
 
 test("the Mkan tabs are sources the gear draws", () => {
+  for (const s of ["repo-loop", "repo-tools"]) assert.ok(GEAR_SOURCES.includes(s), s)
   for (const s of ["mkan-homes", "mkan-posts", "mkan-jobs"]) assert.ok(GEAR_SOURCES.includes(s), s)
 })

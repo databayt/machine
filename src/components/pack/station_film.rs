@@ -129,6 +129,10 @@ pub(super) async fn settings_in(kun: &Path, home: &Path, dept: &str, repo: Optio
 /// A message when the arguments are bad, the department has no settings, a film was asked and the script cannot answer, or there is no
 /// live answer and no bundled copy.
 pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
+    // kun knows nothing of a department that a repo brings: its menu is in the repo.
+    if let Some(own) = super::guest::gear(dept) {
+        return own;
+    }
     match (kun_dir(), dirs::home_dir()) {
         (Ok(kun), Some(home)) => settings_in(&kun, &home, dept, repo, project, GEAR).await,
         (kun, home) => {

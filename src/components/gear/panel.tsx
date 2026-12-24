@@ -47,8 +47,13 @@ const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.Sales
 const SalesJobSlides = dynamic(() => import("../sales/jobs-slides").then((m) => m.SalesJobSlides))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
 const TextbookPanel = dynamic(() => import("../textbook/content").then((m) => m.TextbookPanel))
+const LoopPanel = dynamic(() => import("../orderchain/content").then((m) => m.LoopPanel))
+const ToolsPanel = dynamic(() => import("../orderchain/tools").then((m) => m.ToolsPanel))
 const IssuesTab = dynamic(() => import("../tasks/issues-view").then((m) => m.IssuesTab))
 export const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
+
+/** A Queue shows a post or a school with its film, Sending holds the switches and Loop a whole draft: they get more room than the other tabs. */
+const TALL = ["social-queue", "social-post", "sales-wave", "sales-out", "repo-loop"]
 
 const copy = {
   crmLabel: { en: "CRM record", ar: "سجل العميل" },
@@ -224,6 +229,8 @@ export function GearPanel({
     const homes = homesViewOfSource(x.source)
     if (homes) return <HomesPanel view={homes} lang={lang} />
     if (support) return <SupportPanel view={support} lang={lang} onFormula={startSupport} />
+    if (x.source === "repo-loop") return <LoopPanel lang={lang} />
+    if (x.source === "repo-tools") return <ToolsPanel lang={lang} />
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} sub={sel.sub} lang={lang} />
     if (x.source === "textbook-books" || x.source === "textbook-waiting") return <TextbookPanel view={x.source === "textbook-books" ? "books" : "waiting"} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
@@ -250,8 +257,7 @@ export function GearPanel({
           <TabRow tabs={row} tab={tab} onTab={onTab} onHover={(x) => socialViewOfSource(x.source) && warmSocial()} selects={selects} isAr={isAr} />
 
           {row.map((x) => (
-            // A Queue shows a post or a school with its film, and Sending holds the switches: they get more room than the other tabs.
-            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" || x.source === "sales-wave" || x.source === "sales-out" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
+            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source && TALL.includes(x.source) ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
               {/* A tab's code loads on its first open: only its own content waits, never the row. */}
               <Suspense fallback={null}>{body(x)}</Suspense>
               {partsOf(x.id, doc.tabs).map((p) => (

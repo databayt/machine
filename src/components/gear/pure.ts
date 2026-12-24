@@ -240,6 +240,9 @@ export const GEAR_SOURCES: readonly string[] = [
   "mkan-homes",
   "mkan-posts",
   "mkan-jobs",
+  // A department that a repository brings: its closed loop and its tools (orderchain, over the clone's own script).
+  "repo-loop",
+  "repo-tools",
   "team-jobs",
   "sales-jobs",
   "crm",

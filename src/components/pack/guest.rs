@@ -47,6 +47,21 @@ pub fn source_of(kun: &Path, dept: &str) -> PathBuf {
     repo_of_department(dept).and_then(clone_of).unwrap_or_else(|| kun.to_path_buf())
 }
 
+/// The settings menu a repo gives its own department (`departments/<dept>/gear.json`, the shape the station answers in).
+/// `None` for the company's departments; an error when the clone or the file is not here.
+#[must_use]
+pub fn gear(dept: &str) -> Option<Result<serde_json::Value, PackError>> {
+    let repo = repo_of_department(dept)?;
+    Some(clone_of(repo).and_then(|c| gear_in(&c, dept)).ok_or_else(|| PackError::Station(format!("no settings for {dept}"))))
+}
+
+/// [`gear`] in a given clone.
+#[must_use]
+pub fn gear_in(clone: &Path, dept: &str) -> Option<serde_json::Value> {
+    let text = fs::read_to_string(clone.join("departments").join(dept).join("gear.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text).ok().filter(super::gear::has_tabs)
+}
+
 /// What a run in a repo's department reads first, as paths inside the repo. `None` for the company's departments.
 #[must_use]
 pub fn read_first(dept: &str, sub: Option<&str>) -> Option<String> {
