@@ -96,5 +96,6 @@ fn a_repos_department_brings_its_own_settings_menu() {
     assert_eq!(gear_in(&clone, "studio").unwrap()["tabs"][0]["source"], "repo-loop");
     // The company's departments are never asked here.
     assert!(gear("tech", None).is_none());
-    assert!(gear("studio", Some("hogwarts")).unwrap().is_err(), "the menu belongs to its own repo");
+    let other = gear("studio", Some("hogwarts")).unwrap().unwrap_err();
+    assert_eq!(other.to_string(), "no settings", "the menu belongs to its own repo, and the gear stays quiet");
 }
