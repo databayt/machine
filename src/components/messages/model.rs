@@ -1,4 +1,4 @@
-//! The shapes mail shares with the page (ts-rs → `types.ts`), the two mailboxes, the host, and the
+//! The shapes mail shares with the page (ts-rs → `types.ts`), the mailboxes, the host, and the
 //! stable error codes. Nothing here ever holds a password or a message body in a log line.
 
 use std::fmt;
@@ -39,19 +39,20 @@ const MAX_PASSWORD_CHARS: usize = 256;
 #[derive(Debug)]
 pub struct Mailbox {
     pub address: &'static str,
-    /// `general` (hi@: general and support) or `sales`.
+    /// `general` (hi@: general and support), `sales`, or `sajiyah` (the product's own inbox, only for who connects it).
     pub role: &'static str,
 }
 
-pub const MAILBOXES: [Mailbox; 2] = [
+pub const MAILBOXES: [Mailbox; 3] = [
     Mailbox { address: "hi@databayt.org", role: "general" },
     Mailbox { address: "sales@databayt.org", role: "sales" },
+    Mailbox { address: "hi@sajiyah.com", role: "sajiyah" },
 ];
 
 /// The mailbox whose address is exactly `address`.
 ///
 /// # Errors
-/// `bad_address` when it is not one of the two.
+/// `bad_address` when it is not one of them.
 pub fn mailbox(address: &str) -> Result<&'static Mailbox, MailError> {
     MAILBOXES
         .iter()

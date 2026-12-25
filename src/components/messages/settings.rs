@@ -53,7 +53,11 @@ pub struct AccountSettings {
 /// The name a mailbox sends under until someone sets another.
 #[must_use]
 pub fn default_name(address: &str) -> &'static str {
-    if address.trim().eq_ignore_ascii_case("sales@databayt.org") { "Databayt Sales" } else { "Databayt" }
+    match key(address).as_str() {
+        "sales@databayt.org" => "Databayt Sales",
+        "hi@sajiyah.com" => "Sajiyah",
+        _ => "Databayt",
+    }
 }
 
 /// The signature of a mailbox nobody has set up yet, so mail from sales@ is signed the same on every computer.
@@ -109,7 +113,7 @@ pub fn store(path: &Path, address: &str, s: &MailSettings) -> Result<MailSetting
     Ok(resolved(path, m.address))
 }
 
-/// Both mailboxes with their settings.
+/// Every mailbox with their settings.
 #[must_use]
 pub fn all(path: &Path, connected: impl Fn(&str) -> bool) -> Vec<AccountSettings> {
     MAILBOXES

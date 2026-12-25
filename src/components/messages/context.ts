@@ -13,7 +13,7 @@ export const DOMAIN_REPOS: Record<string, string> = {
   "balqalam.com": "hogwarts",
   "mkan.sd": "mkan",
 }
-const SELF_DOMAINS = ["databayt.org"]
+const SELF_DOMAINS = ["databayt.org", "sajiyah.com"]
 
 /** A department's words, English (word-bounded regex source) and Arabic (plain substrings, alef-normalized). */
 const DEPT_WORDS: { dept: string; en: string; ar: string[] }[] = [

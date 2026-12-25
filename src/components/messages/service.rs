@@ -17,7 +17,7 @@ use super::{
 pub use super::outgoing::{build, send};
 pub use super::wire::{FolderStatus, Imap, Raw, RawPage, Smtp};
 
-/// Both mailboxes and whether this computer holds their passwords.
+/// Every mailbox and whether this computer holds their passwords.
 pub fn accounts(store: &impl SecretStore) -> Vec<MailAccount> {
     MAILBOXES
         .iter()

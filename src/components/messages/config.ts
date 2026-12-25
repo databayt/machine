@@ -1,14 +1,15 @@
-// mail — copy (en + ar) and the two mailboxes. The hosts live in rust (model.rs); the page never needs them.
+// mail — copy (en + ar) and the mailboxes. The hosts live in rust (model.rs); the page never needs them.
 
 export interface Text {
   en: string
   ar: string
 }
 
-/** The company mailboxes. `hi@` is general and support; `sales@` is sales. Keep in step with model.rs. */
+/** The company mailboxes. `hi@` is general and support; `sales@` is sales; `hi@sajiyah.com` is Sajiyah's own inbox, shown only to who connects it. Keep in step with model.rs. */
 export const MAILBOXES = [
   { address: "hi@databayt.org", role: "general" },
   { address: "sales@databayt.org", role: "sales" },
+  { address: "hi@sajiyah.com", role: "sajiyah" },
 ] as const
 
 export type MailRole = (typeof MAILBOXES)[number]["role"]
@@ -54,6 +55,7 @@ export const copy = {
   newMail: { en: "New mail", ar: "بريد جديد" },
   general: { en: "General", ar: "عام" },
   sales: { en: "Sales", ar: "المبيعات" },
+  sajiyah: { en: "Sajiyah", ar: "سجيّة" },
   newMessage: { en: "New message", ar: "رسالة جديدة" },
   back: { en: "Back", ar: "رجوع" },
   reply: { en: "Reply", ar: "ردّ" },

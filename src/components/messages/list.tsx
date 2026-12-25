@@ -55,6 +55,7 @@ export function MailList({
   isSent,
   showBox,
   box,
+  boxes,
   onBox,
   selected,
   notice,
@@ -81,6 +82,8 @@ export function MailList({
   showBox: boolean
   /** The mailbox pill's value: a `box` id (`hi`), or null for All. */
   box: string | null
+  /** The addresses the pill offers. */
+  boxes: string[]
   onBox: (box: string | null) => void
   selected: { address: string; folder: string; uid: number } | null
   notice: string | null
@@ -193,6 +196,7 @@ export function MailList({
           needs={showNeeds ? { on: needsOn, count: needCount } : undefined}
           onNeeds={() => setNeedsOnly((v) => !v)}
           box={box}
+          boxes={boxes}
           onBox={onBox}
           mail={mail}
           repo={repoValue === "all" ? null : repoValue}

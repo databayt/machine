@@ -120,8 +120,12 @@ fn settings_default_to_empty_signatures_on_for_both_and_the_mailbox_name() {
     assert!(settings::resolved(&path, SALES).signature_text.contains("sales@databayt.org"), "sales@ is signed before anyone sets it up");
     assert!(settings::resolved(&path, HI).signature_text.is_empty());
     assert_eq!(settings::resolved(&path, SALES).display_name, "Databayt Sales");
+    assert_eq!(settings::resolved(&path, "hi@sajiyah.com").display_name, "Sajiyah");
+    let m = service::build("hi@sajiyah.com", &request(None, "Hi", None), None, &[]).unwrap();
+    assert!(text_of(&m).contains("@sajiyah.com>"), "the id is on the sender's domain");
+    assert!(!text_of(&m).contains("databayt"));
     let all = settings::all(&path, |a| a == HI);
-    assert_eq!((all.len(), all[0].connected, all[1].connected), (2, true, false));
+    assert_eq!((all.len(), all[0].connected, all[1].connected), (3, true, false));
     let json = serde_json::to_value(&all[0]).unwrap();
     assert_eq!((json["address"].as_str(), json["displayName"].as_str(), json["useOnNew"].as_bool(), json["connected"].as_bool()), (Some(HI), Some("Databayt"), Some(true), Some(true)));
     let kept = settings::store(

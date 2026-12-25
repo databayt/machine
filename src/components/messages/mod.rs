@@ -1,5 +1,5 @@
 //! messages — the company mailboxes inside the app: hi@databayt.org (general and support) and
-//! sales@databayt.org, on Namecheap Private Email (IMAP and SMTP over implicit TLS).
+//! sales@databayt.org, and hi@sajiyah.com for who connects it, on Namecheap Private Email (IMAP and SMTP over implicit TLS).
 //!
 //! Self-serve: a person connects a mailbox with its password inside the app. The password is
 //! checked by an IMAP LOGIN, then kept in the OS credential store under `mail/<address>`; it never

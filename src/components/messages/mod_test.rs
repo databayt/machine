@@ -172,9 +172,11 @@ fn the_host_and_ports_are_namecheap_private_email() {
 }
 
 #[test]
-fn only_the_two_company_mailboxes_exist() {
+fn only_our_mailboxes_exist() {
     assert_eq!(mailbox("hi@databayt.org").unwrap().role, "general");
     assert_eq!(mailbox(" Sales@Databayt.org ").unwrap().address, SALES);
+    assert_eq!(mailbox("hi@sajiyah.com").unwrap().role, "sajiyah");
+    assert_eq!(mailbox("parent@sajiyah.com").unwrap_err(), MailError::BadAddress);
     assert_eq!(mailbox("someone@gmail.com").unwrap_err(), MailError::BadAddress);
 }
 
@@ -182,7 +184,8 @@ fn only_the_two_company_mailboxes_exist() {
 fn accounts_say_which_mailbox_has_a_password() {
     let store = Store::with(SALES);
     let a = service::accounts(&store);
-    assert_eq!(a.len(), 2);
+    assert_eq!(a.len(), 3);
+    assert!(!a[2].connected, "hi@databayt.org's twin on another domain has its own password");
     assert_eq!((a[0].address.as_str(), a[0].connected), (HI, false));
     assert_eq!((a[1].address.as_str(), a[1].connected), (SALES, true));
     // A blank value (a store that cannot delete) is not connected.

@@ -39,9 +39,11 @@ fn sender(address: &str, name: Option<&str>) -> Result<MailAddr, MailError> {
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-fn message_id() -> String {
+/// A new id on the sender's own domain: another domain there reads as forged to a spam filter.
+fn message_id(from: &str) -> String {
+    let domain = from.rsplit_once('@').map_or("databayt.org", |(_, d)| d);
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    format!("<{nanos:x}.{:x}@databayt.org>", COUNTER.fetch_add(1, Ordering::Relaxed))
+    format!("<{nanos:x}.{:x}@{domain}>", COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
 /// Builds the outgoing message. `origin` is the message being answered, if any; `files` are attached.
@@ -87,7 +89,7 @@ pub(super) fn build_in(
     }
     let mut b = Message::builder()
         .from(sender(from, req.from_name.as_deref())?)
-        .message_id(Some(message_id()));
+        .message_id(Some(message_id(from)));
     for t in to {
         b = b.to(t);
     }

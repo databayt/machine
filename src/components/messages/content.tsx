@@ -32,6 +32,7 @@ import {
   folderFromParam,
   isAllBox,
   mailQuery,
+  offeredMailboxes,
   pickedMailbox,
   rowKey,
   type Selection,
@@ -203,6 +204,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             mail={mail}
             showBox={allBox && !picked}
             box={picked ? boxOf(picked) : null}
+            boxes={offeredMailboxes(connectedList)}
             onBox={pickBox}
             selected={selected}
             notice={notice}

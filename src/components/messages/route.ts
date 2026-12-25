@@ -12,10 +12,18 @@ export function defaultMailbox(department: string | null | undefined): string {
 
 // ---- folders and the address bar ------------------------------------------------------------------
 
-/** `hi` for hi@databayt.org: the `box` query parameter. */
+/** The `box` query parameter: `hi` for hi@databayt.org. Another domain goes by its own name (`sajiyah`), since two domains can both have an `hi@`. */
 export function boxOf(address: string): string {
-  return address.split("@")[0] ?? address
+  const [name = address, domain = ""] = address.toLowerCase().split("@")
+  return !domain || domain === "databayt.org" ? name : (domain.split(".")[0] ?? name)
 }
+
+/** What the mailbox pill calls it: `hi@` for ours, the whole address for another domain. */
+export const boxName = (address: string): string => (address.endsWith("@databayt.org") ? `${boxOf(address)}@` : address)
+
+/** The mailboxes to offer: the company's two always, another domain's only where it is connected. */
+export const offeredMailboxes = (connected: string[]): string[] =>
+  MAILBOXES.map((m): string => m.address).filter((a) => a.endsWith("@databayt.org") || connected.includes(a))
 
 /** The mailbox a `box` parameter names, or null (`all` names none: it spans them, see `isAllBox`). */
 export function addressOfBox(box: string | null | undefined): string | null {

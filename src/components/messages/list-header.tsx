@@ -14,9 +14,9 @@ import { MenuSelect } from "../chat/department-select"
 import { RepoIcon } from "../chat/repo-logo"
 import { repoLabel } from "../chat/repos"
 import { copy as menuCopy } from "../menu/config"
-import { copy, MAILBOXES } from "./config"
+import { copy } from "./config"
 import type { MailContext } from "./list"
-import { boxOf } from "./route"
+import { boxName, boxOf } from "./route"
 import { glass, LIST_HEAD, LIST_TOP } from "./styles"
 
 export function ListHeader({
@@ -28,6 +28,7 @@ export function ListHeader({
   needs,
   onNeeds,
   box,
+  boxes,
   onBox,
   mail,
   repo,
@@ -45,6 +46,8 @@ export function ListHeader({
   onNeeds: () => void
   /** The mailbox pill's value: a `box` id (`hi`), or null for All. */
   box: string | null
+  /** The addresses the pill offers. */
+  boxes: string[]
   onBox: (box: string | null) => void
   mail: MailContext | null
   /** The repo pill's value: a repo name, or null for All. */
@@ -103,9 +106,9 @@ export function ListHeader({
         label={t(copy.mailbox)}
         icon={<MailIcon className="size-4 shrink-0" aria-hidden />}
         allIcon={<MailIcon className="size-4 shrink-0" aria-hidden />}
-        options={MAILBOXES.map((m) => ({
-          key: boxOf(m.address),
-          label: `${boxOf(m.address)}@`,
+        options={boxes.map((a) => ({
+          key: boxOf(a),
+          label: boxName(a),
           icon: <MailIcon className="size-4 shrink-0" aria-hidden />,
           ltr: true,
         }))}

@@ -48,7 +48,7 @@ export function ThreadRow({
   onWarm?: (row: MailRow) => void
 }) {
   const t = tr(lang === "ar")
-  const boxLabel = (address: string) => t(copy[MAILBOXES.find((m) => m.address === address)?.role === "sales" ? "sales" : "general"])
+  const boxLabel = (address: string) => t(copy[MAILBOXES.find((m) => m.address === address)?.role ?? "general"])
   const deptTitle = (name: string) => {
     const d = depts?.find((x) => x.name === name)
     return d ? t(d.title) : name

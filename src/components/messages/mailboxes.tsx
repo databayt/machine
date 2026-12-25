@@ -17,10 +17,10 @@ import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
 import { calendarHref, messagesHref } from "../shell/nav"
 import { mailCounts, mailFolders } from "./actions"
-import { copy, MAILBOXES } from "./config"
+import { copy } from "./config"
 import { allCounts, allFolders, diskPage, putCounts, putFolders } from "./memo"
 import { SIDE_ROW } from "./styles"
-import { ALL_FOLDERS, type AllFolder, countOf, folderByRole } from "./route"
+import { ALL_FOLDERS, type AllFolder, countOf, folderByRole, offeredMailboxes } from "./route"
 import { TodayEvents, useTodayEvents } from "./today"
 import type { FolderCount, FolderRole, MailAccount, MailFolder } from "./types"
 
@@ -169,7 +169,7 @@ export function Mailboxes({
   const t = tr(isAr)
   const connected = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
   // A mailbox that is not connected: one quiet row to Settings › Mail (connecting lives there).
-  const missing = accounts !== null && MAILBOXES.some((m) => !connected.includes(m.address))
+  const missing = accounts !== null && offeredMailboxes(connected).some((a) => !connected.includes(a))
   const events = useTodayEvents(connected)
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">

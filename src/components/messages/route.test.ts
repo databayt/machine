@@ -13,6 +13,7 @@ import {
   folderFromParam,
   isAllBox,
   mailQuery,
+  offeredMailboxes,
   onlyMailbox,
   pickedMailbox,
   selectionOf,
@@ -24,12 +25,17 @@ test("sales and business open sales@, everyone else hi@", () => {
   for (const d of ["support", "tech", "", null, undefined]) assert.equal(defaultMailbox(d), "hi@databayt.org")
   assert.deepEqual(
     MAILBOXES.map((m) => m.address),
-    ["hi@databayt.org", "sales@databayt.org"],
+    ["hi@databayt.org", "sales@databayt.org", "hi@sajiyah.com"],
   )
 })
 
 test("the address bar names a mailbox and a folder", () => {
   assert.equal(boxOf("hi@databayt.org"), "hi")
+  assert.equal(addressOfBox("hi"), "hi@databayt.org")
+  assert.equal(addressOfBox(boxOf("hi@sajiyah.com")), "hi@sajiyah.com")
+  assert.equal(new Set(MAILBOXES.map((m) => boxOf(m.address))).size, MAILBOXES.length)
+  assert.deepEqual(offeredMailboxes([]), ["hi@databayt.org", "sales@databayt.org"])
+  assert.ok(offeredMailboxes(["hi@sajiyah.com"]).includes("hi@sajiyah.com"))
   assert.equal(addressOfBox("sales"), "sales@databayt.org")
   assert.equal(addressOfBox(" HI "), "hi@databayt.org")
   assert.equal(addressOfBox("nobody"), null)
