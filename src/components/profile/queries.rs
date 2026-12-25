@@ -94,11 +94,11 @@ fn default_os() -> String {
     std::env::consts::OS.to_owned()
 }
 
-/// The login and name of the one person in `machines/` whose `github` field is `github` (any case), for a computer signed in under a
+/// The login, the name and the secret names of the one person in `machines/` whose `github` field is `github` (any case), for a computer signed in under a
 /// GitHub login that has no file of its own (kun#568): kun answers such a computer under the person's login. Never the engine Mac's
 /// person, never when two files claim the login, and the file must be named after its own `login`.
-fn person_of(kun: &Path, github: &str) -> Option<(String, String)> {
-    let mut found: Vec<(String, String)> = Vec::new();
+fn person_of(kun: &Path, github: &str) -> Option<(String, String, Vec<String>)> {
+    let mut found: Vec<(String, String, Vec<String>)> = Vec::new();
     for entry in fs::read_dir(kun.join("machines")).ok()?.flatten() {
         let path = entry.path();
         if path.extension().is_none_or(|e| e != "json") || !path.is_file() {
@@ -109,7 +109,9 @@ fn person_of(kun: &Path, github: &str) -> Option<(String, String)> {
         let Some(login) = v["login"].as_str().filter(|l| valid_login(l) && path.file_stem().is_some_and(|s| s == *l)) else { continue };
         let power = |k: &str| v["access"][k].as_bool().unwrap_or(false);
         if v["github"].as_str().is_some_and(|g| g.eq_ignore_ascii_case(github)) && !power("engine") && !power("host") {
-            found.push((login.to_owned(), v["name"].as_str().unwrap_or_default().to_owned()));
+            let names = v["secrets"].as_array().into_iter().flatten().filter_map(|n| n.as_str());
+            let secrets = names.filter(|n| valid_secret_name(n)).map(str::to_owned).collect();
+            found.push((login.to_owned(), v["name"].as_str().unwrap_or_default().to_owned(), secrets));
         }
     }
     (found.len() == 1).then(|| found.remove(0))
@@ -117,7 +119,7 @@ fn person_of(kun: &Path, github: &str) -> Option<(String, String)> {
 
 /// Loads the profile for `login` from `<kun>/machines/`. No login or no file gives the full-access
 /// default over every department that ships a pack; when another profile names `login` as its `github`, the default carries that
-/// person's login and name and nothing else of theirs, so the computer keeps the access it had.
+/// person's login, name and the names of the keys they may store, and nothing else of theirs, so the computer keeps the access it had.
 ///
 /// # Errors
 /// On an invalid login, or a profile file that exists but is damaged or names unsafe values.
@@ -126,12 +128,12 @@ pub fn resolve_in(
     login: &str,
     fallback_driver: DriverKind,
 ) -> Result<Resolved, ProfileError> {
-    let default = |person: Option<(String, String)>| -> Result<Resolved, ProfileError> {
+    let default = |person: Option<(String, String, Vec<String>)>| -> Result<Resolved, ProfileError> {
         let departments = pack::departments_in(kun)
             .iter()
             .map(|d| department(kun, d, &[]))
             .collect::<Result<Vec<_>, _>>()?;
-        let (person, name) = person.unwrap_or_else(|| (login.to_owned(), String::new()));
+        let (person, name, secrets) = person.unwrap_or_else(|| (login.to_owned(), String::new(), Vec::new()));
         Ok(Resolved {
             profile: MachineProfile {
                 login: person,
@@ -146,7 +148,7 @@ pub fn resolve_in(
                 access: Access::FULL,
                 hidden: Vec::new(),
             },
-            secrets: Vec::new(),
+            secrets,
             driver_locked: false,
             explicit: false,
         })

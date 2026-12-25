@@ -513,6 +513,21 @@ fn a_computer_signed_in_under_another_github_login_is_its_person_and_keeps_its_a
 }
 
 #[test]
+fn a_computer_signed_in_under_a_github_login_stores_and_reads_its_persons_keys() {
+    let kun = kun();
+    person(kun.path(), "aseel", r#"{"login":"aseel","github":"ali-aseil","departments":["sales"],"secrets":["TWENTY_API_KEY","bad name"]}"#);
+    let r = resolve_in(kun.path(), "ali-aseil", DriverKind::Claude).unwrap();
+    assert_eq!(r.secrets, ["TWENTY_API_KEY"]);
+    let store = Memory::default();
+    store_secret(&store, &r, "TWENTY_API_KEY", "k").unwrap();
+    assert_eq!(store.get("ali-aseil/TWENTY_API_KEY").unwrap().as_deref(), Some("k"));
+    assert_eq!(super::read_secret(&store, &r, "TWENTY_API_KEY").unwrap().as_deref(), Some("k"));
+    // a login that is nobody's still stores nothing
+    let nobody = resolve_in(kun.path(), "someone", DriverKind::Claude).unwrap();
+    assert!(store_secret(&store, &nobody, "TWENTY_API_KEY", "k").is_err());
+}
+
+#[test]
 fn the_engine_mac_two_claims_and_a_misnamed_file_name_nobody() {
     let kun = kun();
     person(kun.path(), "boss", r#"{"login":"boss","github":"boss-gh","departments":["sales"],"access":{"engine":true}}"#);
