@@ -27,7 +27,7 @@ export const COMMANDS: readonly CommandDef[] = [
   { name: "paid", arg: "none", text: false, usage: "/paid", desc: C.descPaid },
   { name: "ask", arg: "required", text: true, usage: "/ask <target> <prompt>", desc: C.descAsk },
   { name: "video", arg: "none", text: false, usage: "/video", desc: C.descVideo },
-  { name: "image", arg: "required", text: true, tool: "image", usage: "/image [gemini|chatgpt] [ratio] <description>", desc: C.descImage },
+  { name: "image", arg: "required", text: true, tool: "image", usage: "/image [gemini|chatgpt|openrouter] [ratio] <description>", desc: C.descImage },
   { name: "blender", arg: "required", text: true, tool: "blender", usage: "/blender <brief>", desc: C.descBlender },
   { name: "filmcraft", arg: "required", text: true, tool: "filmcraft", usage: "/filmcraft <brief>", desc: C.descFilmcraft },
   { name: "status", arg: "none", text: false, usage: "/status", desc: C.descStatus },
@@ -58,14 +58,14 @@ export function parseCommand(text: string, tools: ReadonlySet<string> | null): P
   return { name: def.name, arg: (def.text ? rest : (rest.split("\n")[0] ?? "")).trim() }
 }
 
-/** The platform check `/image` needs (the seats' picture pipeline is Mac-only): true for a macOS webview's user agent. */
+/** True for a macOS webview's user agent (the web picture seats draw only there). */
 export const isMacUA = (ua: string | null | undefined): boolean => /\bMacintosh\b|\bMac OS X\b/.test(ua ?? "") && !/iPhone|iPad/.test(ua ?? "")
 
 export const IMAGE_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"] as const
 /** The picture seats, the default first. */
-export const IMAGE_SEATS = ["chatgpt", "gemini"] as const
+export const IMAGE_SEATS = ["chatgpt", "gemini", "openrouter"] as const
 
-/** `/image [gemini|chatgpt] [ratio] <description>`: a seat and a ratio count only as the leading words, the rest is the description. */
+/** `/image [gemini|chatgpt|openrouter] [ratio] <description>`: a seat and a ratio count only as the leading words, the rest is the description. */
 export function parseImage(arg: string): { seat: string | null; ratio: string | null; prompt: string } {
   let rest = arg.trim()
   let seat: string | null = null

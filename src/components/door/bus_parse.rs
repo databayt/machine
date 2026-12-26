@@ -1,6 +1,6 @@
 use super::{
     bus_types::{BusRequest, Mode, Raw, Target},
-    config::{AGENTS, IMAGE_SEATS, RATIOS},
+    config::{AGENTS, HUB_PERSON_ONLY, HUB_SEAT, IMAGE_SEATS, RATIOS},
     validation::valid_id,
 };
 use crate::driver::DriverKind;
@@ -47,6 +47,7 @@ pub fn parse_bus(stem: &str, text: &str) -> Result<BusRequest, String> {
         None if raw.target == "chat" => Target::Chat,
         Some(("agent", id)) => AGENTS.iter().find(|(k, _)| agent_id(*k) == id).map(|(k, _)| Target::Agent(*k)).ok_or_else(|| format!("unknown agent `{}`", id.chars().take(32).collect::<String>()))?,
         Some(("image", seat)) if IMAGE_SEATS.contains(&seat) => Target::Image(seat.to_owned()),
+        Some(("image", HUB_SEAT)) => return Err(format!("refused: {HUB_PERSON_ONLY}")),
         Some(("image", seat)) => return Err(format!("unknown picture seat `{}`", seat.chars().take(32).collect::<String>())),
         _ => return Err("unknown target: use agent:<id>, image:<seat> or chat".to_owned()),
     };

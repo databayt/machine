@@ -4,8 +4,8 @@ use tokio::process::Command;
 
 use super::{
     bus_parse::{agent_id, agent_name},
-    bus_picture::{ImageJob, ImageOutcome, image_script, parse_image_stdout, run_script},
-    config::{AGENTS, IMAGE_LIMIT, IMAGE_SEATS},
+    bus_picture::{ImageJob, ImageOutcome, hub_picture, image_script, parse_image_stdout, run_script},
+    config::{AGENTS, HUB_SEAT, IMAGE_LIMIT, IMAGE_SEATS},
 };
 use crate::driver::{self, DriverKind, Event, Job};
 
@@ -13,8 +13,10 @@ use crate::driver::{self, DriverKind, Event, Job};
 pub trait Runner: Send + Sync + 'static {
     /// Whether the agent is installed here.
     fn available(&self, kind: DriverKind) -> bool;
-    /// Whether pictures can be made here (macOS, kun's script, node).
+    /// Whether the web seats can draw here (macOS, kun's script, node).
     fn images_ready(&self) -> bool;
+    /// Whether the paid seat can draw: this computer is signed in to kun.
+    fn hub_ready(&self) -> impl std::future::Future<Output = bool> + Send;
     /// Why an installed agent cannot answer now (`login: …` or `limit: …`); `None` when it is ready or nothing is known.
     fn blocked(&self, _kind: DriverKind) -> Option<String> {
         None
@@ -50,6 +52,10 @@ impl Runner for Hands {
         cfg!(target_os = "macos") && image_script().is_some_and(|s| s.is_file()) && driver::find_binary("node", &driver::search_dirs()).is_some()
     }
 
+    async fn hub_ready(&self) -> bool {
+        tokio::task::spawn_blocking(crate::network::picture::signed_in).await.unwrap_or(false)
+    }
+
     fn image_root(&self) -> Option<PathBuf> {
         crate::pack::machine_dir().ok().map(|d| d.join("bus").join("image"))
     }
@@ -63,6 +69,9 @@ impl Runner for Hands {
     }
 
     async fn image(&self, job: &ImageJob) -> ImageOutcome {
+        if job.seat == HUB_SEAT {
+            return hub_picture(job).await;
+        }
         let dirs = driver::search_dirs();
         let (Some(node), Some(script)) = (driver::find_binary("node", &dirs), image_script()) else {
             return ImageOutcome::failed("pictures are not set up on this computer (node or kun's image script is missing)");

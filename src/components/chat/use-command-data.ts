@@ -28,11 +28,12 @@ export interface CommandSnapshot {
   lanes: Lane[]
 }
 
-/** `/image` is offered on macOS only (the seats' picture pipeline runs there); it is a "tool" id the command list asks for. */
+/** The web picture seats draw on macOS only; `openrouter` draws anywhere. `/image` is a "tool" id the command list asks for. */
 const onMac = (): boolean => typeof navigator !== "undefined" && isMacUA(navigator.userAgent)
 
-/** `/image` needs a Mac and a picture seat that is ready; before the first answer it is not offered (nothing appears and goes). */
-const imageOn = (ready: ReadyState): boolean => onMac() && imageOffered(ready, IMAGE_SEATS)
+/** `/image` needs a picture seat that is ready; before the first answer it is not offered (nothing appears and goes). An older
+ * app has no rows to go by, so it offers it on a Mac only. */
+const imageOn = (ready: ReadyState): boolean => (ready.kind === "ok" || onMac()) && imageOffered(ready, IMAGE_SEATS)
 
 const EMPTY: CommandSnapshot = { installed: null, seats: null, tools: null, toolIds: null, rows: [], hidden: [], lanes: [] }
 

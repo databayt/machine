@@ -14,7 +14,8 @@
 //! Rules ([`judge`]): no known caller, no request; private work stays on Claude (own sign-in); one hop; a call
 //! is a read-only review unless `work` is asked for, and a caller in plan mode cannot ask for it; Hermes has no
 //! read-only mode; a profile that fixes the agent fixes who may be called. At most two agent runs and one
-//! picture at a time in the whole app.
+//! picture at a time in the whole app. The paid picture seat ([`HUB_SEAT`]) is never an agent's: only the
+//! person's own `bus_image` reaches it.
 
 pub use super::{
     bus_hands::{Hands, Runner, targets_json, write_targets},
@@ -25,7 +26,7 @@ pub use super::{
     bus_rules::{CallerCtx, RunRecord, judge},
     bus_run::agent_reply,
     bus_types::{BusImage, BusKind, BusRequest, BusResult, Mode, PanelAnswer, Target},
-    config::{AGENT_SECS, AGENTS, BUS_ENV, EVENT, EVENT_TEXT_MAX, IMAGE_LIMIT, IMAGE_SEATS, MAX_AGENT_RUNS, PICTURE_MAX, RATIOS, REPLY_MAX},
+    config::{AGENT_SECS, AGENTS, BUS_ENV, EVENT, EVENT_TEXT_MAX, HUB_SEAT, IMAGE_LIMIT, IMAGE_SEATS, MAX_AGENT_RUNS, PICTURE_MAX, RATIOS, REPLY_MAX},
 };
 
 #[cfg(test)]

@@ -28,6 +28,10 @@ impl bus::Runner for WebAsker {
         bus::Hands.images_ready()
     }
 
+    fn hub_ready(&self) -> impl std::future::Future<Output = bool> + Send {
+        bus::Hands.hub_ready()
+    }
+
     fn image_root(&self) -> Option<PathBuf> {
         bus::Hands.image_root()
     }

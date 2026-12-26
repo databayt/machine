@@ -13,6 +13,7 @@ import { foldPart } from "./parts-pure";
 import { parseTurn } from "./block-pure";
 import { rememberJob } from "./bus-result-pure";
 import { stopLine } from "./chat-local";
+import { targetLabel } from "./ready-pure";
 import { chatJoin } from "./chat-join";
 import type { Bag17 } from "./chat-bag";
 
@@ -80,6 +81,9 @@ export function chatBus(s: Bag17) {
       setJobId(null);
     }
   };
+  /** A picture seat as a sentence says it ("OpenRouter"). */
+  const seatName = (id: string | undefined) => (id ? targetLabel(`seat:${id}`) : "image");
+
   /**
    * `/image`: one picture through a seat, as its own pair of turns like `/ask`: nothing of the chat moves. The chat's department
    * goes along (Rust refuses a private one). It can take minutes: the turn shows a quiet working line and the normal Stop.
@@ -112,14 +116,14 @@ export function chatBus(s: Bag17) {
       if (file && !stopped) {
         busAnswers.current = addBusAnswer(busAnswers.current, {
           from: outcome!.seat || "image",
-          text: fillText(commandCopy.imageLine.en, { seat: outcome!.seat || "image", prompt: spec.prompt.slice(0, 200), file }),
+          text: fillText(commandCopy.imageLine.en, { seat: seatName(outcome!.seat), prompt: spec.prompt.slice(0, 200), file }),
         });
       }
       patchLast((m) => ({
         ...m,
         streaming: false,
         live: null,
-        text: stopped ? t(commandCopy.stopped) : file ? fillText(t(commandCopy.imageDone), { seat: outcome!.seat || "image" }) : "",
+        text: stopped ? t(commandCopy.stopped) : file ? fillText(t(commandCopy.imageDone), { seat: seatName(outcome!.seat) }) : "",
         files: file && !stopped ? [file] : undefined,
         error: stopped || file ? undefined : (failure ?? outcome?.error ?? t(commandCopy.imageFailed)),
       }));

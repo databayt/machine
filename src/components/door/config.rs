@@ -38,6 +38,11 @@ pub const PICTURE_MAX: u64 = 12 * 1024 * 1024;
 pub const EVENT: &str = "bus://result";
 /// The picture seats and ratios, the same lists as kun's `scripts/bus/image.mjs`.
 pub const IMAGE_SEATS: [&str; 2] = ["gemini", "chatgpt"];
+/// The paid seat: kun draws through `OpenRouter` with the team's money, so it is only for the person's own /image.
+/// Never add it to [`IMAGE_SEATS`], which agents, packs and `targets.json` use.
+pub const HUB_SEAT: &str = "openrouter";
+/// Why an agent's request never reaches [`HUB_SEAT`].
+pub(super) const HUB_PERSON_ONLY: &str = "OpenRouter spends team money, so it draws only for a person's own /image";
 pub const RATIOS: [&str; 8] = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"];
 /// The agents the bus can call, with the name `targets.json` gives them.
 pub const AGENTS: [(DriverKind, &str); 5] = [

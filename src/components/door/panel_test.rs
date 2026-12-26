@@ -42,6 +42,9 @@ impl Runner for Fake {
     fn images_ready(&self) -> bool {
         false
     }
+    async fn hub_ready(&self) -> bool {
+        false
+    }
     fn image_root(&self) -> Option<PathBuf> {
         None
     }

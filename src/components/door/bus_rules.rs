@@ -1,6 +1,7 @@
 use super::{
     bus_parse::agent_id,
     bus_types::{Mode, Target},
+    config::{HUB_PERSON_ONLY, HUB_SEAT},
 };
 use crate::{
     model::Brain,
@@ -54,6 +55,7 @@ pub fn judge(rec: Option<&RunRecord>, target: &Target, mode: Mode) -> Result<(),
     };
     match target {
         Target::Chat => Ok(()),
+        Target::Image(seat) if seat == HUB_SEAT => Err(refused(HUB_PERSON_ONLY)),
         Target::Seat | Target::Image(_) => {
             if rec.private {
                 return Err(refused("this is private work, so it stays on Claude"));

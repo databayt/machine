@@ -86,6 +86,7 @@ const pick = (w: Words, isAr: boolean) => (isAr ? w.ar : w.en)
 /** What to do about it: a chat seat is signed in on the Brainstorm page, a picture seat in the Chrome that draws, an agent from Settings. */
 function todo(target: Target, reason: Reason): Words {
   if (target.startsWith("seat:") && (reason === "login" || reason === "unknown")) return { en: "open Brainstorm and sign in once", ar: "افتح صفحة العصف الذهني وسجّل الدخول مرة واحدة" }
+  if (target === "image:openrouter" && reason === "login") return { en: "sign in to Kun from Settings", ar: "سجّل الدخول في Kun من الإعدادات" }
   if (target.startsWith("image:") && reason === "login") return { en: "sign in on its site in the Chrome Kun uses", ar: "سجّل الدخول في موقعه من متصفح Chrome الذي يستخدمه كُن" }
   return TODO[reason]
 }
@@ -171,7 +172,7 @@ export function plainFailure(raw: string, isAr: boolean, inPrivate = false): { k
   return { kind, text: kind === "private" ? (isAr ? PRIVATE_REFUSED.ar : PRIVATE_REFUSED.en) : isAr ? ar[kind] : rest || en[kind] }
 }
 
-const SEAT_NAMES: Record<string, string> = { chatgpt: "ChatGPT", gemini: "Gemini", deepseek: "DeepSeek", glm: "GLM", perplexity: "Perplexity", claude: "Claude (web)", grok: "Grok" }
+const SEAT_NAMES: Record<string, string> = { chatgpt: "ChatGPT", gemini: "Gemini", deepseek: "DeepSeek", glm: "GLM", perplexity: "Perplexity", claude: "Claude (web)", grok: "Grok", openrouter: "OpenRouter" }
 const AGENT_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", opencode: "opencode", hermes: "Hermes" }
 
 /** A target's name as a sentence says it, with no list to look it up in (a target that is not listed any more). */

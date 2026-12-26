@@ -104,6 +104,10 @@ test("/image: a ready seat by default, a named seat that is not ready gives the 
   assert.equal(imageOffered(none, SEATS), false)
   assert.equal(imageOffered(ok({ target: "image:gemini", ready: true }), SEATS), true)
   assert.equal(imageOffered(PENDING, SEATS), false)
+  // Windows: no row for a web seat, so the paid one is the first that can draw.
+  const windows = ok({ target: "image:openrouter", ready: true })
+  assert.deepEqual(imageSeat(null, windows, ["chatgpt", "gemini", "openrouter"]), { seat: "openrouter", blocked: null })
+  assert.equal(imageBlockedLine("openrouter", "login", false), "OpenRouter needs a sign-in: sign in to Kun from Settings.")
   assert.equal(imageOffered({ kind: "missing" }, SEATS), true)
   assert.equal(imageBlockedLine("chatgpt", "login", false), "ChatGPT needs a sign-in: sign in on its site in the Chrome Kun uses.")
   assert.equal(imageBlockedLine("chatgpt", "login", true), "ChatGPT يحتاج إلى تسجيل الدخول: سجّل الدخول في موقعه من متصفح Chrome الذي يستخدمه كُن.")

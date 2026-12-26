@@ -12,6 +12,7 @@ pub mod api;
 pub mod health;
 pub mod host;
 pub mod model;
+pub mod picture;
 pub mod register;
 pub mod report;
 pub mod requests;

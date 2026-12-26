@@ -30,8 +30,8 @@ async fn door_status() -> DoorStatus {
     .unwrap_or(DoorStatus { open: false, dir: String::new(), waiting: 0, working: 0 })
 }
 
-/// `bus_image` — a picture for the person's own /image: `seat` (default gemini) and `ratio` are checked
-/// against kun's lists; refused when the department's data class is private or `private` is true (the message cites a CRM record). One picture at a time; no
+/// `bus_image` — a picture for the person's own /image: `seat` (none = the first that can draw here) and
+/// `ratio` are checked against kun's lists; refused when the department's data class is private or `private` is true (the message cites a CRM record). One picture at a time; no
 /// `bus://result`. `repo` is accepted for the chat's sake and not used.
 #[tauri::command]
 #[allow(clippy::too_many_arguments, unused_variables)]

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::{
-    door::bus::{Hands, IMAGE_SEATS, Runner as _},
+    door::bus::{HUB_SEAT, Hands, IMAGE_SEATS, Runner as _},
     driver::{self, DriverKind},
 };
 
@@ -112,6 +112,12 @@ pub fn image_rows_in(dir: &Path, now: u64) -> Vec<Ready> {
         .collect()
 }
 
+/// The paid picture seat's row, on every system: ready when signed in to kun. Its limits are kun's, said per picture.
+fn hub_row(signed_in: bool) -> Ready {
+    let target = image_target(HUB_SEAT);
+    if signed_in { Ready::ok(&target) } else { Ready::not(&target, Reason::Login, None) }
+}
+
 /// The picture seats' limits as kun's own picture runner keeps them (`limitedUntil`), laid over `rows`: a pack drawn outside
 /// the app reaches the same accounts, and the store hears nothing of it. `text` is the runner's file.
 pub(super) fn add_runner_limits(rows: &mut [Ready], text: &str, now: u64) {
@@ -154,5 +160,6 @@ pub fn rows_now(fresh: bool) -> Vec<Ready> {
     if Hands.images_ready() {
         rows.extend(image_rows_in(&dir, now_secs()));
     }
+    rows.push(hub_row(crate::network::picture::signed_in()));
     rows
 }

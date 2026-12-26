@@ -9,7 +9,7 @@ use super::{
     bus_registry::{Bus, Permit, Slot, locked},
     bus_rules::{RunRecord, judge, refused},
     bus_types::{BusImage, BusKind, BusRequest, BusResult, Mode, Target},
-    config::{AGENT_SECS, BUS_ENV, IMAGE_SEATS, RATIOS, REPLY_MAX},
+    config::{AGENT_SECS, BUS_ENV, HUB_SEAT, IMAGE_SEATS, RATIOS, REPLY_MAX},
     files::{finish, write_out},
     types::Reply,
 };
@@ -206,9 +206,13 @@ impl Bus {
 
     /// `bus_image`: one picture for the person, one at a time. No `bus://result`.
     pub async fn person_image<R: Runner>(&self, runner: &R, job_id: &str, prompt: &str, seat: Option<&str>, ratio: Option<&str>) -> BusImage {
-        let seat_id = seat.filter(|s| !s.is_empty()).unwrap_or(IMAGE_SEATS[0]).to_owned();
+        let seat_id = match seat.filter(|s| !s.is_empty()) {
+            Some(named) => named.to_owned(),
+            None => first_seat(runner).await.to_owned(),
+        };
         let fail = |e: String| BusImage { ok: false, file: None, seat: seat_id.clone(), error: Some(e) };
-        if !IMAGE_SEATS.contains(&seat_id.as_str()) {
+        let paid = seat_id == HUB_SEAT;
+        if !paid && !IMAGE_SEATS.contains(&seat_id.as_str()) {
             return fail(format!("unknown picture seat `{}`", seat_id.chars().take(24).collect::<String>()));
         }
         if let Some(r) = ratio.filter(|r| !r.is_empty())
@@ -222,7 +226,11 @@ impl Bus {
         if job_id.is_empty() || job_id.len() > 64 || !job_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
             return fail("job id is invalid".to_owned());
         }
-        let permit = match self.picture_slot(runner) {
+        if paid && !runner.hub_ready().await {
+            return fail("sign in to Kun in Settings to make pictures with OpenRouter".to_owned());
+        }
+        let slot = if paid { self.take(Slot::Image) } else { self.picture_slot(runner) };
+        let permit = match slot {
             Ok(p) => p,
             Err(why) => return fail(why),
         };
@@ -257,6 +265,17 @@ impl Bus {
     pub fn stop_picture(&self, job_id: &str) -> bool {
         locked(&self.0.pictures).remove(job_id).is_some_and(|tx| tx.send(()).is_ok())
     }
+}
+
+/// The seat for a picture that names none: the first web seat that can draw here, else the paid one when this
+/// computer is signed in to kun.
+async fn first_seat<R: Runner>(runner: &R) -> &'static str {
+    if runner.images_ready()
+        && let Some(seat) = IMAGE_SEATS.into_iter().find(|s| runner.image_blocked(s).is_none())
+    {
+        return seat;
+    }
+    if runner.hub_ready().await { HUB_SEAT } else { IMAGE_SEATS[0] }
 }
 
 /// Resolves when the run that asked has ended.

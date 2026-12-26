@@ -40,6 +40,7 @@ struct Fake {
     image_error: Arc<Mutex<Option<String>>>,
     root: PathBuf,
     images_ready: bool,
+    hub: bool,
 }
 
 struct DropCount(Arc<AtomicUsize>, bool);
@@ -65,6 +66,7 @@ impl Fake {
             image_error: Arc::default(),
             root: root.to_path_buf(),
             images_ready: true,
+            hub: false,
         }
     }
 
@@ -86,6 +88,10 @@ impl Runner for Fake {
 
     fn images_ready(&self) -> bool {
         self.images_ready
+    }
+
+    async fn hub_ready(&self) -> bool {
+        self.hub
     }
 
     fn image_root(&self) -> Option<PathBuf> {
@@ -419,6 +425,7 @@ fn judge_is_the_whole_table() {
     assert!(!ok(&RunRecord { depth: 1, ..rec.clone() }, Target::Agent(DriverKind::Agy), Mode::Review));
     assert!(ok(&RunRecord { depth: 1, ..rec.clone() }, Target::Chat, Mode::Review));
     assert!(ok(&RunRecord { depth: 1, ..rec.clone() }, Target::Image("gemini".into()), Mode::Review));
+    assert!(!ok(&rec, Target::Image(HUB_SEAT.into()), Mode::Review), "agents never spend on the paid seat");
     assert!(judge(None, &Target::Chat, Mode::Review).is_err());
     // Free-route Claude children and callers are not special for non-private work.
     assert!(ok(&RunRecord { route: Brain::Nvidia, ..rec }, Target::Agent(DriverKind::Codex), Mode::Work));
@@ -811,6 +818,10 @@ impl Runner for Signed {
         self.inner.images_ready()
     }
 
+    async fn hub_ready(&self) -> bool {
+        self.inner.hub_ready().await
+    }
+
     fn image_root(&self) -> Option<PathBuf> {
         self.inner.image_root()
     }
@@ -849,4 +860,24 @@ async fn an_agent_that_is_not_ready_is_not_offered_and_not_started() {
     let fine = bus.handle(&runner, &request(Some(&from), "agent:claude", &json!({}))).await;
     assert!(fine.ok, "{fine:?}");
     assert_eq!(runner.inner.started(), 1);
+}
+
+#[tokio::test]
+async fn the_paid_seat_draws_only_for_the_person_and_only_when_signed_in() {
+    let t = tmp();
+    let (bus, mut fake) = (Bus::default(), Fake::new(&t.path().join("image")));
+    let refused = parse_bus("r1", &json!({ "id": "r1", "target": "image:openrouter", "prompt": "x" }).to_string()).unwrap_err();
+    assert!(refused.starts_with("refused:") && refused.contains("team money"), "{refused}");
+    let signed_out = bus.person_image(&fake, "p1", "a cat", Some(HUB_SEAT), None).await;
+    assert!(signed_out.error.unwrap().contains("sign in to Kun"));
+    // Windows: no web seat, so a picture that names none goes to the paid one.
+    fake.images_ready = false;
+    fake.hub = true;
+    let drawn = bus.person_image(&fake, "p2", "a cat", None, None).await;
+    assert_eq!((drawn.ok, drawn.seat.as_str()), (true, HUB_SEAT));
+    // A Mac keeps its web seat first, signed in to kun or not.
+    fake.images_ready = true;
+    assert_eq!(bus.person_image(&fake, "p3", "a cat", None, None).await.seat, "gemini");
+    write_targets(t.path(), &fake);
+    assert!(!std::fs::read_to_string(t.path().join("targets.json")).unwrap().contains(HUB_SEAT));
 }

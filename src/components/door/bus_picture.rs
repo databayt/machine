@@ -112,6 +112,19 @@ fn image_ext(path: &Path) -> Option<&'static str> {
     }
 }
 
+/// The paid seat: kun draws it, so there is no script, node or key on this computer. Works on every system.
+pub(super) async fn hub_picture(job: &ImageJob) -> ImageOutcome {
+    let (bytes, ext) = match crate::network::picture::draw(&job.prompt, job.ratio.as_deref(), PICTURE_MAX).await {
+        Ok(picture) => picture,
+        Err(why) => return ImageOutcome::failed(why),
+    };
+    let file = job.out.join(format!("picture.{ext}"));
+    match tokio::fs::write(&file, bytes).await {
+        Ok(()) => ImageOutcome { file: Some(file), error: None },
+        Err(e) => ImageOutcome::failed(format!("the picture could not be saved: {e}")),
+    }
+}
+
 /// `file` as a picture inside `dir`: it must exist, be a regular image file and canonicalize to a path
 /// under `dir` (a link or `..` that leaves it is refused). Returns the canonical path.
 #[must_use]

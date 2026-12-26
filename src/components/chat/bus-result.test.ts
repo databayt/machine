@@ -59,6 +59,7 @@ test("a result may carry picture files", () => {
 test("/image: seat and ratio only as the leading words", () => {
   assert.deepEqual(parseImage("gemini 16:9 a school courtyard"), { seat: "gemini", ratio: "16:9", prompt: "a school courtyard" })
   assert.deepEqual(parseImage("ChatGPT a cat"), { seat: "chatgpt", ratio: null, prompt: "a cat" })
+  assert.deepEqual(parseImage("OpenRouter 1:1 a cat"), { seat: "openrouter", ratio: "1:1", prompt: "a cat" })
   assert.deepEqual(parseImage("9:16 tall tree"), { seat: null, ratio: "9:16", prompt: "tall tree" })
   assert.deepEqual(parseImage("a cat gemini 16:9"), { seat: null, ratio: null, prompt: "a cat gemini 16:9" })
   assert.deepEqual(parseImage("16:9 gemini x"), { seat: "gemini", ratio: "16:9", prompt: "x" })

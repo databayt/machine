@@ -89,7 +89,7 @@ async fn answer(args: Vec<String>) -> Result<Value, LoopError> {
 async fn orderchain_tools() -> Result<Value, LoopError> {
     let mut tools = runner::run(vec!["tools".to_owned()], QUICK).await?;
     let ready = tokio::task::spawn_blocking(crate::chat::ready::rows_with_runner).await.unwrap_or_default();
-    let mine: Vec<_> = ready.into_iter().filter(|r| r.target == "agent:claude" || r.target.starts_with("image:")).collect();
+    let mine: Vec<_> = ready.into_iter().filter(|r| r.target == "agent:claude" || r.target.strip_prefix("image:").is_some_and(|s| bus::IMAGE_SEATS.contains(&s))).collect();
     tools["accounts"] = json!(mine);
     Ok(tools)
 }
