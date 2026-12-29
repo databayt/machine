@@ -28,6 +28,16 @@ export const CREATIVE: Connector[] = [
     url: "https://projects.blender.org/lab/blender_mcp",
   },
   {
+    id: "game",
+    name: "Game lab",
+    kind: "local",
+    departments: ["tech"],
+    blurb: { en: "Play a Rust game frame by frame, look at it, replay it and turn its numbers", ar: "تشغيل لعبة رست إطارًا بإطار، والنظر إليها وإعادتها وضبط أرقامها" },
+    mcp: ["game"],
+    keywords: ["game", "playtest", "game engine", "لعبة", "ألعاب"],
+    url: "https://kun.databayt.org/en/docs/departments/tech",
+  },
+  {
     id: "filmcraft",
     name: "FilmCraft",
     logo: "/logos/filmcraft.png",
