@@ -4,7 +4,6 @@ import { test } from "node:test"
 
 import type { SettingTab } from "./pure.ts"
 import { CRM_RE, panelChoices, GEAR_SOURCES, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
-import { pickKey } from "../production/settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })
 const group = (key: string) => ({ key, label: L(key), options: [{ value: "a", label: L("A") }] })
@@ -19,9 +18,7 @@ const RAW = {
   sentence: L("{case}"),
 }
 
-test("a department's choices are kept under their own key; Video keeps the key it had", () => {
-  assert.equal(gearPickKey("video", null), pickKey(null))
-  assert.equal(gearPickKey("video", "p-v001"), pickKey("p-v001"))
+test("a department's choices are kept under their own key", () => {
   assert.equal(gearPickKey("sales", null), "kun.gear.sales._new")
   assert.notEqual(gearPickKey("sales", null), gearPickKey("support", null))
 })

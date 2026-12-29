@@ -36,8 +36,11 @@ export function videoTabs(doc: Pick<SettingsDoc, "tabs" | "jobs">, sel: Selectio
 export const openTab = (doc: Pick<SettingsDoc, "open">, tabs: readonly SettingTab[]): string | null =>
   doc.open && tabs.some((t) => t.id === doc.open) ? doc.open : null
 
-/** Where the choices of a NEW film are kept on this computer (an open film has its own). */
-export const pickKey = (film: string | null): string => `kun.video.settings.${film ?? "_new"}`
+/**
+ * Where choices are kept on this computer: an open film has its own key, a NEW film one per repo, so one brand's format
+ * never opens another's. The old `_new` key, shared by every repo, is no longer read.
+ */
+export const pickKey = (film: string | null, repo: string): string => `kun.video.settings.${film ?? `_new:${repo || "all"}`}`
 
 // ---- the fallback: the choices hard-coded today (an older kun has no `station settings`) ----------
 

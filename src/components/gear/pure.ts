@@ -207,9 +207,8 @@ export function initialPicks(doc: SettingsDoc, hasFilm: boolean, saved?: unknown
 
 // ---- where the choices are kept, which tab opens first -----------------------------------------
 
-/** Where a department's choices are kept on this computer. Video keeps the key it always had (one set per film). */
-export const gearPickKey = (dept: string, project: string | null): string =>
-  dept === "video" ? `kun.video.settings.${project ?? "_new"}` : `kun.gear.${dept}.${project ?? "_new"}`
+/** Where a department's choices are kept on this computer. Video's strip has its own keys (`pickKey` in production/settings-pure.ts). */
+export const gearPickKey = (dept: string, project: string | null): string => `kun.gear.${dept}.${project ?? "_new"}`
 
 /** The tab the panel opens on: the one kun names, else the support desk, else the first. Null with no tabs. */
 export function firstTab(doc: SettingsDoc): string | null {

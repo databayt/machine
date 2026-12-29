@@ -3,7 +3,7 @@
 //
 // The rule (#106, section 3b): the kind of work is chosen and no required detail of its formula is open (Rust says
 // `ready`). Then a ring runs for AUTO_START_MS and the request moves to the chat. It runs only when ALL of these hold:
-// the person touched something in this opening of the panel, the composition is ready, `autoStarts(settings)`, nothing
+// the person touched something in this opening of the panel, the composition is ready, `startsAlone` (never a film), nothing
 // runs, the panel is open, nothing holds it and Esc did not stop it. Any touch, and the release of a hold, start the
 // whole time again. It fires once per composition. Opening the panel with remembered choices touches nothing: no ring.
 
@@ -46,7 +46,7 @@ export interface EnoughState {
 
 /** What the page knows from outside the reducer. */
 export interface EnoughEnv {
-  /** `autoStarts(settings)`. */
+  /** `startsAlone(dept, autoStarts(settings))`. */
   autoStart: boolean
   /** A run is going. */
   busy: boolean
@@ -73,6 +73,12 @@ export function compKey(c: { formula: string | null; set: Record<string, string>
   const slots = Object.entries(c.set).filter(([k]) => k !== "new").sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return JSON.stringify([c.formula, slots, c.record ?? null])
 }
+
+/**
+ * Whether a department's request may start by itself, over the person's setting. A film never does: its menu is several
+ * tabs of choices, read for longer than the ring, and the order starts a whole production. The round button starts it.
+ */
+export const startsAlone = (dept: string, setting: boolean): boolean => setting && dept !== "video"
 
 /** The level the panel shows: no formula or not ready is `more`; ready with questions left is `enough`; with none, `full`. */
 export function levelOf(s: Pick<EnoughState, "comp" | "ready" | "questions" | "pending">): Level {

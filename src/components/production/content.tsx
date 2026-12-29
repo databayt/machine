@@ -154,7 +154,7 @@ export function ProductionStrip({
       const d = parsed ?? FALLBACK_SETTINGS
       const hasFilm = !!id
       // Saved on this computer: a new film's choices; an open film's only when a lock was refused (or an older kun).
-      const saved = readSaved(pickKey(id))
+      const saved = readSaved(pickKey(id, repo))
       const base = !parsed && id ? { ...defaultSettings(filmVariants ? filmVariants.split(",") : []) } : {}
       const keepKind = hasFilm && picksRef.current.kind ? { kind: picksRef.current.kind } : {}
       setDoc(d)
@@ -212,10 +212,12 @@ export function ProductionStrip({
     setPicks(next)
     if (!id) {
       onTouch?.(g.key, picks[g.key] !== value)
-      return writeSaved(pickKey(null), next)
+      // Only what the person chose: the rest stays kun's defaults, which may change.
+      const key = pickKey(null, repo)
+      return writeSaved(key, { ...readSaved(key), [g.key]: value })
     }
     if (g.key === "kind") return
-    const local = () => writeSaved(pickKey(id), next)
+    const local = () => writeSaved(pickKey(id, repo), next)
     // An open film's choice re-locks the stage that owns it; a kun that cannot falls back to saving it here.
     if (fallback || !g.stage) return local()
     lockStage(id, g.stage, { set: { [g.key]: value } }).then(() => setReload((n) => n + 1), local)

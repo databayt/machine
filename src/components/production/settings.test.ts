@@ -94,7 +94,9 @@ test("composeLocal: a new film plans with today's settings slots, an open film c
   assert.deepEqual(open.set, c.set, "the slots still feed every later fill")
 })
 
-test("a new film's choices are kept under their own key", () => {
-  assert.equal(pickKey(null), "kun.video.settings._new")
-  assert.equal(pickKey("f-1"), "kun.video.settings.f-1")
+test("a new film's choices are kept per repo, an open film's under its own key", () => {
+  assert.equal(pickKey(null, "sajiyah"), "kun.video.settings._new:sajiyah")
+  assert.notEqual(pickKey(null, "sajiyah"), pickKey(null, "hogwarts"))
+  assert.equal(pickKey(null, ""), "kun.video.settings._new:all")
+  assert.equal(pickKey("f-1", "sajiyah"), "kun.video.settings.f-1")
 })

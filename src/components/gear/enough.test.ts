@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { AUTO_START_MS, type EnoughEnv, type EnoughEvent, type EnoughState, compKey, initialEnough, levelOf, progressOf, ringOn, step, touchedSlots } from "./enough.ts"
+import { AUTO_START_MS, type EnoughEnv, type EnoughEvent, type EnoughState, compKey, initialEnough, levelOf, progressOf, ringOn, startsAlone, step, touchedSlots } from "./enough.ts"
 
 const ENV: EnoughEnv = { autoStart: true, busy: false, open: true }
 const A = compKey({ formula: "sales.quote", set: { school: "Al-Ibda" } })!
@@ -51,6 +51,15 @@ test("a touched, ready composition runs the ring from the moment it is ready, an
   s = run([[7000, { t: "tick" }], [9000, { t: "touch", key: "school", changed: false }], [20000, { t: "tick" }]], ENV, s)
   assert.equal(s.fires, 1)
   assert.equal(s.since, null)
+})
+
+test("a film never starts by itself; the other departments follow the setting", () => {
+  assert.equal(startsAlone("video", true), false)
+  assert.equal(startsAlone("sales", true), true)
+  assert.equal(startsAlone("sales", false), false)
+  const s = step(run(touchedReady(0), { ...ENV, autoStart: startsAlone("video", true) }), { t: "tick" }, { ...ENV, autoStart: startsAlone("video", true) }, 60000)
+  assert.equal(s.since, null)
+  assert.equal(s.fires, 0)
 })
 
 test("not with a required detail open", () => {

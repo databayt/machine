@@ -200,7 +200,9 @@ export function composerKeys(
       return;
     }
     // The gear and send never show together, so with text in the box Escape closes the panel.
+    // While the auto-start ring runs the key goes on to the panel, whose first Escape only stops the ring.
     if (settings?.open && e.key === "Escape") {
+      if (settings.progress != null) return;
       e.preventDefault();
       settings.onToggle();
       return;

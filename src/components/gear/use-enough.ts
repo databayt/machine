@@ -21,6 +21,7 @@ import {
   initialEnough,
   levelOf,
   progressOf,
+  startsAlone,
   step,
   touchedSlots,
 } from "./enough"
@@ -43,7 +44,8 @@ export function useEnough(o: EnoughOptions): EnoughKit {
   const { dept, repo, sub, block, lang, busy, open, composed, onAutoStart } = o
   const outside = !!o.hold
   const enabled = !!onAutoStart
-  const [auto, setAuto] = useState(false)
+  const [setting, setSetting] = useState(false)
+  const auto = startsAlone(dept, setting)
   const env: EnoughEnv = { autoStart: auto, busy, open }
   const envRef = useRef(env)
   envRef.current = env
@@ -67,8 +69,8 @@ export function useEnough(o: EnoughOptions): EnoughKit {
     if (!enabled || !open) return
     let live = true
     void loadSettings()
-      .then((s) => live && setAuto(s ? autoStarts(s) : false))
-      .catch(() => live && setAuto(false))
+      .then((s) => live && setSetting(s ? autoStarts(s) : false))
+      .catch(() => live && setSetting(false))
     return () => {
       live = false
     }
