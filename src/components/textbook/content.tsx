@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
 import { ErrorLine, Muted, Pill, type T, word } from "../support/parts"
-import { type Act, act, loadLine } from "./actions"
+import { type Act, act, loadLine, type Verdict } from "./actions"
 import { BookView } from "./book"
 import { copy, kinds, stages } from "./config"
 import { type Book, type Line, booksOf, doneCount, gradesOf, groupWaiting } from "./pure"
@@ -17,7 +17,7 @@ import { type Book, type Line, booksOf, doneCount, gradesOf, groupWaiting } from
 /** While a book is being worked on, its state is read again this often. */
 const REFRESH_MS = 60_000
 
-export type Doing = (action: Act, id?: string, verdict?: "retry" | "same" | "different") => Promise<boolean>
+export type Doing = (action: Act, id?: string, verdict?: Verdict) => Promise<boolean>
 
 export function TextbookPanel({ view, lang }: { view: "books" | "waiting"; lang: Locale }): React.JSX.Element {
   const isAr = lang === "ar"

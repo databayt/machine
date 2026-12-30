@@ -9,7 +9,8 @@ export async function loadLine(): Promise<Line | null> {
 }
 
 export type Act = "run" | "first" | "later" | "decide" | "pause" | "resume"
-export const act = (action: Act, id?: string, verdict?: "retry" | "same" | "different"): Promise<void> =>
+export type Verdict = "retry" | "reviewed" | "same" | "different"
+export const act = (action: Act, id?: string, verdict?: Verdict): Promise<void> =>
   invoke("plugin:textbook|textbook_act", { action, id: id ?? null, verdict: verdict ?? null })
 
 /** The free links found for a book's lessons that wait for a person. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { booksOf, gradesOf, groupWaiting, parseChapters, parseLine } from "./pure.ts"
+import { booksOf, gradesOf, groupWaiting, parseChapters, parseLine, scanUrl } from "./pure.ts"
 
 const book = (id: string, over: object = {}) => ({ id, grade: id.split("-")[1], title: { ar: id }, stages: { source: true, edition: false }, next: "edition", ...over })
 const line = (over: object = {}) => parseLine({ stages: ["source", "edition"], books: [book("sd-g9-math"), book("sd-g12-art"), book("sd-g12-biology", { first: true })], waiting: [], ...over })!
@@ -31,4 +31,11 @@ test("a found link that is not https never reaches the screen", () => {
   const [c] = parseChapters({ chapters: [{ chapter: "c3", lessons: [{ key: "c3/l4", materials: [m("https://a.org"), m("javascript:alert(1)")] }] }, {}] })
   assert.deepEqual(c.lessons[0].materials.map((x) => x.url), ["https://a.org"])
   assert.deepEqual(parseChapters(null), [])
+})
+test("the pages a person looks at open in the book's own scan", () => {
+  const [b] = line({ books: [book("sd-g12-physical-education", { review: { open: [58], unreadable: [19, "x", 22], ask: 1 } })] }).books
+  assert.deepEqual(b.review, { open: [58], unreadable: [19, 22], ask: false })
+  assert.equal(line().books[0].review, null)
+  assert.equal(scanUrl(b.id, 19), "https://cdn.databayt.org/catalog/sd/g12/physical-education/textbook.pdf#page=19")
+  assert.equal(scanUrl("../x", 1), null)
 })

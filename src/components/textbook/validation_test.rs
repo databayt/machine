@@ -5,6 +5,7 @@ fn an_action_takes_exactly_what_it_needs() {
     assert_eq!(act_args("pause", None, None).unwrap(), ["pause", "--json"]);
     assert_eq!(act_args("run", Some("sd-g12-arabic-grammar"), None).unwrap(), ["run", "sd-g12-arabic-grammar", "--json"]);
     assert_eq!(act_args("decide", Some("sd-g12-biology"), Some("same")).unwrap(), ["decide", "sd-g12-biology", "same", "--json"]);
+    assert_eq!(act_args("decide", Some("sd-g12-art"), Some("reviewed")).unwrap()[2], "reviewed");
 }
 
 #[test]

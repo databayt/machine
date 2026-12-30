@@ -34,6 +34,10 @@ export const copy = {
   approved: { en: "Approved. Students see the links after the upload, in a few minutes.", ar: "تمت الموافقة. يراها الطلاب بعد الرفع خلال دقائق." },
   noLinks: { en: "Nothing good was found", ar: "لم يوجد ما يصلح" },
   openLink: { en: "Open", ar: "افتح" },
+  openPages: { en: "Pages still in question", ar: "صفحات لم تُحسم بعد" },
+  badPrint: { en: "Pages where the print cannot be read, marked in the text", ar: "صفحات لا تُقرأ طباعتها، معلّمة في النص" },
+  accept: { en: "I looked: publish them marked", ar: "راجعتها: انشرها معلّمة" },
+  accepted: { en: "Accepted. The next run publishes the book.", ar: "تم القبول. ينشر التشغيل القادم الكتاب." },
   again: { en: "Try the book again", ar: "جرّب الكتاب مرة أخرى" },
 } satisfies Record<string, Copy>
 

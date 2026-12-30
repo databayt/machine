@@ -10,6 +10,7 @@ import { copy, kinds, stages, whys } from "./config"
 import type { Doing } from "./content"
 import { MaterialsView } from "./materials"
 import { type Book, type Line, groupWaiting } from "./pure"
+import { ReviewView } from "./review"
 
 /** What the numbers of a stage say, when it has any. */
 function detail(b: Book, stage: string, t: T): string | null {
@@ -33,7 +34,8 @@ function detail(b: Book, stage: string, t: T): string | null {
 export function BookView({ book, line, isAr, t, busy, doing, onBack }: { book: Book; line: Line; isAr: boolean; t: T; busy: boolean; doing: Doing; onBack: () => void }) {
   const [started, setStarted] = useState(false)
   const waits = groupWaiting(line.waiting.filter((w) => w.id === book.id), [book])
-  const locked = busy || line.loop?.running === true || line.loop?.paused === true
+  const working = busy || line.loop?.running === true
+  const locked = working || line.loop?.paused === true
   return (
     <div className="flex flex-col gap-3">
       <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1.5 text-xs transition-colors duration-150">
@@ -77,6 +79,7 @@ export function BookView({ book, line, isAr, t, busy, doing, onBack }: { book: B
       ))}
       {line.remote ? null : (
         <>
+          <ReviewView book={book} busy={working} doing={doing} t={t} />
           <div className="flex flex-wrap items-center gap-2">
             {book.step.can ? (
               <Pill variant="default" disabled={locked || started} onClick={() => void doing("run", book.id).then(setStarted)}>

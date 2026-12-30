@@ -18,7 +18,7 @@ pub fn act_args(action: &str, id: Option<&str>, verdict: Option<&str>) -> Result
         "run" | "first" | "later" | "decide" => {
             args.push(id.filter(|i| valid_id(i)).ok_or_else(|| bad("book id"))?.to_owned());
             if action == "decide" {
-                let v = verdict.filter(|v| matches!(*v, "retry" | "same" | "different"));
+                let v = verdict.filter(|v| matches!(*v, "retry" | "reviewed" | "same" | "different"));
                 args.push(v.ok_or_else(|| bad("verdict"))?.to_owned());
             }
         }

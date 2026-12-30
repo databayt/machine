@@ -22,6 +22,8 @@ export type Book = {
   fixed: boolean
   step: Step
   person: { verdict: string; on: string } | null
+  /** The pages of a held-back book: still disputed, unreadable in print, and whether a person's OK is what is missing. */
+  review: { open: number[]; unreadable: number[]; ask: boolean } | null
 }
 export type Wait = { kind: string; id: string; text: string }
 export type Loop = { paused: boolean; running: boolean; ticks: string[]; last: { on: string; text: string } | null }
@@ -33,6 +35,14 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null)
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
 
+const pageNos = (v: unknown): number[] => arr(v).filter((n): n is number => Number.isInteger(n) && (n as number) > 0)
+
+/** The printed page itself: the book's PDF on the CDN, opened at that page. Null for an id that is not a book's. */
+export function scanUrl(id: string, page: number): string | null {
+  const m = /^([a-z]{2,})-(g\d{1,2})-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(id)
+  return m ? `https://cdn.databayt.org/catalog/${m[1]}/${m[2]}/${m[3]}/textbook.pdf#page=${page}` : null
+}
+
 function parseBook(v: unknown): Book | null {
   const b = obj(v)
   const id = str(b.id)
@@ -42,6 +52,7 @@ function parseBook(v: unknown): Book | null {
   const t = obj(b.title)
   const name = str(t.ar) ?? str(t.en) ?? id
   const person = obj(b.person)
+  const review = obj(b.review)
   return {
     id,
     grade,
@@ -61,6 +72,7 @@ function parseBook(v: unknown): Book | null {
     fixed: b.fixed === true,
     step: { can: obj(b.step).can === true, why: str(obj(b.step).why) },
     person: str(person.verdict) ? { verdict: str(person.verdict)!, on: str(person.on) ?? "" } : null,
+    review: b.review ? { open: pageNos(review.open), unreadable: pageNos(review.unreadable), ask: review.ask === true } : null,
   }
 }
 
