@@ -1,0 +1,23 @@
+// meeting — the words of the agreed tasks: the strip over the note and the list the person approves.
+export const agreedCopy = {
+  writing: { en: "Claude is writing the meeting's summary…", ar: "يكتب Claude ملخص الاجتماع…" },
+  review: { en: "Review tasks", ar: "راجع المهام" },
+  title: { en: "Tasks agreed in the meeting", ar: "المهام المتفق عليها في الاجتماع" },
+  hint: { en: "Choose what becomes an issue. An issue goes to GitHub, where others can read it, and says only the title below.", ar: "اختر ما يصبح مهمة على GitHub. يقرؤها آخرون هناك، ولا تحمل إلا العنوان أدناه." },
+  reading: { en: "Claude is sorting the tasks…", ar: "يرتّب Claude المهام…" },
+  none: { en: "Every task here has its issue.", ar: "لكل مهمة هنا رابطها على GitHub." },
+  include: { en: "File this task", ar: "افتح هذه المهمة" },
+  taskTitle: { en: "Title", ar: "العنوان" },
+  repo: { en: "Repo", ar: "المستودع" },
+  sub: { en: "Department", ar: "القسم" },
+  owner: { en: "Owner", ar: "المسؤول" },
+  priority: { en: "Priority", ar: "الأولوية" },
+  join: { en: "Add them to the current sprint", ar: "أضفها إلى السبرنت الحالي" },
+  auto: { en: "Let Kun's sprint loop work on them by itself", ar: "دع كن ينفّذها بنفسه ضمن السبرنت" },
+  file: { en: "File issues", ar: "افتح المهام" },
+  filing: { en: "Filing…", ar: "جارٍ الفتح…" },
+  joining: { en: "Adding to the sprint…", ar: "جارٍ الإضافة إلى السبرنت…" },
+  joined: { en: "Added to the sprint", ar: "أُضيفت إلى السبرنت" },
+  close: { en: "Close", ar: "إغلاق" },
+  unmarked: { en: "The issue is open, but its line in the note has changed, so the link was not added there.", ar: "فُتحت المهمة، لكن سطرها في الملاحظة تغيّر فلم يُضف الرابط إليه." },
+}

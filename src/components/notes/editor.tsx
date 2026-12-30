@@ -11,6 +11,7 @@ import { tr } from "../chat/config"
 import { notesRead, notesWrite } from "./actions"
 import { AUTOSAVE_MS, copy } from "./config"
 import { EditorSkeleton } from "./loading"
+import { holdOpen } from "./open"
 import { errorText, joinNote, splitNote, stampDate } from "./pure"
 import { onNotesChanged } from "./use-notes"
 
@@ -26,8 +27,8 @@ export function Editor({ lang, path, stamp, onSaved }: { lang: Locale; path: str
   const area = useRef<HTMLTextAreaElement>(null)
 
   const load = useCallback(
-    (initial: boolean) => {
-      notesRead(path)
+    async (initial: boolean) => {
+      await notesRead(path)
         .then((text) => {
           if (!initial && dirty.current) return
           const s = splitNote(text)
@@ -59,13 +60,16 @@ export function Editor({ lang, path, stamp, onSaved }: { lang: Locale; path: str
   }, [path, onSaved])
 
   useEffect(() => {
-    load(true)
-    const off = onNotesChanged(() => load(false))
+    void load(true)
+    const off = onNotesChanged(() => void load(false))
     return () => {
       off()
       void flush()
     }
   }, [load, flush])
+
+  // Text another part of the app adds to this note (a meeting's summary) goes in after what is typed here is saved.
+  useEffect(() => holdOpen({ path, flush, reload: () => load(false) }), [path, flush, load])
 
   useEffect(() => {
     if (body !== null) area.current?.focus({ preventScroll: true })

@@ -13,7 +13,8 @@ use super::{
 };
 
 /// The people of `departments/team.json`, by name. Pure.
-pub(super) fn owners_of(json: &str) -> Vec<Owner> {
+#[must_use]
+pub fn owners_of(json: &str) -> Vec<Owner> {
     let doc: Value = serde_json::from_str(json).unwrap_or_default();
     let text = |p: &Value, k: &str| p[k].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
     let people = doc["people"].as_array().into_iter().flatten();
@@ -47,10 +48,22 @@ pub(super) fn filed(stdout: &str) -> Option<Filed> {
     Some(Filed { url: url.to_owned(), existed: v["created"] == false })
 }
 
-/// Opens the issue, as the signed-in GitHub account.
-pub(super) async fn file(args: Vec<String>) -> Result<Filed, EndingError> {
+/// Opens the issue, as the signed-in GitHub account. `args` are the script's own (`meeting` files its agreed tasks here too).
+///
+/// # Errors
+/// When kun or node is not on this computer, or the script or GitHub refuses.
+pub async fn file(args: Vec<String>) -> Result<Filed, EndingError> {
+    let out = script("scripts/issues/ensure.mjs", args).await?;
+    filed(&out).ok_or_else(|| EndingError::Failed("the issue script gave no address".to_owned()))
+}
+
+/// What one of kun's scripts printed; its last words of complaint when it failed.
+///
+/// # Errors
+/// When kun or node is not on this computer, the script takes too long, or it fails.
+pub async fn script(rel: &str, args: Vec<String>) -> Result<String, EndingError> {
     let kun = crate::engine::kun_dir();
-    let script = kun.join("scripts/issues/ensure.mjs");
+    let script = kun.join(rel);
     if !script.is_file() {
         return Err(EndingError::NoScript);
     }
@@ -62,9 +75,8 @@ pub(super) async fn file(args: Vec<String>) -> Result<Filed, EndingError> {
         .await
         .map_err(|_| EndingError::Failed("GitHub did not answer in time".to_owned()))?
         .map_err(|e| EndingError::Failed(e.to_string()))?;
-    let said = String::from_utf8_lossy(&out.stdout);
-    match filed(&said) {
-        Some(f) if out.status.success() => Ok(f),
-        _ => Err(EndingError::Failed(String::from_utf8_lossy(&out.stderr).lines().rev().find_map(clean).unwrap_or_else(|| "the issue script gave no reason".to_owned()))),
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
+    Err(EndingError::Failed(String::from_utf8_lossy(&out.stderr).lines().rev().find_map(clean).unwrap_or_else(|| "the script gave no reason".to_owned())))
 }

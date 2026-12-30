@@ -3,8 +3,9 @@
 // Not React: the page holds one of these and the room's buttons call it.
 import type { Room } from "livekit-client"
 
-import { notesRead, notesWrite } from "../notes/actions"
+import { editNote } from "../notes/open"
 import { eventNote } from "./note"
+import { setWriting } from "./note-work"
 import { transcriptAppend, transcriptEndTrack, transcriptFeed, transcriptMaySave, transcriptPlace, transcriptStart, transcriptStop, transcriptSummary } from "./transcript-actions"
 import { ANNOUNCE_EVERY_MS, TOPIC, announceBytes, diffTaps, speakerName } from "./transcript-pure"
 import { Taps } from "./transcript-tap"
@@ -173,9 +174,13 @@ export class TranscribeSession {
     if (!(await transcriptMaySave())) return { kind: "private" }
     try {
       const note = await eventNote(this.o.uid, this.o.title, this.o.lang)
-      const out = await transcriptAppend(await notesRead(note.path), lines, this.o.lang)
-      if (!out.kept) return { kind: "failed", message: "the note has no room for the transcript" }
-      await notesWrite(note.path, out.body)
+      let out = { kept: 0, total: 0 }
+      const saved = await editNote(note.path, async (text) => {
+        const next = await transcriptAppend(text, lines, this.o.lang)
+        out = next
+        return next.kept ? next.body : null
+      })
+      if (!saved) return { kind: "failed", message: "the note has no room for the transcript" }
       void this.minutes(note.path, lines)
       return { kind: "saved", kept: out.kept, total: out.total }
     } catch (e) {
@@ -183,15 +188,15 @@ export class TranscribeSession {
     }
   }
 
-  /** The minutes, above the transcript that is already saved. The note is read again: the person may have written in it since. */
+  /** The minutes, above the transcript that is already saved. The note is read again: the person may have written in it since, and may be in it now. */
   private async minutes(path: string, lines: Line[]): Promise<void> {
     this.o.hooks.onMinutes("writing")
+    setWriting(path, true)
     const added = await (async () => {
       const section = await transcriptSummary(lines, this.o.lang)
-      const body = section && (await transcriptPlace(await notesRead(path), section, this.o.lang))
-      if (body) await notesWrite(path, body)
-      return !!body
+      return !!section && (await editNote(path, (text) => transcriptPlace(text, section, this.o.lang)))
     })().catch(() => false)
+    setWriting(path, false)
     this.o.hooks.onMinutes(added ? "added" : "none")
   }
 }

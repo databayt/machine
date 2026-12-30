@@ -16,6 +16,10 @@ use crate::{
 };
 
 mod actions;
+mod agreed;
+mod agreed_actions;
+mod agreed_plan;
+mod agreed_types;
 pub mod replay;
 mod summary;
 mod transcript;
@@ -36,6 +40,8 @@ pub enum MeetError {
     Api(#[from] ApiError),
     #[error(transparent)]
     Voice(#[from] VoiceError),
+    #[error(transparent)]
+    File(#[from] crate::ending::EndingError),
     #[error("هناك نص يعمل بالفعل · a transcript is already running")]
     Busy,
     #[error("لا يوجد نص بهذا الرقم · there is no such transcript")]
@@ -43,7 +49,7 @@ pub enum MeetError {
     #[error("عدد المتحدثين كبير · a transcript follows 12 voices at most")]
     TooMany,
     #[error(
-        "قسم خاص: النص يُعرض ولا يُحفظ · private department: the transcript is shown and not saved"
+        "قسم خاص: لا يخرج ما قيل فيه من هذا الجهاز · private department: nothing said in it leaves this computer"
     )]
     Private,
 }
@@ -154,7 +160,12 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             actions::transcript_may_save,
             actions::transcript_append,
             actions::transcript_summary,
-            actions::transcript_place
+            actions::transcript_place,
+            agreed_actions::agreed_open,
+            agreed_actions::agreed_plan,
+            agreed_actions::agreed_file,
+            agreed_actions::agreed_mark,
+            agreed_actions::agreed_join
         ])
         .build()
 }

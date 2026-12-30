@@ -89,7 +89,7 @@ pub struct Ending {
 /// A person an open item can be given to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "ending/types.ts")]
-pub(super) struct Owner {
+pub struct Owner {
     pub login: String,
     pub name: String,
 }
@@ -118,7 +118,7 @@ pub(super) struct Draft {
 /// The issue an open item became.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "ending/types.ts")]
-pub(super) struct Filed {
+pub struct Filed {
     pub url: String,
     /// It was there already: nothing new was opened.
     pub existed: bool,

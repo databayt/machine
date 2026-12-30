@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
+import { AgreedBar } from "../meeting/agreed-bar"
 import { BAR, COL, glass } from "../messages/styles"
 import { useOffice } from "../office/state"
 import { notesCreate, notesSync } from "./actions"
@@ -99,6 +100,7 @@ export default function Notes({ lang }: { lang: Locale }): React.JSX.Element {
             {t(errorText(error))}
           </p>
         )}
+        {path && meta?.event && <AgreedBar key={path} lang={lang} path={path} version={meta.updatedAt} />}
         {path ? (
           <Editor key={path} lang={lang} path={path} stamp={meta?.updatedAt ?? null} onSaved={reload} />
         ) : (

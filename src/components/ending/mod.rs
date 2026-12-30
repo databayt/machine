@@ -17,8 +17,9 @@ mod types;
 mod undo;
 mod verify;
 
+pub use file::{file as file_issue, owners_of, script};
 pub use registry::note;
-pub use types::{Ending, EndingError};
+pub use types::{Ending, EndingError, Filed, Owner};
 
 use tauri::{
     Runtime,
