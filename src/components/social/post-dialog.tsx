@@ -73,7 +73,7 @@ export function PostBody({ item, s, q, isAr, onClose, intent, onBusy }: Props & 
         {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
         {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
         <StepPanel item={item} d={d} isAr={isAr} />
-        {d.editing ? null : <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />}
+        {d.editing ? null : <AdSection key={item.key} item={item} reload={q.reload} asked={d.step === "ad"} isAr={isAr} />}
       </div>
     </>
   )

@@ -1,4 +1,5 @@
 // social — the ads' pure half: the budget's bounds and steps, the chip's words, money and counts as text, the order of the list (no React, no IPC, so node can test it).
+import { isVideoUrl } from "./pure.ts"
 import type { AdLimits, AdRow, AdState, QueueAd, QueueItem } from "./types.ts"
 
 /** kun's bounds until its answer says otherwise (an older kun sends no limits). */
@@ -66,6 +67,15 @@ export const adChipDim = (ad: Pick<QueueAd, "state">): boolean => ad.state === "
 export const canSwitch = (state: AdState): boolean => state === "active" || state === "paused"
 /** Whether "Add ad" is offered: the post may carry one and has none running or waiting (kun replaces an ended or failed ad). */
 export const canAddAd = (x: Pick<QueueItem, "ad" | "adEligible">): boolean => x.adEligible === true && (!x.ad || x.ad.state === "ended" || x.ad.state === "failed")
+export type AdBlock = "video" | "channel" | "schedule" | "failed" | "sending"
+/** Why a post cannot take an ad (kun boosts a Facebook video that is scheduled, paused or published); null when it can, or has one. */
+export function adBlock(x: Pick<QueueItem, "ad" | "adEligible" | "state" | "channel" | "mediaUrls">): AdBlock | null {
+  if (x.adEligible || (x.ad && x.ad.state !== "ended")) return null
+  if (!x.mediaUrls.some(isVideoUrl)) return "video"
+  if (x.state === "waiting") return "schedule"
+  if (x.channel !== "facebook") return "channel"
+  return x.state === "failed" ? "failed" : "sending"
+}
 /** A published post's ad starts, and spends, as soon as it is added; any other post's ad waits for the post. */
 export const startsNow = (x: Pick<QueueItem, "state">): boolean => x.state === "published"
 /** An ad that is over or failed keeps its numbers and can be removed, not changed. */

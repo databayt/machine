@@ -3,7 +3,7 @@
 // social — the post dialog's hands. PostMenu is the "…" at the card's top end, one word per action: the controls first (Edit, Pause or
 // Resume, Time — as the state allows; a waiting post: Edit, Schedule, Send; a failed one: Edit), then the rest (platforms, Review,
 // Media, Return, Reason, Rewrite), then Copy, and Delete last. StepPanel sits under the card and shows only what an action needs next: the time and
-// its button, a confirm, the reject reasons, the media library, the failure reason, an error. (The ad has its own section, always shown: ad-section.tsx.)
+// its button, a confirm, the reject reasons, the media library, the failure reason, an error. ("Ad" brings its own section, ad-section.tsx, into view.)
 import { CheckIcon, EllipsisIcon } from "lucide-react"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -36,15 +36,19 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
     </DropdownMenuItem>
   )
   // One word each. The controls first — Edit, Pause, Time — as far as the state allows, then the rest; Delete is always last.
+  // The ad: its section under the card opens on it, or says why this post can have none. Nothing is spent from the menu.
+  const ad = item1("ad", step("ad"), copy.mAd)
   let remove: React.ReactNode = null
   let lead: React.ReactNode[] = []
   let rest: React.ReactNode[] = []
   if (!pressable(item, d)) lead = []
   else if (item.state === "published") {
     if (item.url) lead.push(item1("open", go(() => void openExternal(item.url as string)), copy.mOpen))
+    lead.push(ad)
   } else if (item.state === "failed") {
     // kun does not edit a failed post in place: the editor's Save returns it to waiting first (use-post-dialog).
     if (canUnschedule(item)) lead.push(item1("edit", go(() => d.setEditing(true)), copy.mEdit))
+    lead.push(ad)
     remove = item1("del", step("remove"), copy.deletePost, true)
     if (item.error) rest.push(item1("why", step("why"), copy.mReason))
     if (canUnschedule(item)) rest.push(item1("ret", go(d.unschedule), copy.mReturn))
@@ -52,13 +56,13 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
   } else if (item.state === "scheduled" || item.state === "paused") {
     if (canEditText(item)) lead.push(item1("edit", go(() => d.setEditing(true)), copy.mEdit))
     lead.push(item.state === "paused" ? item1("res", go(d.resume), copy.mResume) : item1("pause", go(d.pause), copy.mPause))
-    lead.push(item1("time", step("time"), copy.mTime))
+    lead.push(item1("time", step("time"), copy.mTime), ad)
     remove = item1("del", step("remove"), copy.deletePost, true)
     rest = [item1("media", go(() => d.setLibrary(!d.library)), copy.mMedia)]
     if (canUnschedule(item)) rest.push(item1("ret", go(d.unschedule), copy.mReturn))
   } else {
     // Waiting: nothing is queued yet, so no Pause; Delete asks why (the reject reasons).
-    lead = [item1("edit", go(() => d.setEditing(true)), copy.mEdit), item1("sch", step("time"), copy.mSchedule), item1("send", step("send"), copy.mSend)]
+    lead = [item1("edit", go(() => d.setEditing(true)), copy.mEdit), item1("sch", step("time"), copy.mSchedule), item1("send", step("send"), copy.mSend), ad]
     remove = item1("del", step("reject"), copy.deletePost, true)
     rest = d.available.map((ch) => (
       // A platform toggles in place: the menu stays open so both can be picked.

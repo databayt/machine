@@ -2,31 +2,35 @@
 
 // social — the "Ad" section of the post editor, for a post with a video (kun's `adEligible`), always shown under the card. No ad yet: the budget steppers (default $2 a day for 3 days) and Add ad. An ad: its
 // switch (running or paused ads), the steppers with Save, and Remove. Every change is asked of kun, then the queue is read again; kun's sentence is shown when it refuses.
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import { Switch } from "@/components/ui/switch"
 import { useAction } from "@/lib/use-action"
+import { cn } from "@/lib/utils"
 
 import { ErrorLine, Pill } from "../support/parts"
 import { socialAdsOp } from "./actions"
 import { BudgetSteppers } from "./ad-budget"
 import { adProblemText } from "./ads"
-import { budgetProblem, canEditBudget, canSwitch, DEFAULT_LIMITS, defaultBudget, money, sameBudget, startsNow, type Budget } from "./ads-pure"
+import { adBlock, budgetProblem, canEditBudget, canSwitch, DEFAULT_LIMITS, defaultBudget, money, sameBudget, startsNow, type Budget } from "./ads-pure"
 import { copy } from "./config"
 import { Chip, Num } from "./parts"
-import { isVideoUrl } from "./pure"
 import { AdMoneyLine } from "./queue-row-ad"
 import type { QueueItem } from "./types"
 import type { AdOp } from "./types"
 
-export function AdSection({ item, reload, isAr }: { item: QueueItem; reload: () => Promise<void>; isAr: boolean }) {
+export function AdSection({ item, reload, asked, isAr }: { item: QueueItem; reload: () => Promise<void>; /** "Ad" was picked in the post's menu: the section comes into view and is tinted, or says why there can be none. */ asked: boolean; isAr: boolean }) {
   const t = tr(isAr)
   const act = useAction()
   const ad = item.ad && item.ad.state !== "ended" ? item.ad : null
   const [draft, setDraft] = useState<Budget | null>(null)
   const [confirm, setConfirm] = useState(false)
   const limits = DEFAULT_LIMITS
+  const at = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (asked) at.current?.scrollIntoView({ block: "nearest" })
+  }, [asked])
   const budget = draft ?? (ad ? { dollars: ad.dollars, days: ad.days } : defaultBudget(limits))
   const problem = budgetProblem(budget.dollars, budget.days, limits)
   const send = (op: AdOp, after?: () => void) =>
@@ -40,11 +44,17 @@ export function AdSection({ item, reload, isAr }: { item: QueueItem; reload: () 
     })
 
   if (!item.adEligible && !ad) {
-    // kun boosts only a queued Facebook video, so a waiting draft with a video says what comes first.
-    return item.state === "waiting" && item.mediaUrls.some(isVideoUrl) ? <p className="text-muted-foreground border-foreground/10 border-t pt-3 text-xs">{t(copy.adAfterSchedule)}</p> : null
+    // A waiting video always says what comes first; the other reasons are said when the ad is asked for.
+    const why = adBlock(item) ?? "video"
+    if (!asked && why !== "schedule") return null
+    return (
+      <p ref={at as React.Ref<HTMLParagraphElement>} role="status" className="text-muted-foreground border-foreground/10 border-t pt-3 text-xs">
+        {t(copy.adBlocks[why])}
+      </p>
+    )
   }
   return (
-    <section aria-label={t(copy.adSection)} className="border-foreground/10 flex flex-col gap-2 border-t pt-3">
+    <section ref={at} aria-label={t(copy.adSection)} className={cn("flex flex-col gap-2 transition-colors", asked ? "bg-muted rounded-xl p-3" : "border-foreground/10 border-t pt-3")}>
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground text-xs">{t(copy.adSection)}</span>
         {ad ? <Chip tone={ad.state === "active" ? "ok" : ad.state === "failed" ? "fail" : "run"}>{t(copy.adStates[ad.state])}</Chip> : null}

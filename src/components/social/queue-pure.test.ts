@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyMoves, arrayMove, clampIndex, indexAtX, isMovable, itemOfDraft, keyTarget, mergeQueue, planMove, sortItems, stepDelta, canEditText, stateTone } from "./queue-pure.ts"
+import { applyMoves, arrayMove, clampIndex, indexAtX, isMovable, itemOfDraft, keyTarget, mergeQueue, planMove, sortItems, startIndex, stepDelta, canEditText, stateTone } from "./queue-pure.ts"
 import type { AnsweredDraft, QueueItem, QueuedVariant } from "./types.ts"
 
 const NOW = new Date("2026-12-08T12:00:00Z").getTime()
@@ -105,4 +105,20 @@ test("a paused post is editable, never movable by drag, and listed on the timeli
   assert.equal(canEditText(paused), true)
   assert.equal(isMovable(paused, NOW), false)
   assert.equal(stateTone("paused"), "muted")
+})
+
+test("the queue opens on today's post: a failed or missed one is behind it, a published one never", () => {
+  // Local times: "today" is the person's own day, whatever zone the test runs in.
+  const at = (n: number, h: number) => new Date(2026, 11, 30 + n, h, 30).toISOString()
+  const now = new Date(2026, 11, 30, 21, 53).getTime()
+  const old = [v("fail", "failed", at(-21, 20)), v("late", "scheduled", at(-6, 20)), v("pub", "published", at(0, 9))]
+  const open = (drafts: AnsweredDraft[], variants: QueuedVariant[]) => {
+    const list = mergeQueue(drafts, variants)
+    return list[startIndex(list, now)]?.id
+  }
+  assert.equal(open([d("today", { plannedFor: at(0, 20) }), d("undated")], [...old, v("next", "scheduled", at(1, 20))]), "today", "today's post, though its hour has passed")
+  assert.equal(open([d("undated")], [...old, v("next", "scheduled", at(1, 20))]), "next")
+  assert.equal(open([d("undated"), d("later", { plannedFor: at(-2, 20) })], old), "later", "nothing ahead: the last missed one")
+  assert.equal(open([d("undated")], []), "undated")
+  assert.equal(startIndex([], now), 0)
 })

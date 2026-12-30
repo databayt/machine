@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { adChipDim, adChipLabel, adChipShown, budgetProblem, canAddAd, canEditBudget, canStepDays, canStepDollars, canSwitch, count, defaultBudget, fit, limitsOf, money, sameBudget, sortAds, startsNow, stepDays, stepDollars } from "./ads-pure.ts"
+import { adBlock, adChipDim, adChipLabel, adChipShown, budgetProblem, canAddAd, canEditBudget, canStepDays, canStepDollars, canSwitch, count, defaultBudget, fit, limitsOf, money, sameBudget, sortAds, startsNow, stepDays, stepDollars } from "./ads-pure.ts"
 import { itemOfVariant } from "./queue-pure.ts"
 import type { AdRow, QueuedVariant } from "./types.ts"
 
@@ -100,4 +100,14 @@ test("Add ad is offered on an eligible post with no ad, or one that ended or fai
 test("only a published post's ad starts at once", () => {
   assert.equal(startsNow({ state: "published" }), true)
   for (const state of ["scheduled", "paused", "waiting"] as const) assert.equal(startsNow({ state }), false, state)
+})
+
+test("why a post cannot take an ad, and nothing to say when it can or already has one", () => {
+  const post = (o: Partial<QueuedVariant>) => itemOfVariant({ id: "p", kind: "scheduled", brand: "balqalam", channel: "facebook", text: "p", mediaUrls: ["https://cdn.x/a.mp4"], when: "2026-12-31T18:30:00Z", ...o })
+  assert.equal(adBlock(post({ adEligible: true })), null)
+  assert.equal(adBlock(post({ ad: { id: "a", state: "active", dollars: 6, days: 3, spent: 0 } })), null)
+  assert.equal(adBlock(post({ mediaUrls: ["https://cdn.x/a.png"] })), "video")
+  assert.equal(adBlock(post({ channel: "tiktok" })), "channel")
+  assert.equal(adBlock(post({ kind: "failed" })), "failed")
+  assert.equal(adBlock({ ...post({}), state: "waiting", channel: null }), "schedule")
 })

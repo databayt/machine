@@ -1,7 +1,7 @@
 "use client"
 
 // social — Queue: every post in one row of full-width slides (the media at its true ratio, the words beside it), scrolled sideways;
-// under the row, the arrows at the start side (under the words), and "config queue" on its own line below them. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
+// it opens on today's post (startIndex), the earlier ones a step back; under the row, the arrows at the start side (under the words), and "config queue" on its own line below them. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
@@ -12,6 +12,7 @@ import { copy } from "./config"
 import { PostDialog } from "./post-dialog"
 import type { Origin } from "./morph-content"
 import { QueueManager } from "./queue-manager"
+import { startIndex } from "./queue-pure"
 import { QueueSlide } from "./queue-slide"
 import type { QueueItem } from "./types"
 import { usePending } from "./use-pending"
@@ -31,7 +32,9 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
   const snapshot = useRef<QueueItem | null>(null)
 
   const items = q.items
-  const index = Math.max(0, items.findIndex((x) => x.key === curKey))
+  // Until a post is in view (or when the one in view left the queue), today's post is the current one.
+  const found = items.findIndex((x) => x.key === curKey)
+  const index = found >= 0 ? found : startIndex(items)
   const opened = openKey ? (items.find((x) => x.key === openKey) ?? snapshot.current) : null
   if (opened && openKey) snapshot.current = items.find((x) => x.key === openKey) ?? snapshot.current
 
@@ -51,12 +54,15 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
     setCurKey(x.key)
     slides.current[items.indexOf(x)]?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" })
   }
-  // After a move the current post is somewhere else in the row: bring it back into view.
+  // On opening, and after a move put the current post somewhere else in the row: bring it into view. Nothing counts as done
+  // until the slide is there.
   const lastIndex = useRef(0)
   useEffect(() => {
-    if (index !== lastIndex.current && curKey) slides.current[index]?.scrollIntoView({ inline: "start", block: "nearest" })
+    const el = slides.current[index]
+    if (!el) return
+    if (index !== lastIndex.current) el.scrollIntoView({ inline: "start", block: "nearest" })
     lastIndex.current = index
-  }, [index, curKey])
+  }, [index, curKey, count, q.loaded])
 
   // The config may still be on its way (the brand marks fall back to the initial letter); the posts do not wait for it.
   if (!q.loaded) return <Muted>{t(copy.loading)}</Muted>

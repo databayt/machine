@@ -74,6 +74,17 @@ export function mergeQueue(drafts: AnsweredDraft[], variants: QueuedVariant[]): 
   })
 }
 
+/**
+ * Where the queue opens: the first post still to go out whose date is today (from the start of the local day) or later. What is
+ * before it (failed, missed) stays one step back. With nothing ahead, the last missed post; with no dates at all, the first post.
+ */
+export function startIndex(list: QueueItem[], now: number = Date.now()): number {
+  const today = new Date(now).setHours(0, 0, 0, 0)
+  const dated = (x: QueueItem) => !!x.when && x.state !== "failed" && x.state !== "published"
+  const next = list.findIndex((x) => dated(x) && ms(x.when) >= today)
+  return next >= 0 ? next : Math.max(0, list.findLastIndex(dated))
+}
+
 /** Whether a post may be dragged: waiting with a planned date, or scheduled, at least two minutes ahead and not locked by kun. */
 export const isMovable = (x: QueueItem, now: number = Date.now()): boolean =>
   !x.locked && (x.state === "scheduled" || (x.state === "waiting" && x.source === "draft")) && !!x.when && ms(x.when) > now + MIN_AHEAD

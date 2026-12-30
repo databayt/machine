@@ -11,6 +11,7 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { MorphContent, type Origin } from "./morph-content"
+import { startIndex } from "./queue-pure"
 import { indexAtPoint, NO_FILTER, readsRtl } from "./queue-manager-pure"
 import { movable, QueueRow, type RowHands } from "./queue-row"
 import type { QueueItem } from "./types"
@@ -40,6 +41,17 @@ export function QueueManager({ q, s, isAr, brand, from, onClose }: { q: ReturnTy
   const { setFilter } = m
   // Before the first paint: the dialog never shows another brand's rows for a frame.
   useLayoutEffect(() => setFilter({ ...NO_FILTER, brand: brandKey }), [setFilter, brandKey])
+  // Once, when the brand's rows are first there: the list opens on today's post, the earlier ones above it.
+  const box = useRef<HTMLDivElement | null>(null)
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    const first = rows.current[0]
+    const row = rows.current[startIndex(m.shown)]
+    if (placed.current || m.filter.brand !== brandKey || !m.shown.length || !box.current || !first || !row) return
+    placed.current = true
+    box.current.scrollTop = row.offsetTop - first.offsetTop
+    scrolled.current = box.current.scrollTop
+  }, [m.shown, m.filter.brand, brandKey])
   const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), setTime: m.setTime, reload: q.reload }
   // Click and hold (220 ms, or a press that moves 6 px) starts a drag on the row itself; the click that ends a drag opens nothing.
   const press = useRef<{ key: string; x: number; y: number; timer: number } | null>(null)
@@ -100,6 +112,7 @@ export function QueueManager({ q, s, isAr, brand, from, onClose }: { q: ReturnTy
           <>
         <div
           ref={(el) => {
+            box.current = el
             if (el) el.scrollTop = scrolled.current
           }}
           onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}

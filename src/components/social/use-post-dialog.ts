@@ -20,7 +20,7 @@ import type { DismissReason, QueueItem } from "./types"
 import type { Social } from "./use-social"
 import type { useQueue } from "./use-queue"
 
-export type Step = "idle" | "time" | "send" | "remove" | "reject" | "why"
+export type Step = "idle" | "time" | "send" | "remove" | "reject" | "why" | "ad"
 /** What the dialog opens on: a step, or the text editor ("edit"). */
 export type Intent = Step | "edit"
 
