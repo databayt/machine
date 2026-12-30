@@ -18,7 +18,7 @@
 //! computer can fix · `tick` and `tick_service` the loop body · `log` the local log · `state` throttles · `lock` the cross-process
 //! lock · `wire`, `service` and `service_loop` the report service · `overturn` the self-pause · `work` the work · `board`,
 //! `board_types`, `board_data`, `detail` the board · `board_cmd` and `actions` the commands · `queries` the held rows · `cli` the
-//! headless mode · `waiting` the opened-issue queue, read only.
+//! headless mode.
 
 pub mod act;
 mod actions;
@@ -48,7 +48,6 @@ pub mod state;
 pub mod tick;
 pub mod tick_service;
 pub mod types;
-pub mod waiting;
 pub mod wire;
 pub mod work;
 

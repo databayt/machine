@@ -137,5 +137,5 @@ async fn judge_now() -> Result<Summary, String> {
 }
 
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![take, reject, judge_now, board_cmd::reports_board, board_cmd::report_detail, board_cmd::report_evidence, board_cmd::undo_report, board_cmd::pause_reports, super::waiting::waiting_issues]
+    tauri::generate_handler![take, reject, judge_now, board_cmd::reports_board, board_cmd::report_detail, board_cmd::report_evidence, board_cmd::undo_report, board_cmd::pause_reports]
 }

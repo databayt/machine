@@ -93,25 +93,3 @@ key: string, value: string, };
  * Who paused the judge, why, and when (ISO). The service holds it for every machine; while it is set no verdict acts on its own.
  */
 export type Pause = { by: string, why: string, at: string, };
-
-/**
- * The queue as the Issues screen draws it.
- */
-export type Waiting = { on: boolean, issues: Array<WaitingIssue>, };
-
-/**
- * One issue on the queue, ready to draw.
- */
-export type WaitingIssue = { repo: string, number: number, title: string, author: string, 
-/**
- * `waiting`, `running`, `asks` (a person must answer) or `done`.
- */
-state: string, why: string, 
-/**
- * The machine that holds it, while it runs.
- */
-machine: string | null, 
-/**
- * Minutes until a machine may take it, 0 when it may now.
- */
-minutes: number, };
