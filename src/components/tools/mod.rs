@@ -41,7 +41,7 @@ struct Spec {
     version_arg: Option<&'static str>,
 }
 
-const SPECS: [Spec; 9] = [
+const SPECS: [Spec; 11] = [
     Spec { id: "blender", label: "Blender", bins: &["blender"], apps: &["/Applications/Blender.app/Contents/MacOS/Blender"], version_arg: Some("--version") },
     Spec { id: "ffmpeg", label: "FFmpeg", bins: &["ffmpeg"], apps: &[], version_arg: Some("-version") },
     Spec { id: "whisper-cli", label: "Whisper", bins: &["whisper-cli"], apps: &[], version_arg: Some("--version") },
@@ -51,6 +51,8 @@ const SPECS: [Spec; 9] = [
     Spec { id: "artcraft", label: "ArtCraft", bins: &["artcraft"], apps: &["/Applications/ArtCraft.app/Contents/MacOS/ArtCraft"], version_arg: None },
     Spec { id: "filmcraft", label: "FilmCraft", bins: &["filmcraft"], apps: &["/Applications/FilmCraft.app/Contents/MacOS/FilmCraft"], version_arg: None },
     Spec { id: "photocraft", label: "PhotoCraft", bins: &["photocraft"], apps: &["/Applications/PhotoCraft.app/Contents/MacOS/PhotoCraft"], version_arg: None },
+    Spec { id: "soundcraft", label: "SoundCraft", bins: &["soundcraft"], apps: &["/Applications/SoundCraft.app/Contents/MacOS/SoundCraft"], version_arg: None },
+    Spec { id: "effectcraft", label: "EffectCraft", bins: &["effectcraft"], apps: &["/Applications/EffectCraft.app/Contents/MacOS/EffectCraft"], version_arg: None },
 ];
 
 const KEY_ENVS: [&str; 2] = ["JEV_API_KEY", "TYPESAFE_API_KEY"];
