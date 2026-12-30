@@ -48,3 +48,21 @@ export const ladder = {
   notReady: { en: "not ready", ar: "غير جاهز" },
   private: { en: "Private work stops at Claude.", ar: "العمل الخاص يتوقف عند Claude." },
 } as const
+
+/** "Sign in everything" (all.tsx). */
+export const allCopy = {
+  button: { en: "Sign in everything", ar: "سجّل الدخول في كل شيء" },
+  hint: { en: "Code agents, chat seats and accounts. Kun stops only where a person must act.", ar: "وكلاء البرمجة ومقاعد المحادثة والحسابات. يتوقف كُن فقط حيث يلزم شخص." },
+  checking: { en: "Checking what is signed out…", ar: "جارٍ فحص ما ليس مسجّلاً…" },
+  allDone: { en: "Everything is signed in.", ar: "كل شيء مسجّل الدخول." },
+  left: { en: "{n} left for you", ar: "بقي لك {n}" },
+  waiting: { en: "Next", ar: "التالي" },
+  working: { en: "Signing in…", ar: "جارٍ تسجيل الدخول…" },
+  done: { en: "Signed in", ar: "تم تسجيل الدخول" },
+  failed: { en: "It did not go through", ar: "لم يكتمل" },
+  skipped: { en: "Skipped", ar: "تم تخطيه" },
+  timeout: { en: "The page waited too long", ar: "انتظرت الصفحة طويلاً" },
+  skip: { en: "Skip this one", ar: "تخطَّ هذا" },
+  stop: { en: "Stop", ar: "إيقاف" },
+  open: { en: "Open", ar: "افتح" },
+} as const

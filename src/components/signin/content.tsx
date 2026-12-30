@@ -2,7 +2,8 @@
 
 // The sign-in table (Settings → Agents, under the launchers) and the ladder strip (Settings → Model).
 // Both are VIEWS over what the app already knows: the readiness state, the web seats, the brain and providers
-// status. Nothing here installs, signs in or fixes anything: a row that is not ready links to Setup at its step.
+// status. The table itself fixes nothing: a row that is not ready links to Setup at its step, and the card above it
+// ("Sign in everything", all.tsx) does the signing in.
 // A web seat's sign-in is asked one row at a time, when its Check is tapped, and never opens a page by itself.
 import Link from "next/link"
 import { ChevronRightIcon } from "lucide-react"
@@ -18,6 +19,7 @@ import { Dot } from "../menu/ui"
 import { useReadiness } from "../setup/use-readiness"
 import { webSeats, webStatus } from "../brainstorm/actions"
 import type { SeatInfo, SeatList } from "../brainstorm/types"
+import { SigninAll } from "./all"
 import { agentNames, copy, ladder } from "./config"
 import {
   agentRows,
@@ -57,11 +59,11 @@ function When({ date, isAr }: { date: Date | null; isAr: boolean }) {
   )
 }
 
-/** Settings → Agents: one row per code agent and per web seat. Reads; never fixes. */
+/** Settings → Agents: the sign-in card, then one row per code agent and per web seat. */
 export default function SigninContent({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const { inApp, view, steps, removed } = useReadiness(isAr)
+  const { inApp, view, steps, removed, load } = useReadiness(isAr)
   const [seats, setSeats] = useState<SeatList | null>(null)
   const [checks, setChecks] = useState<Record<string, { cell: SeatCell; at: Date } | "busy">>({})
 
@@ -94,6 +96,7 @@ export default function SigninContent({ lang }: { lang: Locale }) {
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
+      <SigninAll lang={lang} onDone={load} />
       <p className="text-xs text-muted-foreground">{t(copy.label)}</p>
       <div className="min-w-0 overflow-x-auto rounded-2xl bg-background">
         <table className="w-full min-w-[34rem] text-sm">

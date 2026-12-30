@@ -11,6 +11,7 @@ import { Muted } from "@/components/atom/state"
 import type { Locale } from "@/components/local/config"
 import { AppScreen } from "@/components/template/app-screen"
 
+import { SigninAll } from "../signin/all"
 import { copy } from "./config"
 import { AccountDetail } from "./detail"
 import { EntityForm } from "./form"
@@ -32,7 +33,13 @@ export default function Accounts({ lang }: { lang: Locale }) {
       {(e) => {
         if (!e.complete) return <EntityForm initial={e} isAr={isAr} onSaved={(v) => { saved(v); void reload() }} />
         if (!view || !recipes || !status) return <AccountsSkeleton item={item !== null} />
-        if (item === null) return <AccountList view={view} lang={lang} probing={probing} />
+        if (item === null)
+          return (
+            <div className="flex flex-col gap-6">
+              <SigninAll lang={lang} onDone={reload} />
+              <AccountList view={view} lang={lang} probing={probing} />
+            </div>
+          )
         const recipe = recipes.find((r) => r.id === item)
         return recipe ? (
           <AccountDetail recipe={recipe} asked={params.get("for")} brands={e.brands} status={status} lang={lang} onChange={() => void reload()} />

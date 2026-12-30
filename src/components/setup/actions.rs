@@ -158,7 +158,8 @@ async fn readiness_doctor_fix(channel: Channel<RunEvent>) -> Result<GateView, Re
 }
 
 /// `concierge_task_open` — opens one of the step's sign-in pages in the app, parked and hidden, with kun's
-/// adapter when it has one. The address is kun's index, else the step's own `url`: never one from JavaScript.
+/// adapter when it has one. The address is the one the terminal agent's CLI printed (`cli_signin`), kun's index, else
+/// the step's own `url`: never one from JavaScript.
 ///
 /// # Errors
 /// An unknown step, a task the step does not list, no https page for it, or the window is gone.
@@ -169,7 +170,7 @@ async fn concierge_task_open<R: Runtime>(
     step: String,
     task: Option<String>,
 ) -> Result<String, ReadinessError> {
-    tasks::task_open(app, step, task)
+    tasks::task_open(app, step, task).await
 }
 
 /// `concierge_github_start` — starts gh's web sign-in and returns its one-time code.
@@ -231,6 +232,7 @@ fn concierge_task_place<R: Runtime>(app: AppHandle<R>, task: String, rect: crate
 #[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
 fn concierge_task_close<R: Runtime>(app: AppHandle<R>, task: String) {
     if crate::brainstorm::valid_task_id(&task) {
+        super::cli_signin::cancel(&task);
         crate::brainstorm::close_task(&app, &task);
     }
 }

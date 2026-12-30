@@ -25,6 +25,7 @@ mod actions;
 mod agents;
 mod cards;
 mod catalog;
+mod cli_signin;
 pub mod concierge;
 mod config;
 mod doctor;

@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Runtime};
 
-use super::{catalog, concierge, github, model::{self, ReadinessError}, state::{iso_now, recheck_seat}};
+use super::{catalog, cli_signin, concierge, github, model::{self, ReadinessError}, state::{iso_now, recheck_seat}};
 
 /// The step with this id, from kun's catalog on this computer.
 pub(super) fn find_step(id: &str) -> Result<model::Step, ReadinessError> {
@@ -16,8 +16,7 @@ pub(super) fn web_err(e: crate::brainstorm::WebError) -> ReadinessError {
     ReadinessError::Other(e.to_string())
 }
 
-#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
-pub(super) fn task_open<R: Runtime>(
+pub(super) async fn task_open<R: Runtime>(
     app: AppHandle<R>,
     step: String,
     task: Option<String>,
@@ -33,11 +32,17 @@ pub(super) fn task_open<R: Runtime>(
         if !crate::brainstorm::valid_task_id(&task) || !step_tasks(&step).contains(&task.as_str()) {
             return Err(ReadinessError::Invalid("this step does not list that page"));
         }
-        let url = std::fs::read_to_string(dir.join("index.json"))
-            .ok()
-            .and_then(|t| index_url(&t, &task))
-            .filter(|u| !u.is_empty())
-            .or_else(|| step_url(&step).map(str::to_owned));
+        let url = if let Some(cli) = cli_signin::cli(&task) {
+            // A page left from an earlier try holds an old address.
+            crate::brainstorm::close_task(&app, &task);
+            Some(cli_signin::start(cli).await?)
+        } else {
+            std::fs::read_to_string(dir.join("index.json"))
+                .ok()
+                .and_then(|t| index_url(&t, &task))
+                .filter(|u| !u.is_empty())
+                .or_else(|| step_url(&step).map(str::to_owned))
+        };
         let path = dir.join(format!("{task}.js"));
         let adapter = std::fs::metadata(&path)
             .ok()
@@ -51,8 +56,38 @@ pub(super) fn task_open<R: Runtime>(
         (page_task_id(&step.id), step_url(&step).or(own).map(str::to_owned), String::new())
     };
     let url = url.ok_or(ReadinessError::Invalid("this page has no address yet"))?;
-    crate::brainstorm::open_task_for(&app, &crate::brainstorm::TaskPage { id: id.clone(), url }, &adapter).map_err(web_err)?;
+    forget_asked(&id);
+    crate::brainstorm::open_task_for(&app, &crate::brainstorm::TaskPage { id: id.clone(), url }, &adapter).map_err(|e| {
+        cli_signin::cancel(&id);
+        web_err(e)
+    })?;
     Ok(id)
+}
+
+/// What each open page last asked the person.
+static ASKED: std::sync::Mutex<std::collections::BTreeMap<String, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Whether `task` asks for something it did not ask at the last poll: the window comes forward once for it, and not every
+/// second while the person is in another app.
+fn newly_asked(task: &str, detail: &str) -> bool {
+    let mut asked = ASKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    asked.insert(task.to_owned(), detail.to_owned()).as_deref() != Some(detail)
+}
+
+/// A page that is opened again asks again.
+fn forget_asked(task: &str) {
+    ASKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(task);
+}
+
+/// Closes a terminal agent's page and says how its sign-in ended.
+fn cli_over<R: Runtime>(app: &AppHandle<R>, task: &str, ok: bool) -> concierge::TaskStatus {
+    cli_signin::cancel(task);
+    crate::brainstorm::close_task(app, task);
+    if ok {
+        concierge::TaskStatus::new(concierge::TaskState::Done, "")
+    } else {
+        concierge::TaskStatus::new(concierge::TaskState::Error, "the agent did not take the sign-in; try again")
+    }
 }
 
 /// Keys a finished key task already stored this run, so a second poll never reads the page again.
@@ -64,6 +99,10 @@ pub(super) async fn task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Re
     use concierge::{TaskState, TaskStatus, key_provider, state_of};
     if !crate::brainstorm::valid_task_id(&task) {
         return Err(ReadinessError::Invalid("not a task id"));
+    }
+    // A terminal agent's own word comes before the page's.
+    if let Some(ok) = cli_signin::ended(&task) {
+        return Ok(cli_over(&app, &task, ok));
     }
     let known = crate::brainstorm::known_seat_ids();
     let config_seat = crate::brainstorm::seats::config_seat(&task).filter(|s| known.iter().any(|k| k == s)).map(str::to_owned);
@@ -81,14 +120,19 @@ pub(super) async fn task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Re
                 },
                 // GitHub's page types the code `gh` is waiting on.
                 None if task == github::TASK => github::device_code().map_or_else(|| serde_json::json!({}), |c| serde_json::json!({ "code": c })),
-                None => serde_json::json!({}),
+                None => cli_signin::input(&task),
             };
             let after = crate::brainstorm::eval_task(&app, &task, crate::brainstorm::task_step_script(&input)).await.map_err(web_err)?;
             status = state_of(&after);
             raw = after;
         }
-        TaskState::YourTurn => crate::brainstorm::bring_to_front(&app),
+        TaskState::YourTurn if newly_asked(&task, &status.detail) => crate::brainstorm::bring_to_front(&app),
         _ => {}
+    }
+    if status.state == TaskState::Done && cli_signin::cli(&task).is_some() {
+        // The whole detail: `state_of` clips it, and the code in it goes to the CLI and nowhere else.
+        let code = raw.get("detail").and_then(serde_json::Value::as_str).and_then(cli_signin::shown_code);
+        return Ok(cli_over(&app, &task, cli_signin::finish(&task, code).await));
     }
     if status.state == TaskState::Done
         && let Some(seat) = &config_seat
@@ -147,4 +191,19 @@ pub(super) async fn task_input(step_id: String) -> Result<crate::brainstorm::sea
     })
     .await
     .map_err(|e| ReadinessError::Other(e.to_string()))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_comes_forward_once_for_each_thing_a_page_asks() {
+        let task = "test-asked";
+        assert!(newly_asked(task, "Sign in"));
+        assert!(!newly_asked(task, "Sign in"));
+        assert!(newly_asked(task, "Enter the code"));
+        forget_asked(task);
+        assert!(newly_asked(task, "Enter the code"));
+    }
 }

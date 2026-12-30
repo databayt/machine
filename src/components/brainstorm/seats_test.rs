@@ -124,3 +124,12 @@ fn a_link_in_place_of_a_project_or_the_folder_is_refused() {
     std::os::unix::fs::symlink(&moved, home.path().join("seats/chatgpt/projects")).unwrap();
     assert!(read_config_input(home.path(), "chatgpt", &known()).is_err());
 }
+
+#[test]
+fn a_terminal_agents_sign_in_page_shares_the_seat_of_the_same_account() {
+    let known = vec!["chatgpt".to_owned(), "claude".to_owned()];
+    assert_eq!(task_store_key("claude-login", &known), "claude");
+    assert_eq!(task_store_key("codex-device", &known), "chatgpt");
+    assert_eq!(task_store_key("hermes-login", &known), "task-hermes-login");
+    assert_eq!(task_store_key("claude-login", &[]), "task-claude-login", "kun is not cloned yet");
+}

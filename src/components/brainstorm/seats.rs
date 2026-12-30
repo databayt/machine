@@ -169,10 +169,16 @@ pub fn config_seat(task: &str) -> Option<&str> {
     super::valid_seat_id(seat).then_some(seat)
 }
 
-/// The data store a task page opens in: the seat's own for `<known seat>-config`, else a store of its own.
+/// The data store a task page opens in: the seat's own for `<known seat>-config` and for the terminal agent that signs
+/// in with the same account, so one sign-in serves both; else a store of its own.
 #[must_use]
 pub fn task_store_key(task: &str, known: &[String]) -> String {
-    match config_seat(task) {
+    let same_account = match task {
+        "claude-login" => Some("claude"),
+        "codex-device" => Some("chatgpt"),
+        _ => None,
+    };
+    match config_seat(task).or(same_account) {
         Some(seat) if known.iter().any(|k| k == seat) => seat.to_owned(),
         _ => format!("task-{task}"),
     }
