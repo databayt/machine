@@ -32,7 +32,11 @@ priority: string,
 /**
  * A login of `departments/team.json`.
  */
-owner: string, };
+owner: string, 
+/**
+ * Claude wrote the title for the public. False: it is the note's own words, and the person must read it first.
+ */
+cleaned: boolean, };
 
 /**
  * The note's text with the transcript added, and how many lines fitted.

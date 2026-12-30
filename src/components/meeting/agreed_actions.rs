@@ -82,7 +82,7 @@ pub(super) fn args(t: &AgreedTask, note: &str, by_hand: bool) -> Result<Vec<Stri
     let key = format!("meeting-{}", &crate::notes::store::hash_hex(format!("{note}\n{}", t.line).as_bytes())[..16]);
     let body = format!("## Outcome\n{title}\n\n## Acceptance\n- [ ] {title}\n\nAgreed in a meeting, filed from its note in the Kun app.");
     let mut out: Vec<String> = [
-        "--repo", &t.repo, "--title", &title, "--type", &t.kind, "--dept", &t.sub, "--priority", &t.priority, "--for", &t.owner, "--key", &key, "--body", &body, "--json",
+        "--repo", &t.repo, "--title", &title, "--type", &t.kind, "--dept", &t.sub, "--priority", &t.priority, "--for", &t.owner, "--key", &key, "--body", &body, "--guard", "--json",
     ]
     .map(str::to_owned)
     .to_vec();

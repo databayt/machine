@@ -37,7 +37,7 @@ export function AgreedDialog({ lang, path, onClose }: { lang: Locale; path: stri
         (p) => {
           if (!live) return
           setPlan(p)
-          setRows(p.tasks.map((task) => ({ task, on: true, url: null, error: null })))
+          setRows(p.tasks.map((task) => ({ task, on: task.cleaned, url: null, error: null })))
         },
         (e) => live && setError(why(e)),
       )
@@ -91,6 +91,7 @@ export function AgreedDialog({ lang, path, onClose }: { lang: Locale; path: stri
         </DialogHeader>
         {!plan && !error && <p role="status" className="text-muted-foreground text-sm">{t(copy.reading)}</p>}
         {plan && rows.length === 0 && <p className="text-muted-foreground text-sm">{t(copy.none)}</p>}
+        {rows.some((r) => !r.task.cleaned && !r.url) && <p className="text-sm">{t(copy.raw)}</p>}
         {plan && rows.length > 0 && (
           <ul className="flex flex-col gap-4">
             {rows.map((r, i) => (

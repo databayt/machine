@@ -10,6 +10,7 @@ fn task() -> AgreedTask {
         kind: "ops".into(),
         priority: "P1".into(),
         owner: "aseel".into(),
+        cleaned: true,
     }
 }
 
@@ -19,6 +20,7 @@ fn an_issue_says_only_the_approved_title_and_the_same_task_is_the_same_issue() {
     let after = |flag: &str| a.iter().position(|x| x == flag).map(|i| a[i + 1].as_str());
     assert_eq!((after("--title"), after("--dept"), after("--label")), (Some("Call the school"), Some("outreach"), Some("needs:human")));
     assert!(!a.iter().any(|x| x.contains("Omar") || x.contains("n.md")), "the meeting's own words stay in the note");
+    assert!(a.contains(&"--guard".to_owned()), "the script refuses what must not be public");
     let retitled = AgreedTask { title: "Ring".into(), ..task() };
     let key = |a: &[String]| a[a.iter().position(|x| x == "--key").unwrap() + 1].clone();
     assert_eq!(key(&a), key(&args(&retitled, "n.md", false).unwrap()));

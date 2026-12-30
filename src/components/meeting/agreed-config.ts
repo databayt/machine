@@ -6,6 +6,7 @@ export const agreedCopy = {
   hint: { en: "Choose what becomes an issue. An issue goes to GitHub, where others can read it, and says only the title below.", ar: "اختر ما يصبح مهمة على GitHub. يقرؤها آخرون هناك، ولا تحمل إلا العنوان أدناه." },
   reading: { en: "Claude is sorting the tasks…", ar: "يرتّب Claude المهام…" },
   none: { en: "Every task here has its issue.", ar: "لكل مهمة هنا رابطها على GitHub." },
+  raw: { en: "Claude did not rewrite the unticked titles: they are the meeting's own words. Take out names, numbers and prices before you tick them.", ar: "لم يُعد Claude صياغة العناوين غير المحددة، فهي كلام الاجتماع نفسه. احذف الأسماء والأرقام والأسعار قبل تحديدها." },
   include: { en: "File this task", ar: "افتح هذه المهمة" },
   taskTitle: { en: "Title", ar: "العنوان" },
   repo: { en: "Repo", ar: "المستودع" },

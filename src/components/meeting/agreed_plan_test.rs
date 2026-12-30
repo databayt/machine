@@ -27,6 +27,7 @@ fn only_values_that_exist_are_kept_and_the_name_in_the_note_wins() {
     let row = |i: usize| [&got[i].title, &got[i].repo, &got[i].sub, &got[i].kind, &got[i].priority, &got[i].owner].map(String::as_str);
     assert_eq!(row(0), ["Call the school", "hogwarts", "outreach", "ops", "P1", "aseel"]);
     assert_eq!(row(1), ["Call the school", "kun", "web", "chore", "P2", "abdout"]);
+    assert_eq!(got.iter().map(|t| t.cleaned).collect::<Vec<_>>(), [true, false, false]);
     assert_eq!(row(2), row(1), "two people are called Ali: nobody is guessed");
 }
 
@@ -34,7 +35,7 @@ fn only_values_that_exist_are_kept_and_the_name_in_the_note_wins() {
 fn without_claude_every_task_still_has_a_place() {
     for bad in ["", "][", "I cannot do that."] {
         let got = read(bad, &[task("")], &choices());
-        assert_eq!((got.len(), got[0].repo.as_str(), got[0].owner.as_str()), (1, "kun", "abdout"), "{bad}");
+        assert_eq!((got.len(), got[0].repo.as_str(), got[0].owner.as_str(), got[0].cleaned), (1, "kun", "abdout", false), "{bad}");
     }
 }
 

@@ -110,6 +110,7 @@ pub(super) fn read(answer: &str, tasks: &[Agreed], c: &Choices) -> Vec<AgreedTas
             // The name in the note is what the meeting said; the model's guess comes second.
             let owner = person(&t.who, &c.owners).or_else(|| c.owners.iter().find(|o| o.login == get(|s| &s.owner)));
             AgreedTask {
+                cleaned: !title.is_empty(),
                 line: t.line.clone(),
                 title: if title.is_empty() { one_line(&t.text) } else { title },
                 repo: pick(get(|s| &s.repo), repos.contains(get(|s| &s.repo)), repo),

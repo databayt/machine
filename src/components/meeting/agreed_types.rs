@@ -22,6 +22,8 @@ pub(super) struct AgreedTask {
     pub priority: String,
     /// A login of `departments/team.json`.
     pub owner: String,
+    /// Claude wrote the title for the public. False: it is the note's own words, and the person must read it first.
+    pub cleaned: bool,
 }
 
 /// A sub-department an issue can go to.
