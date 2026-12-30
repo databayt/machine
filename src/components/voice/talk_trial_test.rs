@@ -86,6 +86,7 @@ async fn kun(text: &str, lang: &str) -> Said {
         screen: None,
         time: None,
         chat: vec![],
+        computer: false,
         cancel: Arc::new(AtomicBool::new(false)),
     };
     let (mut said, from) = (Said::default(), Instant::now());

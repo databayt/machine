@@ -16,6 +16,7 @@ fn req(lang: &str) -> BrainRequest {
         screen: None,
         time: None,
         chat: Vec::new(),
+        computer: false,
         cancel: Arc::new(AtomicBool::new(false)),
     }
 }
@@ -133,4 +134,12 @@ fn live_a_turn_asked_from_nowhere_is_answered() {
     assert!(events.iter().any(|(_, e)| matches!(e, BrainEvent::Delta(_))), "no words");
     assert!(matches!(events.last(), Some((_, BrainEvent::Done(ReplySource::Haiku)))), "not answered by kun");
     assert!(!events.iter().any(|(_, e)| matches!(e, BrainEvent::Error { .. })));
+}
+
+#[test]
+fn the_computer_signal_carries_no_words_and_is_offered_only_when_ready() {
+    assert_eq!(parse_line(r#"data: {"type":"computer","text":"delete it"}"#), Some(Wire::Computer));
+    assert!(!request_body(&req("en")).contains("computer"));
+    let body: Value = serde_json::from_str(&request_body(&BrainRequest { computer: true, ..req("en") })).unwrap();
+    assert_eq!(body["computer"], json!(true));
 }

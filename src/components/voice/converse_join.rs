@@ -25,7 +25,8 @@ impl Actor {
     /// cancelled without a trace in the history. Returns the words to ask and the turn the page's line replaces.
     pub(super) fn join_split(&mut self, text: String) -> (String, Option<u32>) {
         let acked = u32::from(self.ack.acked_turn() == self.reply.as_ref().map(|r| r.turn));
-        let Some(r) = self.reply.as_ref() else { return (text, None) };
+        // What Kun says about the computer has no question behind it to join.
+        let Some(r) = self.reply.as_ref().filter(|r| !r.ask.is_empty()) else { return (text, None) };
         if !should_join(true, r.audio_seq > acked, r.began.elapsed()) {
             return (text, None);
         }
@@ -34,6 +35,7 @@ impl Actor {
         if let Some(r) = self.reply.take() {
             r.cancel.store(true, std::sync::atomic::Ordering::Release);
         }
+        self.doing.withdraw(turn);
         let row = self.track.interrupted(Instant::now(), CutBy::More);
         self.logged(row);
         (format!("{ask} {text}"), Some(turn))

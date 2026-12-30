@@ -89,6 +89,7 @@ fn build_now(now: NowNote) {
 pub(super) enum Wire {
     Delta(String),
     Handoff { dept: String, text: String },
+    Computer,
     Done,
     Error(String),
     /// Where the server spent the time (measurement only).
@@ -104,6 +105,7 @@ pub(super) fn parse_line(line: &str) -> Option<Wire> {
     match v["type"].as_str()? {
         "delta" => text("text").map(Wire::Delta),
         "handoff" => Some(Wire::Handoff { dept: text("dept")?, text: text("text")? }),
+        "computer" => Some(Wire::Computer),
         "timing" => timing::parse(&v).map(Wire::Timing),
         "done" => Some(Wire::Done),
         "error" => Some(Wire::Error(text("reason").unwrap_or_default())),
@@ -157,6 +159,9 @@ pub(super) fn request_body(req: &BrainRequest) -> String {
     }
     if !req.chat.is_empty() {
         body["chat"] = req.chat.iter().map(|t| json!({ "role": t.role, "text": t.text })).collect();
+    }
+    if req.computer {
+        body["computer"] = json!(true);
     }
     body.to_string()
 }

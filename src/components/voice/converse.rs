@@ -13,21 +13,15 @@ use std::{
     time::Instant,
 };
 
-#[path = "converse_ack.rs"]
-mod ack;
+#[path = "converse_ack.rs"] mod ack;
 #[path = "converse_barge.rs"] pub mod barge;
-#[path = "converse_clock.rs"]
-pub mod clock;
-#[path = "converse_conf.rs"]
-mod conf;
-#[path = "converse_lang.rs"]
-mod lang;
-#[path = "converse_early.rs"]
-mod early;
-#[path = "converse_floor.rs"]
-mod floor;
-#[path = "converse_heard.rs"]
-mod heard;
+#[path = "converse_clock.rs"] pub mod clock;
+#[path = "converse_conf.rs"] mod conf;
+#[path = "converse_doing.rs"] pub mod doing;
+#[path = "converse_lang.rs"] mod lang;
+#[path = "converse_early.rs"] mod early;
+#[path = "converse_floor.rs"] mod floor;
+#[path = "converse_heard.rs"] mod heard;
 #[path = "converse_handle.rs"]
 mod handle;
 #[path = "converse_hold.rs"]
@@ -104,13 +98,15 @@ pub struct ConverseConfig {
     pub ear: Slot,
     /// Hears whether the person has finished (`turn_judge.rs`).
     pub judge: Option<Judge>,
+    /// What uses the computer (`converse_doing.rs`); none: the conversation only talks.
+    pub doer: Option<Arc<dyn doing::Doer>>,
 }
 
 impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let session = session_config(id, active, hint, hot_prompt);
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false, ear: Slot::default(), judge: None }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false, ear: Slot::default(), judge: None, doer: None }
     }
 }
 
@@ -138,6 +134,8 @@ enum Cmd {
     SpeakEnd(u32),
     /// The wait after turn `.0` began are up (`converse_ack.rs`).
     AckDue(u32),
+    /// News of request `.0` on the computer.
+    Did(u32, doing::News),
 }
 
 #[allow(clippy::struct_excessive_bools)] // independent flags of one state machine
@@ -183,6 +181,7 @@ struct Actor {
     spoken: heard::Spoken,
     /// The dead-mic notice, held while a reply plays (`converse_notice.rs`).
     mic: notice::Notice,
+    doing: doing::Doing,
 }
 
 impl Actor {
@@ -226,6 +225,7 @@ impl Actor {
                     self.release();
                 }
                 Cmd::AckDue(turn) => self.on_ack_due(turn),
+                Cmd::Did(id, news) => self.on_did(id, news),
                 Cmd::SpeakEnd(turn) => {
                     if let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) {
                         r.speak_done = true;
@@ -236,6 +236,7 @@ impl Actor {
             if self.done {
                 return;
             }
+            self.tell_doing();
         }
     }
 

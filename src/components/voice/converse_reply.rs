@@ -25,7 +25,9 @@ use super::{
 /// The reply being written and voiced.
 pub(super) struct Reply {
     pub(super) turn: u32,
+    /// Empty for what Kun says by itself (`converse_doing.rs`).
     pub(super) ask: String,
+    pub(super) lang: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) split: split::Splitter,
     pub(super) speak_tx: Option<Sender<String>>,
@@ -79,15 +81,24 @@ impl Actor {
                 let _ = tx.send(Cmd::BrainEnd(turn));
             });
         }
+        self.reply = Some(self.voiced(turn, text, &lang, cancel));
+        if let Some(spec) = early {
+            self.adopt(spec, turn);
+        }
+    }
+
+    /// An empty reply of `turn` with its voice waiting for sentences.
+    pub(super) fn voiced(&self, turn: u32, ask: String, lang: &str, cancel: Arc<AtomicBool>) -> Reply {
         let (speak_tx, speak_rx) = channel::<String>();
-        let (speaker, tx, stop) = (Arc::clone(&self.speaker), self.tx.clone(), Arc::clone(&cancel));
+        let (speaker, tx, stop, lang) = (Arc::clone(&self.speaker), self.tx.clone(), Arc::clone(&cancel), lang.to_owned());
+        let voice = lang.clone();
         std::thread::spawn(move || {
             for sentence in speak_rx {
                 if stop.load(Ordering::Acquire) {
                     break;
                 }
                 // Only the voice hears the Arabic spelling of a product name; the page and the history keep the Latin one.
-                let res = speaker.speak(&say_names::for_voice(&sentence, &lang), &lang);
+                let res = speaker.speak(&say_names::for_voice(&sentence, &voice), &voice);
                 if stop.load(Ordering::Acquire) {
                     break;
                 }
@@ -95,9 +106,10 @@ impl Actor {
             }
             let _ = tx.send(Cmd::SpeakEnd(turn));
         });
-        self.reply = Some(Reply {
+        Reply {
             turn,
-            ask: text,
+            ask,
+            lang,
             cancel,
             split: split::Splitter::default(),
             speak_tx: Some(speak_tx),
@@ -110,9 +122,6 @@ impl Actor {
             sentences: VecDeque::new(),
             held: Vec::new(),
             began: Instant::now(),
-        });
-        if let Some(spec) = early {
-            self.adopt(spec, turn);
         }
     }
 
@@ -139,6 +148,10 @@ impl Actor {
                 self.emit(ConverseEvent::ReplyDelta { session, turn, text });
             }
             BrainEvent::Handoff { dept, text } => self.emit(ConverseEvent::HandedOff { session, turn, dept, text }),
+            BrainEvent::Computer => {
+                let (ask, lang) = (r.ask.clone(), r.lang.clone());
+                self.act(turn, &ask, &lang, false);
+            }
             BrainEvent::Timing(t) => self.track.timing(t),
             BrainEvent::Done(source) => r.source = Some(source),
             BrainEvent::Error { code, msg } => {
@@ -208,7 +221,9 @@ impl Actor {
     pub(super) fn drop_reply(&mut self) {
         let Some(r) = self.reply.take() else { return };
         r.cancel.store(true, Ordering::Release);
-        self.history.push(ChatTurn { role: "user".into(), text: r.ask });
+        if !r.ask.is_empty() {
+            self.history.push(ChatTurn { role: "user".into(), text: r.ask });
+        }
         if !r.text.trim().is_empty() {
             self.history.push(ChatTurn { role: "assistant".into(), text: r.text });
         }

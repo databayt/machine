@@ -227,6 +227,9 @@ next one; the `kun.converse.*` keys older builds kept are deleted when the voice
 
 ## Brain: `POST /api/machine/talk` (kun)
 Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo?, sub?, block?, screen?, time?, chat? }`: an unset optional field is left out, never `null` (kun refuses it), machine-token auth like `/api/machine/front`.
+`computer: true` goes only while Kun can use the computer (below). kun may then answer `data: {"type":"computer"}` once, with no
+text (kun#632).
+
 Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"type":"handoff","dept":"tech","text":"…"}`,
 `data: {"type":"done"}`, or one `data: {"type":"error","reason":"off|cap|billing|model_error|invalid"}`
 (then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
@@ -421,3 +424,18 @@ One thread listens, checks the language and decodes; while it decodes, new audio
   six tries gave a worst wait of 1.2, 1.0 and 6.4 s; one retry with the cap 0.8, 0.9 and 1.0 s, with no word changed on the clean
   clips. Waits of over 6 s also came with no retries at all while another process used the GPU, so a busy computer is a cause
   the limit cannot remove. The turn log's `decode` and `lag` (EVAL.md) say which one a slow live turn met.
+
+## The computer (machine#340)
+
+`converse_doing.rs` is the rule, `doer.rs` is `dive` behind it. Everything here is off while computer use is off.
+
+- **Whose words.** The brain only says that the turn is for the computer. `dive` gets what the person said, never a word of the
+  brain's: the brain has read the chat, the notes and the brief. It starts from the real turn, never from an early stream, and
+  once a turn. A phrase that starts or ends with "on my computer" (`NAMED`) goes straight there and asks no brain.
+- **Stop.** While a request runs, a whole phrase that means stop ends it at once, with no brain. Esc twice and the pill still do.
+- **Yes.** Only a click on the pill is a yes. Kun says that it waits for one; a spoken "yes" is never an answer, because the
+  microphone hears the whole room.
+- **How it ended** is said when nobody else is talking. The result may hold what was on the screen, so only the voice says it:
+  the page, the history and so kun get a fixed line ("Done, on your computer.").
+- **"Now make it bold".** `dive/earlier.rs` gives the planner the request before this one for five minutes.
+- **Before a release:** any voice in the room can start a request, and an app that was allowed stays allowed until Kun restarts.

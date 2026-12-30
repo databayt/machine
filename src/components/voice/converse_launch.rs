@@ -72,6 +72,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         log: cfg.log,
         ack,
         mic: notice::Notice::default(),
+        doing: super::doing::Doing::new(cfg.doer),
     };
     std::thread::spawn(move || actor.run(&rx));
     ConverseHandle { tx, session, look: cfg.look }

@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use tauri::ipc::{Channel, InvokeBody, Request};
+use tauri::{
+    AppHandle, Runtime,
+    ipc::{Channel, InvokeBody, Request},
+};
 
 #[path = "actions_notice.rs"]
 mod notice;
@@ -44,7 +47,8 @@ fn brain() -> Arc<dyn Brain> {
 /// that is not private in a department whose data may leave (`validation::chat_may_go`, run again on every push).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // the IPC surface: one named argument per field the UI sends
-pub(super) async fn voice_converse_start(
+pub(super) async fn voice_converse_start<R: Runtime>(
+    app: AppHandle<R>,
     lang: Option<String>,
     dept: Option<String>,
     repo: Option<String>,
@@ -94,6 +98,9 @@ pub(super) async fn voice_converse_start(
         super::ear::silero::fetch_missing();
         cfg.ear = super::ear::Slot::of(converse::gate(&cfg.session.vad));
         cfg.judge = super::turn_judge::app();
+        // Computer use, when it is switched on (machine#340).
+        crate::dive::warm(&app);
+        cfg.doer = Some(Arc::new(super::doer::DiveDoer(app)));
         let handle = converse::spawn(cfg, ready.transcriber, brain(), speaker(), sink);
         CURRENT.set(id, handle.clone());
         handle.session()

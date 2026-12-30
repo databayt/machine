@@ -14,6 +14,7 @@ mod actions_words;
 pub mod audio;
 pub mod cleanup;
 pub mod converse;
+mod doer;
 pub mod ear;
 mod early;
 pub mod engine;

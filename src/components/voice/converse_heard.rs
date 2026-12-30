@@ -11,17 +11,23 @@ pub(super) struct Spoken {
     clips: Vec<(String, f64)>,
     played: f64,
     since: Option<Instant>,
+    /// Said without the page being told the words (`converse_doing.rs`): only the echo check may read them.
+    aside: String,
 }
 
 impl Spoken {
+    pub(super) fn aside(words: String) -> Self {
+        Self { aside: words, ..Self::default() }
+    }
+
     /// A clip left for the page.
     pub(super) fn sent(&mut self, sentence: String, secs: f64) {
         self.clips.push((sentence, secs));
     }
 
-    /// Everything sent to the page so far, as one text.
+    /// Everything Kun has said so far, as one text. For comparing on this computer; an aside is in it.
     pub(super) fn text(&self) -> String {
-        self.clips.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(" ")
+        self.clips.iter().map(|c| c.0.as_str()).chain([self.aside.as_str()]).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
     }
 
     /// How long the audio has been playing without a pause, in milliseconds.

@@ -78,3 +78,22 @@ fn the_end_goes_away_unless_something_new_began() {
     b.clear(v);
     assert!(seen.lock().unwrap().last().unwrap().is_none());
 }
+
+#[test]
+fn the_voice_hears_of_a_question_only_when_the_person_must_answer() {
+    let (b, _) = board();
+    let n = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&n);
+    b.told(Some(Arc::new(move |_| *count.lock().unwrap() += 1)));
+    let notes = || Question::Apps { names: vec!["Notes".into()], more: false };
+    let (tx, _rx) = oneshot::channel();
+    b.ask(1, notes(), tx);
+    b.yes();
+    let (tx, _rx) = oneshot::channel();
+    b.ask(2, notes(), tx);
+    assert_eq!(*n.lock().unwrap(), 1, "the second was remembered, so nobody is asked");
+    b.told(None);
+    let (tx, _rx) = oneshot::channel();
+    b.ask(3, send(), tx);
+    assert_eq!(*n.lock().unwrap(), 1, "a typed request tells nobody");
+}

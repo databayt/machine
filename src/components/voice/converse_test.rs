@@ -20,11 +20,11 @@ use super::{
     *,
 };
 
-fn tone(secs: f32) -> Vec<f32> {
+pub(super) fn tone(secs: f32) -> Vec<f32> {
     (0..(secs * 16_000.0) as usize).map(|i| 0.3 * (TAU * 440.0 * i as f32 / 16_000.0).sin()).collect()
 }
 
-fn room(secs: f32) -> Vec<f32> {
+pub(super) fn room(secs: f32) -> Vec<f32> {
     (0..(secs * 16_000.0) as usize).map(|i| 0.0015 * ((i % 7) as f32 - 3.0) / 3.0).collect()
 }
 
@@ -34,13 +34,13 @@ fn mumble(secs: f32) -> Vec<f32> {
 }
 
 /// One spoken sentence of the person: a pause, speech, then silence longer than the 500 ms hangover.
-fn utterance() -> Vec<f32> {
+pub(super) fn utterance() -> Vec<f32> {
     [room(0.5), tone(1.0), room(1.2)].concat()
 }
 
 // ───────────── fakes ─────────────
 
-struct FakeTr {
+pub(super) struct FakeTr {
     n: AtomicUsize,
     lang: &'static str,
     /// Every non-draft decode asked of the model, early or not (an answer from the early cache never gets here).
@@ -67,25 +67,25 @@ impl Transcriber for FakeTr {
     }
 }
 
-struct FakeBrain {
+pub(super) struct FakeBrain {
     script: Vec<BrainEvent>,
     /// First say what was asked, so a test can tell whose words reached the page.
     echo: bool,
     /// After the script, wait until the turn is cancelled.
     hang: bool,
-    seen: Mutex<Vec<BrainRequest>>,
+    pub(super) seen: Mutex<Vec<BrainRequest>>,
     cancelled: AtomicUsize,
 }
 
 impl FakeBrain {
-    fn new(script: Vec<BrainEvent>, hang: bool) -> Arc<Self> {
+    pub(super) fn new(script: Vec<BrainEvent>, hang: bool) -> Arc<Self> {
         Arc::new(Self { script, echo: false, hang, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) })
     }
     /// Answers "Re <what was asked>." and, when `hang`, never ends by itself.
     fn echoes(hang: bool) -> Arc<Self> {
         Arc::new(Self { script: vec![BrainEvent::Done(ReplySource::Haiku)], echo: true, hang, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) })
     }
-    fn says(text: &str) -> Arc<Self> {
+    pub(super) fn says(text: &str) -> Arc<Self> {
         Self::new(vec![BrainEvent::Delta(text.into()), BrainEvent::Done(ReplySource::Haiku)], false)
     }
 }
@@ -119,13 +119,13 @@ impl Brain for FakeBrain {
     }
 }
 
-struct FakeSpeaker {
+pub(super) struct FakeSpeaker {
     fail: bool,
-    said: Mutex<Vec<(String, String)>>,
+    pub(super) said: Mutex<Vec<(String, String)>>,
 }
 
 impl FakeSpeaker {
-    fn new(fail: bool) -> Arc<Self> {
+    pub(super) fn new(fail: bool) -> Arc<Self> {
         Arc::new(Self { fail, said: Mutex::new(Vec::new()) })
     }
 }
@@ -137,15 +137,15 @@ impl Speaker for FakeSpeaker {
     }
 }
 
-struct Rig {
-    h: ConverseHandle,
+pub(super) struct Rig {
+    pub(super) h: ConverseHandle,
     events: Arc<Mutex<Vec<ConverseEvent>>>,
-    brain: Arc<FakeBrain>,
-    speaker: Arc<FakeSpeaker>,
+    pub(super) brain: Arc<FakeBrain>,
+    pub(super) speaker: Arc<FakeSpeaker>,
     tr: Arc<FakeTr>,
 }
 
-fn rig_with(brain: Arc<FakeBrain>, speaker: Arc<FakeSpeaker>, tweak: impl FnOnce(&mut ConverseConfig)) -> Rig {
+pub(super) fn rig_with(brain: Arc<FakeBrain>, speaker: Arc<FakeSpeaker>, tweak: impl FnOnce(&mut ConverseConfig)) -> Rig {
     let events = Arc::new(Mutex::new(Vec::new()));
     let store = Arc::clone(&events);
     let sink: ConverseSink = Arc::new(move |e| store.lock().unwrap().push(e));
@@ -162,16 +162,16 @@ fn rig(brain: Arc<FakeBrain>) -> Rig {
 }
 
 impl Rig {
-    fn feed(&self, pcm: &[f32]) {
+    pub(super) fn feed(&self, pcm: &[f32]) {
         for c in pcm.chunks(1600) {
             self.h.feed(c.to_vec());
         }
     }
     /// Everything but the level meter.
-    fn seen(&self) -> Vec<ConverseEvent> {
+    pub(super) fn seen(&self) -> Vec<ConverseEvent> {
         self.events.lock().unwrap().iter().filter(|e| !matches!(e, ConverseEvent::Level { .. })).cloned().collect()
     }
-    fn wait(&self, what: &str, f: impl Fn(&[ConverseEvent]) -> bool) -> Vec<ConverseEvent> {
+    pub(super) fn wait(&self, what: &str, f: impl Fn(&[ConverseEvent]) -> bool) -> Vec<ConverseEvent> {
         let end = Instant::now() + Duration::from_secs(10);
         loop {
             let seen = self.seen();
@@ -182,7 +182,7 @@ impl Rig {
             std::thread::sleep(Duration::from_millis(5));
         }
     }
-    fn close(&self) -> Vec<ConverseEvent> {
+    pub(super) fn close(&self) -> Vec<ConverseEvent> {
         self.h.stop();
         self.wait("closed", |e| e.iter().any(|x| matches!(x, ConverseEvent::Closed { .. })))
     }
@@ -191,10 +191,10 @@ impl Rig {
 fn user_finals(e: &[ConverseEvent]) -> usize {
     e.iter().filter(|x| matches!(x, ConverseEvent::UserFinal { .. })).count()
 }
-fn done(e: &[ConverseEvent], turn: u32) -> bool {
+pub(super) fn done(e: &[ConverseEvent], turn: u32) -> bool {
     e.iter().any(|x| matches!(x, ConverseEvent::ReplyDone { turn: t, .. } if *t == turn))
 }
-fn barges(e: &[ConverseEvent]) -> Vec<u32> {
+pub(super) fn barges(e: &[ConverseEvent]) -> Vec<u32> {
     e.iter().filter_map(|x| if let ConverseEvent::BargeIn { turn, .. } = x { Some(*turn) } else { None }).collect()
 }
 

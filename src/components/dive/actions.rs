@@ -13,8 +13,10 @@ use super::{
     board::{Board, State as Shown},
     brain::{self, Brain},
     instant::{instant, is_stop},
+    earlier::Earlier,
     session::Session,
     settings,
+    spoken::{Spoken, Tell},
     types::{Notice, Phase, Planner, Update},
 };
 use crate::computer::Hands;
@@ -43,6 +45,7 @@ pub(super) struct Dive {
     /// Kun hears Esc and the person's own keys. Without that nobody could stop it, so it does nothing.
     pub(super) listening: AtomicBool,
     log: Mutex<VecDeque<super::types::LogLine>>,
+    earlier: Earlier,
     /// The listener and the pill were started.
     #[cfg_attr(not(all(target_os = "macos", feature = "voice")), allow(dead_code, reason = "only the Mac has a listener so far"))]
     pub(super) started: AtomicBool,
@@ -118,6 +121,11 @@ pub(super) fn is_arabic(text: &str) -> bool {
 /// # Errors
 /// Why it cannot start.
 pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Option<u32>, String> {
+    request_told(app, text, None)
+}
+
+/// [`request`], with somebody who hears how it goes (`spoken.rs`).
+pub(super) fn request_told<R: Runtime>(app: &AppHandle<R>, text: &str, tell: Option<Tell>) -> Result<Option<u32>, String> {
     if !on() {
         return Err("computer use is off: turn it on in Settings > Computer".to_owned());
     }
@@ -142,6 +150,7 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
     let hands = Arc::new(Hands::new(app).ok_or("computer use is not running")?);
     *lock(&dive.current) = Some(Arc::clone(&hands));
     dive.board.speak_arabic(is_arabic(&text));
+    dive.board.told(tell.clone());
     let request = dive.count.fetch_add(1, Ordering::Relaxed) + 1;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -166,13 +175,17 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
         let end = match quick {
             Some(end) => end,
             None => match dive.planner().await {
-                Ok(mut c) => Session::new(&hands, &emit, &text).giving_way(&touched).run(c.as_mut()).await,
+                Ok(mut c) => Session::new(&hands, &emit, &dive.earlier.with(&text)).giving_way(&touched).run(c.as_mut()).await,
                 Err(why) => Update { phase: Phase::Failed, text: why },
             },
         };
         let n = Notice { request, phase: end.phase, text: end.text.clone() };
         dive.note(&n);
         let _ = app.emit(EVENT, n);
+        dive.earlier.ended(&text, end.phase, &end.text);
+        if let Some(tell) = tell {
+            tell(Spoken::End(end.phase, end.text.clone()));
+        }
         // A newer request keeps its place, and its pill.
         let mine = {
             let mut current = lock(&dive.current);

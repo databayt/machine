@@ -36,10 +36,12 @@ mod brain_claude;
 mod brain_codex;
 #[cfg(target_os = "macos")]
 mod check_macos;
+mod earlier;
 mod instant;
 mod line;
 mod look;
 mod settings;
+mod spoken;
 #[cfg(all(target_os = "macos", feature = "voice"))]
 mod mic;
 #[cfg(target_os = "macos")]
@@ -59,6 +61,7 @@ mod words;
 
 #[cfg(target_os = "macos")]
 pub use check_macos::run as check;
+pub use spoken::{Spoken, Tell, is_stop, ready, start, stop, warm};
 pub use types::{DiveStatus, Grant, LogLine, Notice, Pane, Phase, Planner};
 
 use tauri::{

@@ -46,7 +46,7 @@ pub(super) struct Spec {
 impl Actor {
     /// The request for one turn of the brain, as `start_turn` and an early stream both make it.
     pub(super) fn request(&self, text: String, lang: String, cancel: &Arc<AtomicBool>) -> BrainRequest {
-        BrainRequest { text, lang, history: self.history.clone(), dept: self.dept.clone(), repo: self.repo.clone(), sub: self.sub.clone(), block: self.block.clone(), now: self.now.get(), screen: self.look.screen(), time: self.look.time(), chat: self.look.chat(), cancel: Arc::clone(cancel) }
+        BrainRequest { text, lang, history: self.history.clone(), dept: self.dept.clone(), repo: self.repo.clone(), sub: self.sub.clone(), block: self.block.clone(), now: self.now.get(), screen: self.look.screen(), time: self.look.time(), chat: self.look.chat(), computer: self.doing.ready(), cancel: Arc::clone(cancel) }
     }
 
     /// The listener's early decode found `e.text` at `at`. Starts a held brain stream when nothing is in the way.
@@ -57,6 +57,7 @@ impl Actor {
         let blocked = self.stopping || self.muted || self.reply.is_some() || text.is_empty();
         // A "wait" or a "yeah" is most often no question: the close decides, and no brain is paid for it early.
         let blocked = blocked || super::floor::cue_of(&text).is_some();
+        let blocked = blocked || self.is_doing(&text);
         // Speech since the decode: the person is still talking.
         if blocked || self.barge.loud() != e.loud {
             return;

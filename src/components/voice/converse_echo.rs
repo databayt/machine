@@ -28,7 +28,7 @@ impl Actor {
             self.release();
             return;
         }
-        if !self.took_cue(text, piece.as_ref()) {
+        if !self.took_doing(text, piece.as_ref()) && !self.took_cue(text, piece.as_ref()) {
             self.start_turn(text, piece);
         }
     }

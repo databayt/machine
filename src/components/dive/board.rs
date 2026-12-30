@@ -11,6 +11,7 @@ use std::{
 use tokio::sync::oneshot;
 
 use super::{
+    spoken::{Spoken, Tell},
     types::{Phase, Update},
     words::{self, View},
 };
@@ -46,6 +47,8 @@ struct Inner {
     version: u64,
     /// When the person last typed, clicked or scrolled.
     touched: Option<Instant>,
+    /// Who else hears that a question waits: the voice, for a request it started.
+    told: Option<Tell>,
 }
 
 type Draw = Box<dyn Fn(Option<View>) + Send + Sync>;
@@ -140,6 +143,11 @@ impl Board {
         }
     }
 
+    /// Who hears of the questions of the request that starts now.
+    pub(super) fn told(&self, tell: Option<Tell>) {
+        self.lock().told = tell;
+    }
+
     /// The person used the keyboard or the mouse.
     pub(super) fn touch(&self) {
         self.lock().touched = Some(Instant::now());
@@ -162,6 +170,10 @@ impl Person for Board {
         super::trial::write(&super::types::Notice { request: 0, phase: super::types::Phase::Acting, text: format!("the pill asks: {question:?}") });
         // A question that is still open loses its place, which is a no.
         self.change(|i| i.asking = Some(Asking { id, question, answer }));
+        let told = self.lock().told.clone();
+        if let Some(tell) = told {
+            tell(Spoken::Asks);
+        }
     }
 
     fn forget(&self, id: u64) {

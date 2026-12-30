@@ -15,6 +15,8 @@ pub enum BrainEvent {
     Delta(String),
     /// The ask needs real work: the page sends `text` to the chat for `dept`.
     Handoff { dept: String, text: String },
+    /// The turn is something to do on the person's computer. It carries no words: the person's own are used (`converse_doing.rs`).
+    Computer,
     /// Where kun's server spent the time before the first word; only the real brain says it. Never spoken, never counted as words.
     Timing(KunTiming),
     /// The reply is complete.
@@ -60,6 +62,8 @@ pub struct BrainRequest {
     pub time: Option<String>,
     /// The last messages of the open chat, oldest first, only while the privacy rule lets them go (kun's `chat`).
     pub chat: Vec<ChatTurn>,
+    /// Kun can use the computer now (kun's `computer`), so the brain may answer [`BrainEvent::Computer`].
+    pub computer: bool,
     /// Set when the turn is cancelled: stop reading and return.
     pub cancel: Arc<AtomicBool>,
 }
