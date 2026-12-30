@@ -39,7 +39,7 @@ export function AppSidebar({
   // Where the person was, for a chat they open next: the screen's name only, never what it shows.
   const place = [nav.trail.parent, nav.trail.child].filter(Boolean).join(" › ");
   useEffect(() => note("screen", place), [place]);
-  const { inApp, engine, view, tree } = nav;
+  const { inApp, engine, own, view, tree } = nav;
   const trail = current ? { parent: current, child: null, leaf: null } : nav.trail;
   const [health, setHealth] = useState<HealthReport | null>(null);
 
@@ -153,9 +153,14 @@ export function AppSidebar({
       <nav aria-label={t(copy.title)} className="lg:w-36">
         <NavLinks links={parents} />
         <hr className="my-4 border-foreground/10" />
-        <NavLinks links={more} />
-        <hr className="my-4 border-foreground/10" />
-        <Tools lang={lang} inApp={inApp === true} showEngine={showEngine} health={health} gate={view?.gate ?? null} />
+        {/* Docs and the Wallet are databayt's. */}
+        {!own && (
+          <>
+            <NavLinks links={more} />
+            <hr className="my-4 border-foreground/10" />
+          </>
+        )}
+        <Tools lang={lang} own={own} inApp={inApp === true} showEngine={showEngine} health={health} gate={view?.gate ?? null} />
       </nav>
     </aside>
   );

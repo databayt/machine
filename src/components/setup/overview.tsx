@@ -6,6 +6,8 @@ import { CardGrid, NavCard } from "../shell/cards"
 import { OpenInMachine } from "../shell/content"
 import { APP_STAGES } from "../apps/registry"
 import { settingsChildren, stageCounts } from "../shell/nav"
+import { useOwnSpace } from "../space/actions"
+import { ownSettings } from "../space/pure"
 import { getProfile } from "../profile/actions"
 import { useEffect, useRef, useState } from "react"
 import { PageShell, Section } from "../shell/page"
@@ -42,6 +44,7 @@ export default function Overview({ lang }: { lang: Locale }) {
   }
   const { view, steps, removed } = r
   const [engine, setEngine] = useState(false)
+  const own = useOwnSpace() === true
   const [waiting, setWaiting] = useState(false)
   const [line, setLine] = useState("")
   const noCatalog = !!view && !view.catalogFound
@@ -114,7 +117,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             )}
           </div>
           <CardGrid>
-            {settingsChildren(true, engine).map((c) => (
+            {ownSettings(settingsChildren(true, engine), own).map((c) => (
               <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
             ))}
           </CardGrid>
@@ -172,7 +175,7 @@ export default function Overview({ lang }: { lang: Locale }) {
               <DoctorCard lang={lang} gate={view.gate} steps={steps} />
             )}
             <ul className="grid gap-3 sm:grid-cols-2 sm:grid-rows-2">
-              {settingsChildren(true, engine)
+              {ownSettings(settingsChildren(true, engine), own)
                 .filter((c) => TOP.includes(c.id))
                 .map((c) => (
                   <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
@@ -183,7 +186,7 @@ export default function Overview({ lang }: { lang: Locale }) {
           <Messages error={r.error} notice={r.notice} isAr={isAr} />
 
           <CardGrid>
-            {settingsChildren(true, engine)
+            {ownSettings(settingsChildren(true, engine), own)
               .filter((c) => !TOP.includes(c.id))
               .map((c) => (
                 <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />

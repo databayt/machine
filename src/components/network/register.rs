@@ -172,6 +172,10 @@ fn host_name() -> String {
 /// # Errors
 /// See [`register_with`] and [`gh_token`].
 pub async fn register_real(api: &impl Registrar) -> Result<String, RegisterError> {
+    // An own space is nobody's machine but the person's: kun is not told it exists.
+    if crate::space::own() {
+        return Err(RegisterError::NotInDatabayt);
+    }
     let gh = gh_token().await?;
     let saved = crate::settings::load().unwrap_or_default();
     let who = Identity {

@@ -25,11 +25,14 @@ const button =
 export function Tools({
   lang,
   inApp,
+  own = false,
   showEngine,
   health,
   gate = null,
 }: {
   lang: Locale;
+  /** An own space: databayt's repositories and mailboxes are not offered. */
+  own?: boolean;
   inApp: boolean;
   showEngine: boolean;
   health: HealthReport | null;
@@ -61,7 +64,7 @@ export function Tools({
       >
         <SquarePenIcon className={icon} strokeWidth={1.75} aria-hidden />
       </Link>
-      {inApp && (
+      {inApp && !own && (
         <Link href={`/${lang}/repositories/`} aria-label={t(copy.repos)} title={t(copy.repos)} className={button}>
           <FolderGit2Icon className={icon} strokeWidth={1.75} aria-hidden />
         </Link>
@@ -83,7 +86,7 @@ export function Tools({
           )}
         </Link>
       )}
-      {inApp && (
+      {inApp && !own && (
         <Link
           href={`/${lang}/messages/`}
           aria-label={`${t(copy.messages)}${mailUnread ? `, ${t(copy.unreadMail)}` : ""}`}

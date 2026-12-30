@@ -96,6 +96,9 @@ impl Service {
     /// The client, or `None` when this computer has neither a judge key nor a machine token (the feature is off) or an address is
     /// not allowed. A judge key goes straight to the service; otherwise the machine token goes to kun's proxy.
     pub async fn connect() -> Option<Self> {
+        if crate::space::own() {
+            return None;
+        }
         if let Some(svc) = Self::direct().await {
             return Some(svc);
         }

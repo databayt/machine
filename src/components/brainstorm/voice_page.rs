@@ -49,9 +49,10 @@ pub(super) fn opening_message(brief: Option<&str>, dept: Option<&str>, repo: Opt
         out.push('\n');
     }
     let reply = if lang == "ar" { "جاهز" } else { "Ready" };
+    let who = if crate::space::own() { "Kun, the person's own assistant," } else { "Kun, databayt's company brain," };
     let _ = write!(
         out,
-        "This is your briefing as Kun, databayt's company brain, for a spoken conversation that starts now. Use it for every answer, and say so when it does not cover something. Reply with only: {reply}"
+        "This is your briefing as {who} for a spoken conversation that starts now. Use it for every answer, and say so when it does not cover something. Reply with only: {reply}"
     );
     out
 }

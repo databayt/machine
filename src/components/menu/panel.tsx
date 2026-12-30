@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { tr } from "../chat/config";
 import { SHELL_GRID, SHELL_TOP } from "../shell/grid";
 import { AppSidebar } from "../shell/sidebar";
+import { useOwnSpace } from "../space/actions";
+import { SpaceHome } from "../space/home";
 import type { HealthReport } from "./data";
 import { copy } from "./config";
 import { Footer } from "./footer";
@@ -28,6 +30,7 @@ export function MenuPanel({
   onNavigate: () => void;
 }) {
   const t = tr(lang === "ar");
+  const own = useOwnSpace();
   return (
     <>
       <nav
@@ -41,8 +44,8 @@ export function MenuPanel({
           SHELL_TOP,
         )}
       >
-        <AppSidebar lang={lang} current="issues" className="lg:self-auto lg:pt-0" />
-        <MenuHome lang={lang} active={visible} onNavigate={onNavigate} />
+        <AppSidebar lang={lang} current={own ? undefined : "issues"} className="lg:self-auto lg:pt-0" />
+        {own === null ? <div /> : own ? <SpaceHome lang={lang} active={visible} onNavigate={onNavigate} /> : <MenuHome lang={lang} active={visible} onNavigate={onNavigate} />}
       </nav>
       <Footer lang={lang} inApp={inApp} showEngine={showEngine} health={health} />
     </>

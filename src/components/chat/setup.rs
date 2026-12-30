@@ -234,6 +234,10 @@ impl SetupInputs {
                     setup.extras.extend([crate::driver::ALLOW_BYPASS.to_owned(), "on".to_owned()]);
                 }
             }
+            // The user's own `~/.claude` holds databayt's rules, skills and hooks wherever kun was installed.
+            if kind == DriverKind::Claude && crate::space::own() {
+                setup.extras.extend([crate::driver::SETTING_SOURCES.to_owned(), "project,local".to_owned()]);
+            }
             setup.extras.extend(mcp_extras(kind, free, setup.permission, kun.as_deref(), &dir, app_path().as_deref())?);
             Ok(setup)
         })

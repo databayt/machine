@@ -2,12 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
-/// `$KUN_MEMORY_DIR`, else `~/.kun/memory`.
+/// `$KUN_MEMORY_DIR`, else the own space's `memory/` (`crate::space`), else `~/.kun/memory`.
 #[must_use]
 pub fn memory_root() -> Option<PathBuf> {
     match std::env::var_os("KUN_MEMORY_DIR") {
         Some(p) if !p.is_empty() => Some(PathBuf::from(p)),
-        _ => dirs::home_dir().map(|h| h.join(".kun/memory")),
+        _ => crate::space::root().map(|s| s.join("memory")).or_else(|| dirs::home_dir().map(|h| h.join(".kun/memory"))),
     }
 }
 
@@ -53,6 +53,10 @@ impl Sources {
     /// The usual places under `root`: `me/` beside the index, kun's checkout, Claude Code's project folders.
     #[must_use]
     pub fn standard(root: &Path) -> Self {
+        // An own space remembers what was written in it: no company facts, no team, nothing another tool kept.
+        if crate::space::own() {
+            return Self { me: root.join("me"), ..Self::default() };
+        }
         let home = dirs::home_dir();
         let kun = std::env::var_os("KUN_DIR").filter(|p| !p.is_empty()).map(PathBuf::from).or_else(|| home.as_ref().map(|h| h.join("kun")));
         let claude = std::env::var_os("CLAUDE_DIR").filter(|p| !p.is_empty()).map(PathBuf::from).or_else(|| home.as_ref().map(|h| h.join(".claude")));

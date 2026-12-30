@@ -4,6 +4,7 @@
 // and on failure the reason with Retry. Bare screen: no title, no toolbar. The sign-in page (a native webview)
 // is laid over the box under the "your turn" line, only while a person must act.
 import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { cn } from "@/lib/utils"
@@ -13,6 +14,7 @@ import { useTerminalFix } from "../terminal/use-fix"
 import { readinessBootstrap, readinessBootstrapLine, readinessState } from "../setup/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
+import { copy as space } from "../space/config"
 import { useNativeSlot } from "../brainstorm/slot"
 import { openExternal } from "../brainstorm/actions"
 import { installCancel, installStart, installState, installTaskPlace, onInstallEvent, type InstallSnapshot, type Pick } from "./actions"
@@ -264,6 +266,9 @@ function PickScreen({ lang, onPick }: { lang: Locale; onPick: (p: Pick) => void 
           </button>
         ))}
       </div>
+      <Link href={`/${lang}/space/`} className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
+        {t(space.fromInstall)}
+      </Link>
     </div>
   )
 }

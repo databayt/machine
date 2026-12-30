@@ -62,6 +62,10 @@ pub async fn file(args: Vec<String>) -> Result<Filed, EndingError> {
 /// # Errors
 /// When kun or node is not on this computer, the script takes too long, or it fails.
 pub async fn script(rel: &str, args: Vec<String>) -> Result<String, EndingError> {
+    // These scripts write to databayt's repositories: never from an own space.
+    if crate::space::own() {
+        return Err(EndingError::NoScript);
+    }
     let kun = crate::engine::kun_dir();
     let script = kun.join(rel);
     if !script.is_file() {

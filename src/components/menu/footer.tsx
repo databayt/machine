@@ -30,7 +30,7 @@ export function Footer({
   health: HealthReport | null;
 }) {
   const t = tr(lang === "ar");
-  const { tree, trail, view } = useNav(lang);
+  const { tree, trail, view, own } = useNav(lang);
   const router = useRouter();
   const pathname = usePathname();
   const [chats, setChats] = useState<Session[] | null>(null);
@@ -101,13 +101,15 @@ export function Footer({
             {typeof n.label === "string" ? n.label : t(n.label)}
           </Link>
         ))}
-        <Link
-          href={`/${lang}/docs/`}
-          aria-current={trail.parent === "docs" ? "page" : undefined}
-          className={`${item} ${trail.parent === "docs" ? "font-medium text-foreground" : ""}`}
-        >
-          {t(copy.docs)}
-        </Link>
+        {!own && (
+          <Link
+            href={`/${lang}/docs/`}
+            aria-current={trail.parent === "docs" ? "page" : undefined}
+            className={`${item} ${trail.parent === "docs" ? "font-medium text-foreground" : ""}`}
+          >
+            {t(copy.docs)}
+          </Link>
+        )}
         <button
           type="button"
           lang={other}

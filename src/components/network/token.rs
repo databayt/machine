@@ -64,11 +64,15 @@ pub fn read_for(store: &impl SecretStore, login: &str) -> Result<Option<String>,
     Ok(orphan)
 }
 
-/// The token of the login saved in settings; `KUN_MACHINE_TOKEN` in the environment wins (dev).
+/// The token of the login saved in settings; `KUN_MACHINE_TOKEN` in the environment wins (dev). In an own space there is
+/// none: every call to kun reads its token here, so nothing the person writes can be sent.
 ///
 /// # Errors
 /// When the store cannot be read.
 pub fn load() -> Result<Option<String>, String> {
+    if crate::space::own() {
+        return Ok(None);
+    }
     if let Some(t) = std::env::var("KUN_MACHINE_TOKEN")
         .ok()
         .and_then(|t| clean(&t).ok())

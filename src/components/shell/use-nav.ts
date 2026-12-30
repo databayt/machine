@@ -11,11 +11,15 @@ import { readinessState } from "../setup/actions"
 import { webSeats } from "../brainstorm/actions"
 import type { ReadinessView } from "../setup/types"
 import { useInMachine } from "./content"
+import { useOwnSpace } from "../space/actions"
+import { ownTree } from "../space/pure"
 import { buildTree, trailOf, type NavNode, type Trail } from "./nav"
 
 export interface NavState {
   inApp: boolean | null
   engine: boolean
+  /** This Kun works for someone other than databayt: its places are not in the tree. */
+  own: boolean
   view: ReadinessView | null
   /** The readiness percent, or null before a first run / outside the app. */
   readyPct: number | null
@@ -25,6 +29,7 @@ export interface NavState {
 
 export function useNav(lang: Locale): NavState {
   const inApp = useInMachine()
+  const own = useOwnSpace() === true
   const pathname = usePathname() ?? ""
   const params = useSearchParams()
   const [engine, setEngine] = useState(false)
@@ -61,10 +66,10 @@ export function useNav(lang: Locale): NavState {
   }, [inApp])
 
   const tree = useMemo(
-    () => buildTree({ isAr: lang === "ar", inApp: inApp === true, engine, stages: view?.stages ?? [], steps: view?.steps ?? [], seats }),
-    [lang, inApp, engine, view, seats],
+    () => ownTree(buildTree({ isAr: lang === "ar", inApp: inApp === true, engine, stages: view?.stages ?? [], steps: view?.steps ?? [], seats }), own),
+    [lang, inApp, engine, view, seats, own],
   )
   const trail = trailOf(pathname, params)
   const readyPct = view && view.hasState ? Math.round(view.percent) : null
-  return { inApp, engine, view, readyPct, tree, trail }
+  return { inApp, engine, own, view, readyPct, tree, trail }
 }

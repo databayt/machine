@@ -6,6 +6,7 @@ import { BOXES as CALENDAR_BOX_LIST, VIEWS as CALENDAR_VIEW_LIST } from "../cale
 import { copy } from "../menu/config.ts"
 import { MAILBOXES } from "../messages/config.ts"
 import { allFolderOf, boxOf, isAllBox } from "../messages/pure.ts"
+import { copy as space } from "../space/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
 import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
@@ -71,7 +72,7 @@ export function splitPath(pathname: string): { lang: string; rest: string } {
 
 type Params = { get(name: string): string | null }
 
-const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine", "/computer": "computer", "/read": "read" }
+const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine", "/computer": "computer", "/read": "read", "/space": "space" }
 
 /** Where the address is in the tree. Anything outside the six parents (the chat, a typo) is all null. */
 export function trailOf(pathname: string, params: Params): Trail {
@@ -204,6 +205,7 @@ export interface SettingsChild {
 /** Settings' children: the same everywhere (sidebar, footer, cards). */
 export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "general", label: copy.general, hint: copy.generalHint, href: (l) => `/${l}/settings/?view=general` },
+  { id: "space", label: space.nav, hint: space.hint, href: (l) => `/${l}/space/`, app: true },
   { id: "mail", label: { en: "Mail", ar: "البريد" }, hint: { en: "Accounts, names and signatures", ar: "الحسابات والأسماء والتواقيع" }, href: (l) => `/${l}/settings/?view=mail`, app: true },
   { id: "model", label: copy.model, hint: copy.modelHint, href: (l) => `/${l}/model/`, app: true },
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },

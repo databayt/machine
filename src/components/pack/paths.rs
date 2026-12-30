@@ -17,11 +17,15 @@ pub fn valid_name(s: &str) -> bool {
         && !s.contains("..")
 }
 
-/// kun's checkout: `KUN_DIR`, else `~/kun`.
+/// Where the departments are read from: the person's own space while it is on (`crate::space`), else kun's checkout
+/// (`KUN_DIR`, else `~/kun`). kun's scripts and tools are found with [`crate::engine::kun_dir`], which a space never changes.
 ///
 /// # Errors
 /// When there is no home folder and no override.
 pub fn kun_dir() -> Result<PathBuf, PackError> {
+    if let Some(own) = crate::space::root() {
+        return Ok(own);
+    }
     match std::env::var_os("KUN_DIR") {
         Some(p) if !p.is_empty() => Ok(PathBuf::from(p)),
         _ => dirs::home_dir()

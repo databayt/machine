@@ -90,9 +90,9 @@ pub fn file_of(dir: &Path, path: &str) -> PathBuf {
 /// # Errors
 /// When the folder cannot be created.
 pub fn notes_dir() -> Result<PathBuf, NotesError> {
-    let dir = crate::settings::machine_dir()
-        .map_err(|_| NotesError::Invalid("this computer has no home folder"))?
-        .join("notes");
+    // An own space keeps its notes apart, so none of them is synced with kun after a switch back.
+    let machine = crate::settings::machine_dir().map_err(|_| NotesError::Invalid("this computer has no home folder"))?;
+    let dir = crate::space::root_in(&machine).unwrap_or(machine).join("notes");
     fs::create_dir_all(&dir).map_err(|e| io(&dir, &e))?;
     Ok(dir)
 }

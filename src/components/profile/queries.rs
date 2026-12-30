@@ -239,7 +239,8 @@ pub fn effective_department(profile: &MachineProfile, saved: &str) -> String {
 /// The profile of the login saved in settings, from the local kun checkout.
 ///
 /// # Errors
-/// See [`resolve_in`]; also when settings cannot be read.
+/// See [`resolve_in`]; also when settings cannot be read. In an own space databayt's repos and engine are not offered, and
+/// no run skips asking (`CodeAccess::Read` never gets the bypass mode): kun's guard is not loaded there.
 pub fn current() -> Result<Resolved, ProfileError> {
     let s = settings::load()?;
     let kun = pack::kun_dir()?;
@@ -247,6 +248,10 @@ pub fn current() -> Result<Resolved, ProfileError> {
     r.profile.repo_departments = repo_departments(&kun, &r.profile, pack::guest::clone_of);
     let guarded = dirs::home_dir().is_some_and(|h| guard_installed(&h, cfg!(windows)));
     r.profile.access.code = code_here(r.profile.access.code, r.explicit, guarded);
+    if crate::space::own() {
+        r.profile.access = Access { code: CodeAccess::Read, engine: false, ..r.profile.access };
+        r.profile.repo_departments.clear();
+    }
     Ok(r)
 }
 
