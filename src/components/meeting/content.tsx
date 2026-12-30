@@ -24,5 +24,5 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element {
         <OpenInMachine lang={lang} />
       </div>
     )
-  return uid ? <MeetingRoom key={uid} lang={lang} uid={uid} title={params.get("t") ?? ""} /> : <MeetingLanding lang={lang} />
+  return uid ? <MeetingRoom key={uid} lang={lang} uid={uid} title={params.get("t") ?? ""} fresh={params.get("new") === "1"} /> : <MeetingLanding lang={lang} />
 }

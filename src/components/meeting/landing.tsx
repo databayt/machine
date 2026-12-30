@@ -17,9 +17,10 @@ import { tr } from "../chat/config"
 import { useTodayEvents } from "../messages/today"
 import { BAR, glass } from "../messages/styles"
 import { useOffice } from "../office/state"
+import { openUrl } from "../sales/actions"
 import { withGuestLink } from "./actions"
 import { copy } from "./config"
-import { isMeeting, MEET_LOCATION, meetingHref, newMeetingUid, parseJoinInput, quickTitle } from "./pure"
+import { guestRoomOf, isMeeting, MEET_LOCATION, meetingHref, newMeetingUid, parseJoinInput, quickTitle } from "./pure"
 
 export function MeetingLanding({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
@@ -27,39 +28,37 @@ export function MeetingLanding({ lang }: { lang: Locale }) {
   const { connectedList, toggleBoxes } = useOffice()
   const events = useTodayEvents(connectedList)
   const [code, setCode] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const tz = localZone()
   const address = connectedList[0] ?? null
-  const joinUid = parseJoinInput(code)
+  // A guest link from before links carried the uid: today's calendar may know it, else the browser opens it.
+  const guestRoom = guestRoomOf(code)
+  const joinUid = parseJoinInput(code) ?? (guestRoom ? (events?.find((e) => e.location.includes(guestRoom))?.uid ?? null) : null)
+  const inBrowser = !joinUid && guestRoom !== null
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(id)
   }, [])
 
-  async function create() {
-    if (!address || busy) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      const calendar = (await calCalendars(address)).find((c) => !c.readOnly)
-      if (!calendar) throw "forbidden"
-      const uid = newMeetingUid()
-      const title = quickTitle(lang)
-      const base = { title, start: isoOf(now), end: isoOf(now + 30 * 60_000), allDay: false, zone: tz, location: MEET_LOCATION, description: "", guests: [] as string[] }
-      const draft = { ...(await withGuestLink(base, uid, lang)), uid }
-      await calCreate(address, calendar.href, draft)
-      router.push(meetingHref(lang, uid, title))
-    } catch {
-      setFailed(true)
-      setBusy(false)
-    }
+  /** The room opens at once, with or without a mailbox; the calendar's copy is written behind it and the call does not depend on it. */
+  function create() {
+    const uid = newMeetingUid()
+    const title = quickTitle(lang)
+    if (address) void addToCalendar(address, uid, title).catch((e: unknown) => console.warn("the meeting is not in the calendar:", e))
+    router.push(meetingHref(lang, uid, title, true))
+  }
+
+  async function addToCalendar(mailbox: string, uid: string, title: string) {
+    const calendar = (await calCalendars(mailbox)).find((c) => !c.readOnly)
+    if (!calendar) return
+    const base = { title, start: isoOf(now), end: isoOf(now + 30 * 60_000), allDay: false, zone: tz, location: MEET_LOCATION, description: "", guests: [] as string[] }
+    await calCreate(mailbox, calendar.href, { ...(await withGuestLink(base, uid, lang)), uid })
   }
 
   function join() {
     if (joinUid) router.push(meetingHref(lang, joinUid, ""))
+    else if (inBrowser) void openUrl(code.trim()).catch(() => undefined)
   }
 
   const clock = `${timeLabel(now, tz, lang)} · ${dayLabel(todayIn(tz, now), lang)}`
@@ -79,9 +78,9 @@ export function MeetingLanding({ lang }: { lang: Locale }) {
             <p className="text-muted-foreground text-base">{t(copy.sub)}</p>
           </div>
           <div className="flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center">
-            <Button type="button" size="lg" className="rounded-full px-5" disabled={!address || busy} onClick={() => void create()}>
+            <Button type="button" size="lg" className="rounded-full px-5" onClick={create}>
               <Video aria-hidden />
-              {busy ? t(copy.creating) : t(copy.newMeeting)}
+              {t(copy.newMeeting)}
             </Button>
             <form
               className="flex min-w-0 flex-1 items-center gap-2"
@@ -91,17 +90,12 @@ export function MeetingLanding({ lang }: { lang: Locale }) {
               }}
             >
               <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t(copy.codePlaceholder)} aria-label={t(copy.codePlaceholder)} dir="auto" className="h-10 rounded-full px-4" />
-              <Button type="submit" variant="ghost" size="lg" className="rounded-full" disabled={!joinUid}>
+              <Button type="submit" variant="ghost" size="lg" className="rounded-full" disabled={!joinUid && !inBrowser}>
                 {t(copy.joinBtn)}
               </Button>
             </form>
           </div>
-          {!address && <p className="text-muted-foreground -mt-4 text-sm">{t(copy.noMailbox)}</p>}
-          {failed && (
-            <p role="alert" className="text-destructive -mt-4 text-sm">
-              {t(copy.createFailed)}
-            </p>
-          )}
+          {inBrowser && <p className="text-muted-foreground -mt-4 text-sm">{t(copy.joinInBrowser)}</p>}
           <section className="flex w-full flex-col gap-2" aria-label={t(copy.today)}>
             <h2 className="text-muted-foreground px-1 text-sm font-medium">{t(copy.today)}</h2>
             {events === null ? null : events.length === 0 ? (

@@ -2,7 +2,7 @@
 // named from the event's UID; the media itself goes browser to LiveKit, through `livekit-client`.
 import { invoke } from "@tauri-apps/api/core"
 
-import { MEET_LOCATION, meetingLocation, withGuestLine } from "./pure"
+import { MEET_LOCATION, meetingLocation, withGuestLine, withUid } from "./pure"
 import type { MeetLink, MeetTicket } from "./types"
 
 /** Rejects with a string (503: "meetings are not set up on kun yet"). */
@@ -25,7 +25,10 @@ export async function withGuestLink<T extends { location: string; description: s
   try {
     const { guestUrl } = await meetLink(uid, lang)
     if (!/^https:\/\//.test(guestUrl)) return draft
-    return { ...draft, location: meetingLocation(guestUrl), description: withGuestLine(draft.description, guestUrl) }
+    const full = withUid(guestUrl, uid)
+    // A place holds 300 characters: with another calendar's long uid the link goes there without it.
+    const location = meetingLocation(full)
+    return { ...draft, location: location === MEET_LOCATION ? meetingLocation(guestUrl) : location, description: withGuestLine(draft.description, full) }
   } catch {
     return draft
   }

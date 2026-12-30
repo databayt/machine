@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { gridCols, guestUrlOf, initialOf, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, meetingLocation, newMeetingUid, noteTitleFor, parseJoinInput, quickTitle, withGuestLine } from "./pure.ts"
+import { addressesOf, gridCols, guestRoomOf, guestUrlOf, initialOf, inviteText, whatsappUrl, withUid, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, meetingLocation, newMeetingUid, noteTitleFor, parseJoinInput, quickTitle, withGuestLine } from "./pure.ts"
 
 test("the meeting location is the one the switch writes, and isMeeting reads it back", () => {
   assert.equal(MEET_LOCATION, "Kun meeting · اجتماع كن")
@@ -105,4 +105,42 @@ test("parseJoinInput refuses empty text, several words and a link with no code",
 test("quickTitle speaks both languages", () => {
   assert.equal(quickTitle("en"), "Kun meeting")
   assert.equal(quickTitle("ar"), "اجتماع كن")
+})
+
+const ROOM = "machine-0123456789abcdef01234567"
+const GUEST = `https://kun.databayt.org/en/meet/${ROOM}?k=aaaaaaaaaaaaaaaaaaaaaa`
+
+test("a guest link pasted into the app gives back the uid it was made for, so everyone is in one room", () => {
+  const uid = newMeetingUid()
+  const full = withUid(GUEST, uid)
+  assert.equal(parseJoinInput(full), uid)
+  assert.equal(new URL(full).searchParams.get("k"), "a".repeat(22))
+  assert.ok(meetingLocation(full).endsWith(full), "it fits an event's place")
+  assert.equal(withUid("not a link", uid), "not a link")
+})
+
+test("a guest link without a uid never joins a room named after the room", () => {
+  assert.equal(parseJoinInput(GUEST), null)
+  assert.equal(parseJoinInput(ROOM), null)
+  assert.equal(guestRoomOf(` ${GUEST} `), ROOM)
+  assert.equal(guestRoomOf(withUid(GUEST, "u")), null)
+  assert.equal(guestRoomOf("http://kun.databayt.org/en/meet/" + ROOM), null)
+  assert.equal(guestRoomOf("u1@databayt.org"), null)
+})
+
+test("an invitation carries the link once, in both languages, and WhatsApp gets it whole", () => {
+  const text = inviteText(" Plan ", GUEST)
+  assert.ok(text.startsWith("Plan\n\n") && text.split(GUEST).length === 2 && /[\u0600-\u06ff]/.test(text))
+  assert.equal(new URL(whatsappUrl(text)).searchParams.get("text"), text)
+})
+
+test("addresses are split, counted once and checked", () => {
+  assert.deepEqual(addressesOf("a@b.co, c@d.org؛ a@b.co"), { list: ["a@b.co", "c@d.org"], ok: true })
+  assert.equal(addressesOf("a@b.co bob").ok, false)
+  assert.equal(addressesOf("  ").ok, false)
+})
+
+test("only a meeting just made asks for its invitation", () => {
+  assert.equal(new URL(meetingHref("en", "u", "T", true), "https://x").searchParams.get("new"), "1")
+  assert.equal(new URL(meetingHref("en", "u", "T"), "https://x").searchParams.get("new"), null)
 })

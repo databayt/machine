@@ -2,11 +2,11 @@
 
 // The video room of `/meeting/?uid=<event uid>&t=<title>`: a dark stage, tiles, and a floating bar of five round buttons.
 // The ticket comes from kun through rust (`join`); the media goes from this webview to LiveKit. The library is loaded
-// only here, in the browser (`import("livekit-client")`), never at build time. Leaving (or being dropped) makes a note
-// tied to the event and opens it.
+// only here, in the browser (`import("livekit-client")`), never at build time. A person joins with camera and microphone off
+// and turns them on from the bar. Leaving (or being dropped) makes a note tied to the event and opens it.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { CaptionsIcon, MicIcon, MicOffIcon, MonitorUpIcon, PhoneOffIcon, VideoIcon, VideoOffIcon } from "lucide-react"
+import { CaptionsIcon, MicIcon, MicOffIcon, MonitorUpIcon, PhoneOffIcon, UserPlusIcon, VideoIcon, VideoOffIcon } from "lucide-react"
 import type { Room } from "livekit-client"
 
 import type { Locale } from "@/components/local/config"
@@ -17,10 +17,11 @@ import { tr } from "../chat/config"
 import { useHoldUpdate } from "../health/place"
 import { notesHref } from "../notes/pure"
 import { meetJoin } from "./actions"
-import { CopyGuestLink } from "./copylink"
 import { copy } from "./config"
+import { InviteDialog } from "./invite"
 import { eventNote } from "./note"
-import { gridCols, joinErrorText } from "./pure"
+import { gridCols, joinErrorText, withUid } from "./pure"
+import { SoundButton } from "./sound"
 import { Control, sourceOf, Tile, type TileSpec } from "./tiles"
 import { TranscribingBanner, TranscriptPanel } from "./transcript-panel"
 import { useAnnouncers, useTranscribe } from "./use-transcribe"
@@ -34,7 +35,7 @@ const COLS = {
   4: "grid-cols-2 lg:grid-cols-4",
 } as const
 
-export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; title: string }) {
+export function MeetingRoom({ lang, uid, title, fresh = false }: { lang: Locale; uid: string; title: string; fresh?: boolean }) {
   const t = tr(lang === "ar")
   const router = useRouter()
 
@@ -42,6 +43,8 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
   const [error, setError] = useState<unknown>(null)
   const [room, setRoom] = useState<Room | null>(null)
   const [guestUrl, setGuestUrl] = useState<string | null>(null)
+  // A meeting just made has nobody in it: the invitation opens by itself.
+  const [inviting, setInviting] = useState(fresh)
   // Bumped on every room event that changes who is shown or what they send.
   const [, setTick] = useState(0)
   const ending = useRef(false)
@@ -74,7 +77,7 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
     ;(async () => {
       try {
         const ticket = await meetJoin(uid)
-        if (!cancelled) setGuestUrl(ticket.guestUrl ?? null)
+        if (!cancelled) setGuestUrl(ticket.guestUrl ? withUid(ticket.guestUrl, uid) : null)
         const lk = await import("livekit-client")
         if (cancelled) return
         const r = new lk.Room({ adaptiveStream: true, dynacast: true })
@@ -104,10 +107,6 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
         }
         setRoom(r)
         setPhase("live")
-        // A computer without a camera (or a refused permission) still joins with its microphone.
-        await r.localParticipant.setMicrophoneEnabled(true).catch(() => undefined)
-        await r.localParticipant.setCameraEnabled(true).catch(() => undefined)
-        bump()
       } catch (e) {
         if (cancelled) return
         setError(e)
@@ -185,12 +184,18 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
           <Control label={t(transcribing ? copy.transcribeStop : others.size > 0 ? copy.transcribeBusy : copy.transcribe)} on={transcribing} accent disabled={blocked} onClick={() => (transcribing ? void tx.stop() : tx.start())}>
             <CaptionsIcon />
           </Control>
-          {guestUrl && <CopyGuestLink url={guestUrl} isAr={lang === "ar"} size="icon-lg" className="size-11 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" />}
+          {guestUrl && (
+            <Control label={t(copy.invite)} on={inviting} accent onClick={() => setInviting(true)}>
+              <UserPlusIcon />
+            </Control>
+          )}
           <Button size="icon-lg" className="size-11 rounded-full bg-red-600 text-white hover:bg-red-600/90" aria-label={t(copy.leave)} title={t(copy.leave)} onClick={() => void leave()}>
             <PhoneOffIcon strokeWidth={1.75} />
           </Button>
         </div>
       </div>
+      <SoundButton room={room} label={t(copy.soundOn)} />
+      {guestUrl && <InviteDialog lang={lang} url={guestUrl} title={title} open={inviting} onOpenChange={setInviting} />}
     </div>
   )
 }
