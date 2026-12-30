@@ -1,4 +1,4 @@
-use super::{args, joined, short};
+use super::{args, joined, short, subs_in};
 use crate::meeting::agreed_types::{AgreedTask, Joined};
 
 fn task() -> AgreedTask {
@@ -51,4 +51,16 @@ fn the_sprint_scripts_answer_is_read() {
     let out = r#"{"action":"joined","added":[{"issue":"kun#4"}],"skipped":[{"issue":"kun#5","reason":"already in a sprint"}],"errors":[]}"#;
     assert_eq!(joined(out), Some(Joined { added: 1, skipped: vec!["kun#5: already in a sprint".into()] }));
     assert_eq!(joined("nothing"), None);
+}
+
+#[test]
+fn a_department_with_private_data_still_takes_tasks() {
+    let kun = tempfile::tempdir().unwrap();
+    for (dept, data, sub) in [("tech", "private", "web"), ("video", "own", "edit")] {
+        let d = kun.path().join("departments").join(dept);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("prompt.md"), "x").unwrap();
+        std::fs::write(d.join("pack.json"), format!(r#"{{ "department": "{dept}", "title": "T", "data": "{data}", "subs": [{{ "name": "{sub}", "title": "S" }}] }}"#)).unwrap();
+    }
+    assert_eq!(subs_in(kun.path()).iter().map(|s| s.path.as_str()).collect::<Vec<_>>(), ["tech.web", "video.edit"]);
 }

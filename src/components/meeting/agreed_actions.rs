@@ -19,12 +19,17 @@ async fn allowed() -> Result<(), MeetError> {
     own.then_some(()).ok_or(MeetError::Private)
 }
 
-/// The subs of every department whose data may leave.
+/// The subs of every department. What must stay private is the meeting, and [`allowed`] answers for that; a department that
+/// keeps private data, such as tech, still takes tasks: the issue says only the title the person approved.
 fn subs() -> Vec<SubChoice> {
-    let kun = crate::engine::kun_dir();
-    crate::pack::departments_in(&kun)
+    subs_in(&crate::engine::kun_dir())
+}
+
+/// [`subs`] of the kun checkout at `kun`.
+fn subs_in(kun: &std::path::Path) -> Vec<SubChoice> {
+    crate::pack::departments_in(kun)
         .into_iter()
-        .filter_map(|d| crate::pack::meta_in(&kun, &d).ok().filter(|m| may_save(Some(m.records))).map(|m| (d, m)))
+        .filter_map(|d| crate::pack::meta_in(kun, &d).ok().map(|m| (d, m)))
         .flat_map(|(d, m)| {
             m.subs.into_iter().map(move |s| SubChoice {
                 path: format!("{d}.{}", s.name),
