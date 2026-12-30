@@ -14,7 +14,8 @@
         "minHeight": 520,
         "maximized": true,
         "visible": false,
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#ffffff",
+        "backgroundThrottling": "disabled"
       }
     ]
   },
