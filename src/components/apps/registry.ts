@@ -88,6 +88,7 @@ export const APPS: AppMeta[] = [
   // Tools
   { id: "tool.blender", name: "Blender", logo: "/logos/blender.svg", blurb: b("3D scenes and renders", "مشاهد ثلاثية الأبعاد") },
   { id: "tool.filmcraft", name: "FilmCraft", logo: "/logos/filmcraft.png", blurb: b("Edit video by command", "مونتاج الفيديو بالأوامر") },
+  { id: "tool.photocraft", name: "PhotoCraft", logo: "/logos/photocraft.png", blurb: b("Edit pictures by command", "تحرير الصور بالأوامر") },
   { id: "tool.whisper-cli", name: "Whisper", logo: "/logos/openai.svg", blurb: b("Speech to text, offline", "تحويل الكلام إلى نص دون إنترنت") },
   { id: "tool.obs", name: "OBS Studio", logo: "/logos/obs.svg", blurb: b("Record and stream the screen", "تسجيل الشاشة والبث") },
   { id: "tool.comfyui", name: "ComfyUI", logo: "/logos/comfyui.svg", blurb: b("Image generation workflows", "مسارات توليد الصور") },

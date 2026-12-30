@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn specs_cover_every_requested_tool() {
     let ids: Vec<_> = SPECS.iter().map(|s| s.id).collect();
-    for want in ["blender", "ffmpeg", "whisper-cli", "obs", "jev", "comfyui", "artcraft", "filmcraft"] {
+    for want in ["blender", "ffmpeg", "whisper-cli", "obs", "jev", "comfyui", "artcraft", "filmcraft", "photocraft"] {
         assert!(ids.contains(&want), "{want}");
     }
 }
