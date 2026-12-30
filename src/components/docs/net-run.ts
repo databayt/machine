@@ -21,6 +21,7 @@ export const LANE_RUN: Record<string, Run> = {
   research: { route: "quick", model: "sonnet", effort: "low" },
   write: { route: "do", model: "sonnet", effort: "medium" },
   make: { route: "do", model: "opus", effort: "medium" },
+  account: { route: "do", model: "opus", effort: "medium" },
   operate: { route: "do", model: "opus", effort: "medium" },
 }
 /** What a route runs with by itself, in every department's pack. */

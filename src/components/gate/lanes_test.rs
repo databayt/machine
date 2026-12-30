@@ -44,6 +44,19 @@ fn the_labelled_cases_against_the_shipped_table() {
     assert_eq!(tech, (49, 26, 0));
 }
 
+/// 30 Dec 2026: "create" alone made the first one a feature to plan, and no account was opened.
+#[test]
+fn an_account_with_a_service_is_not_a_feature() {
+    for dept in ["", "video", "tech"] {
+        for text in ["create official elevenlabs account using hi@databayt.org", "please create an account on resend", "sign us up for groq", "انشئ حساب في الخدمة", "افتح حسابا رسميا لنا"] {
+            assert_eq!(named(&LANES, text, dept), Some("account"), "{dept}: {text}");
+        }
+        for text in ["create account page for parents", "add a sign up form to the site", "fix the login of my account"] {
+            assert_ne!(named(&LANES, text, dept), Some("account"), "{dept}: {text}");
+        }
+    }
+}
+
 #[test]
 fn the_scores_are_the_numbers_the_lane_is_decided_by() {
     let cases = parse(CASES);
@@ -123,7 +136,7 @@ fn a_choice_carries_the_engine_lane_and_only_a_route_the_pack_has() {
     let pack = gate_pack("tech");
     let choices = LANES.choices(Some(&pack), &LaneModels::new(), false);
     let of = |id: &str| choices.iter().find(|c| c.id == id).unwrap().clone();
-    assert_eq!(choices.len(), 11);
+    assert_eq!(choices.len(), 12);
     assert_eq!((of("research").model.as_deref(), of("research").effort.as_deref()), (Some("sonnet"), Some("low")));
     assert_eq!((of("fix").route.as_deref(), of("fix").mode.as_deref()), (Some("do"), Some("auto")));
     assert_eq!((of("fix").en.as_str(), of("fix").ar.as_str()), ("Fix", "إصلاح"));
@@ -177,7 +190,7 @@ fn a_good_table_is_read_with_the_engine_lanes_beside_it() {
     std::fs::write(kun.path().join(".claude/engine.json"), r#"{"lanes":{"research":{"model":"sonnet","effort":"low"}}}"#).unwrap();
     let t = crate::gate::queries::lanes_in(kun.path());
     let ask = t.choices(None, &LaneModels::new(), false).into_iter().find(|c| c.id == "ask").unwrap();
-    assert_eq!((t.lanes.len(), ask.model.as_deref(), ask.effort.as_deref()), (11, Some("sonnet"), Some("low")));
+    assert_eq!((t.lanes.len(), ask.model.as_deref(), ask.effort.as_deref()), (12, Some("sonnet"), Some("low")));
 }
 
 #[test]

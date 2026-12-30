@@ -29,6 +29,7 @@ export const CASES: NetCase[] = [
   one("build", ["Build a page", "بناء صفحة"], ["“Add a print button to the report page” @page.tsx", "«أضف زر طباعة لصفحة التقرير» @page.tsx"], { dept: "tech", repo: "hogwarts", sub: "web", block: "exams", lane: "build", uses: ["write:at"] }),
   one("check", ["Is it ready?", "هل هو جاهز؟"], ["“Review the booking block”", "«راجع بلوك الحجز»"], { dept: "tech", repo: "mkan", sub: "quality", block: "booking", lane: "check" }),
   one("ship", ["Ship it", "انشرها"], ["“Deploy mkan and watch it”, by voice", "«انشر مكان وراقبه»، بالصوت"], { door: "hold", dept: "tech", repo: "mkan", sub: "infra", lane: "operate" }),
+  one("account", ["Open an account", "فتح حساب"], ["“Create an official ElevenLabs account”, in Video", "«أنشئ حساباً رسمياً في ElevenLabs»، في الفيديو"], { dept: "video", sub: "production", repo: "kun", lane: "account" }),
   one("explain", ["Why did it fail?", "لماذا فشل؟"], ["“Explain why the build failed”", "«اشرح لماذا فشل البناء»"], { dept: "tech", repo: "kun", lane: "explain" }),
   one("skill", ["A typed /skill", "مهارة مكتوبة"], ["“/check”, sent as it is", "«/check» كما هي"], { dept: "tech", repo: "kun", lane: null, words: "skill" }),
   one("refused", ["Private, on Codex", "خاص على Codex"], ["“Ask Codex to fix the login”, in Technology", "«اطلب من Codex إصلاح الدخول»، في التقنية"], { dept: "tech", repo: "hogwarts", lane: "fix", agent: "codex" }),

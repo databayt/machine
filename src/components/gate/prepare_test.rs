@@ -394,9 +394,9 @@ fn a_first_message_takes_its_lane_and_the_ledger_keeps_it_on_this_computer_only(
     let deps = laned();
     let p = done(run(&input(&json!({ "raw": "fix the broken page" })), &deps));
     assert_eq!(lane_of(&p), Some("fix"));
-    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
+    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 12);
     let top = p.lane_scores.iter().max_by_key(|s| s.score).unwrap();
-    assert_eq!((p.lane_scores.len(), top.id.as_str()), (11, "fix"), "the page sees what decided it");
+    assert_eq!((p.lane_scores.len(), top.id.as_str()), (12, "fix"), "the page sees what decided it");
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
     // Nobody asked for a plan, so the pack's default plan route gives way to the work.
     assert_eq!((p.route.as_deref(), p.plan), (Some("do"), false));
@@ -519,7 +519,7 @@ fn named(id: &str) -> Value {
 fn a_lane_the_reader_named_is_applied_like_one_the_words_gave() {
     let p = answered(OPEN, &named("fix"));
     assert_eq!(lane_of(&p), Some("fix"));
-    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
+    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 12);
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
     assert_eq!((p.route.as_deref(), p.plan), (Some("do"), false), "plan mode only when asked for");
     assert_eq!(p.line.and_then(|l| l.intent).as_deref(), Some("fix"));
@@ -552,7 +552,7 @@ fn a_preview_names_the_lane_and_its_scores_as_a_send_would() {
     let sent = |preview: bool| done(run(&input(&json!({ "raw": "fix the broken page", "preview": preview })), &laned()));
     let (shown, real) = (sent(true), sent(false));
     assert_eq!(lane_of(&shown), Some("fix"));
-    assert_eq!(shown.lane_scores.len(), 11);
+    assert_eq!(shown.lane_scores.len(), 12);
     assert_eq!((lane_of(&shown), &shown.lane_scores, &shown.route), (lane_of(&real), &real.lane_scores, &real.route));
     assert!(shown.line.is_none(), "a preview leaves no line");
 }

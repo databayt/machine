@@ -28,7 +28,7 @@ pub struct Parts<'a> {
 }
 
 /// The kinds of request that change, write or send something (kun's `_shared/intents.json`).
-pub const CHANGES: [&str; 5] = ["build", "fix", "write", "make", "operate"];
+pub const CHANGES: [&str; 6] = ["build", "fix", "write", "make", "account", "operate"];
 
 const NONE: [&str; 2] = ["None given.", "لا يوجد."];
 const ONLY: [&str; 2] = ["- Only what was asked: nothing is changed, filed or sent unless the words ask for it.", "- المطلوب فقط: لا يُغيَّر شيء ولا يُسجَّل ولا يُرسَل إلا إذا طلبته الكلمات."];

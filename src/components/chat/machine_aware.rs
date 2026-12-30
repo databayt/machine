@@ -194,7 +194,7 @@ pub(super) async fn block_for(prompt: &str, has_seat: bool, is_new: bool, depart
     if !allowed(has_seat, is_new) {
         return None;
     }
-    let (prompt, department, sub) = (prompt.to_owned(), department.to_owned(), sub.map(str::to_owned));
+    let (prompt, department, sub) = (crate::gate::words_in(prompt).to_owned(), department.to_owned(), sub.map(str::to_owned));
     tokio::task::spawn_blocking(move || {
         let snap = crate::setup::snapshot();
         wants_machine_block(&prompt, &department, is_ready(&snap.cards)).then(|| render(&facts(&department, sub.as_deref(), snap))).flatten()

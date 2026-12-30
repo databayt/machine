@@ -36,6 +36,7 @@ mod state;
 mod store;
 mod types;
 
+pub(crate) use notes::words_in;
 pub use queries::{categories_in, formulas_of, pack_in};
 pub use types::{GateError, GateFormula, GatePack, GateSub, Triggers};
 

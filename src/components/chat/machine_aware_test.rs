@@ -120,6 +120,18 @@ fn a_message_about_setting_up_carries_the_block() {
 }
 
 #[test]
+fn only_the_persons_words_ask_about_setting_up() {
+    let form = "## Task\ncreate official elevenlabs account\n\n## Context\n- Department: video\n- Repo: hogwarts\n\n## Constraints\n- fix the config";
+    let notes = "write a post about the trip\n\nKun's notes on this request (a guess; the words above decide):\n- fix the setup";
+    for (prompt, words) in [(form, "create official elevenlabs account"), (notes, "write a post about the trip"), ("fix my login", "fix my login")] {
+        assert_eq!(crate::gate::words_in(prompt), words);
+    }
+    assert!(!wants_machine_block(crate::gate::words_in(form), "video", false));
+    assert!(!wants_machine_block(crate::gate::words_in(notes), "video", false));
+    assert!(wants_machine_block(crate::gate::words_in("## Task\nfix my login\n\n## Context\n- Repo: mkan"), "video", true));
+}
+
+#[test]
 fn ordinary_trouble_is_about_setting_up_only_on_a_computer_that_is_not_ready() {
     for maybe in ["it is not working", "update the app", "my key is lost", "Error: ENOENT", "أريد تحديث التطبيق", "الجهاز لا يعمل", "أين المفتاح"] {
         assert!(wants_machine_block(maybe, "support", false), "{maybe}");

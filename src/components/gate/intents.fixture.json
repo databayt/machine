@@ -402,6 +402,53 @@
       ]
     },
     {
+      "id": "account",
+      "name": {
+        "en": "Account",
+        "ar": "حساب"
+      },
+      "route": "do",
+      "engine": "work",
+      "departments": [],
+      "triggers": {
+        "en": [
+          "create an account",
+          "create official",
+          "create an official",
+          "open an account",
+          "official account",
+          "company account",
+          "new account",
+          "account using",
+          "account with",
+          "sign up for",
+          "sign us up",
+          "sign me up",
+          "register us",
+          "get an api key",
+          "get the api key",
+          "get us a key"
+        ],
+        "ar": [
+          "انشئ حساب",
+          "انشئ حسابا",
+          "افتح حساب",
+          "افتح حسابا",
+          "اعمل حساب",
+          "سجل حساب",
+          "حساب رسمي",
+          "حسابا رسميا",
+          "سجلنا في",
+          "مفتاح api"
+        ]
+      },
+      "flow": [
+        "An account with an outside service: load the account skill and carry it through now. Do not stop at a plan. If the words mean an account page or sign-up inside one of our own products, it is a build instead.",
+        "Look for an existing account first. Do every step yourself. Stop only where the skill says a person must act (a CAPTCHA, a code, a payment, an ID), with the form filled and the page open in front, and go on after it.",
+        "It is done when a real call proves the key works, the secrets are in the keychain and the ledger has its row."
+      ]
+    },
+    {
       "id": "operate",
       "name": { "en": "Operate", "ar": "تشغيل" },
       "route": "do",

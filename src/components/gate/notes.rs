@@ -6,6 +6,7 @@ use super::{
     enhance::{ASK_IF, flow_lines},
     facts::{GateFacts, TaskFacts},
     formula::is_short,
+    refs::already_formula,
 };
 use crate::intent::{fold::js_trim, read::HAND_PICKED};
 
@@ -40,6 +41,17 @@ pub fn with_notes(text: &str, g: &GateFacts, task: Option<&TaskFacts>, flow: &[S
         notes.push(flow_lines(flow));
     }
     if notes.is_empty() { text.to_owned() } else { format!("{text}\n\n{}\n{}", HEAD[k], notes.join("\n")) }
+}
+
+/// The person's words inside a prepared prompt: what stands under its first heading, or before Kun's notes. What Kun adds
+/// must not be read as if the person had said it ("Department:" once made every filled request one about setting up). Pure.
+#[must_use]
+pub(crate) fn words_in(prompt: &str) -> &str {
+    let text = prompt.trim_start();
+    let text = if text.starts_with("## ") && already_formula(text) { text.split_once('\n').map_or("", |(_, rest)| rest) } else { text };
+    let ends = ["\n## ", HEAD[0], HEAD[1], TYPED[0], TYPED[1]];
+    let end = ends.iter().filter_map(|e| text.find(e)).min().unwrap_or(text.len());
+    text[..end].trim()
 }
 
 /// The prompt with the words as they were given at its end, when the correction changed them.
