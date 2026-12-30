@@ -103,15 +103,14 @@ export function fromLink(raw: string): Attachment | null {
 /** The heading of the references block that `withReferences` appends. */
 export const REF_HEAD = "مراجع / References:"
 
-/** Under the rows when a video on this computer is attached: an agent cannot open one, but it can read its pictures and words. Not a row, so it is never drawn as an attachment. */
+/** What an agent is told when a video on this computer is attached: it cannot open one, but it can read its pictures and words. */
 export const VIDEO_NOTE = 'To watch a video above: node ~/kun/.claude/scripts/watch-video.mjs "<its path>" (prints picture sheets to Read, and what is said, with times).'
 
 /** The text plus a trailing references block; the text alone when nothing is attached. */
 export function withReferences(text: string, items: Attachment[]): string {
   if (!items.length) return text
   const rows = items.map((a) => `- ${a.title} — ${a.ref}`).join("\n")
-  const film = items.some((a) => a.kind === "video" && !/^https?:\/\//i.test(a.ref))
-  return `${text}\n\n${REF_HEAD}\n${rows}${film ? `\n${VIDEO_NOTE}` : ""}`
+  return `${text}\n\n${REF_HEAD}\n${rows}`
 }
 
 /**
@@ -128,6 +127,15 @@ export function splitReferences(text: string): { body: string; rows: string[]; b
   const rows = block.split("\n").slice(3).filter((l) => l.startsWith("- "))
   if (!rows.length) return null
   return { body, rows, block }
+}
+
+/**
+ * The prompt as an agent gets it: `VIDEO_NOTE` at the end when its references name a video on this computer. Added at the last
+ * step (`ask`), so the gate, the routing, the title and the transcript never read words the person did not write.
+ */
+export function withVideoNote(prompt: string): string {
+  const refs = splitReferences(prompt)?.rows.map((r) => r.slice(r.lastIndexOf(" — ") + 3).trim()) ?? []
+  return refs.some((r) => !/^https?:\/\//i.test(r) && kindOf(r) === "video") ? `${prompt}\n${VIDEO_NOTE}` : prompt
 }
 
 /** The title of one references row (`- title — ref`). */

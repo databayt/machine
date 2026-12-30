@@ -2,9 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { REF_HEAD, VIDEO_NOTE, fromPath, rowTitle, splitReferences, withReferences, type Attachment } from "./attach.ts"
-import { sentAttachments } from "./attach-view-pure.ts"
-import { readable, restoreCrm } from "./private-pure.ts"
+import { REF_HEAD, VIDEO_NOTE, fromPath, rowTitle, splitReferences, withReferences, withVideoNote, type Attachment } from "./attach.ts"
 
 const A = (title: string, ref: string): Attachment => ({ key: ref, kind: "file", title, ref })
 
@@ -31,26 +29,16 @@ test("no references, or nothing but references, gives null", () => {
   assert.equal(splitReferences("words\n\nمراجع / References:\n"), null)
 })
 
-test("a video on this computer comes with how to watch it, and the note is never a row", () => {
+test("an agent is told how to watch a video on this computer; the words the readers see stay as typed", () => {
   const text = withReferences("what goes wrong here?", [fromPath("/x/demo.mov"), fromPath("/x/a.png")])
-  assert.ok(text.endsWith(`- a.png — /x/a.png\n${VIDEO_NOTE}`))
-  const s = splitReferences(text)!
-  assert.equal(s.body + s.block, text)
-  assert.equal(s.rows.length, 2)
-  assert.deepEqual(sentAttachments(text)!.items.map((i) => [i.kind, i.ref]), [["video", "/x/demo.mov"], ["image", "/x/a.png"]])
+  assert.ok(!text.includes(VIDEO_NOTE))
+  assert.equal(withVideoNote(text), `${text}\n${VIDEO_NOTE}`)
+  assert.equal(splitReferences(withVideoNote(text))!.rows.length, 2)
 })
 
-test("a video on the web, a picture or a file adds no note", () => {
+test("no note for a video on the web, a picture, or a video only named in the words", () => {
   const web: Attachment = { key: "v", kind: "video", title: "v", ref: "https://cdn.example/v.mp4" }
-  assert.ok(!withReferences("look", [web, fromPath("/x/a.png"), fromPath("/x/a.pdf")]).includes(VIDEO_NOTE))
-})
-
-test("the note stays when a CRM record is taken out for the readers and put back", () => {
-  const crm: Attachment = { key: "c", kind: "crm", title: "School", ref: "CRM record 12 (hogwarts sales)" }
-  const text = withReferences("compare", [crm, fromPath("/x/demo.mov")])
-  const r = readable(text)
-  assert.ok(!r.text.includes("CRM record") && r.text.includes(VIDEO_NOTE))
-  const back = restoreCrm(r.text, r.rows)
-  assert.ok(back.includes(VIDEO_NOTE))
-  assert.equal(splitReferences(back)!.rows.length, 2)
+  const text = withReferences("look", [web, fromPath("/x/a.png")])
+  assert.equal(withVideoNote(text), text)
+  assert.equal(withVideoNote("cut /x/demo.mov"), "cut /x/demo.mov")
 })

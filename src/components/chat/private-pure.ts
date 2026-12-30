@@ -44,8 +44,7 @@ export function readable(text: string): { text: string; rows: string[] } {
     rows = s.rows.filter(isCrmRow)
     if (rows.length) {
       const rest = s.rows.filter((r) => !isCrmRow(r))
-      // The block's other lines (the note on watching a video) stay with the rows that are left.
-      body = s.body + (rest.length ? s.block.split("\n").filter((l) => !isCrmRow(l)).join("\n") : "")
+      body = s.body + (rest.length ? `\n\n${REF_HEAD}\n${rest.join("\n")}` : "")
     }
   }
   return { text: dropCrmTags(body), rows }
