@@ -16,7 +16,7 @@ import { exportSpace, loadSpace, pickFolder, restartKun, saveSpace, useOwnSpace 
 import { Areas, field } from "./areas"
 import { copy, problems } from "./config"
 import { SpaceSkeleton } from "./loading"
-import { draft, pack, unpack, withKind } from "./pure"
+import { draft, pack, sameAreas, unpack, withKind } from "./pure"
 import type { Space, SpaceKind } from "./types"
 
 const WHO = ["databayt", "person", "company"] as const
@@ -30,6 +30,8 @@ export default function SpaceContent({ lang }: { lang: Locale }) {
   const file = useRef<HTMLInputElement>(null)
   /** What was written before, on or off; the form starts from it. */
   const [space, setSpace] = useState<Space | null>(null)
+  /** What this run of the app started with. */
+  const [stored, setStored] = useState<Space | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -39,7 +41,10 @@ export default function SpaceContent({ lang }: { lang: Locale }) {
   useEffect(() => {
     if (!inApp) return
     loadSpace()
-      .then(setSpace, refuse)
+      .then((s) => {
+        setSpace(s)
+        setStored(s)
+      }, refuse)
       .finally(() => setReady(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the app is known
   }, [inApp])
@@ -71,13 +76,15 @@ export default function SpaceContent({ lang }: { lang: Locale }) {
     }
   }
 
+  // The rest of the app read the side and the list of areas when it started.
   const switching = own !== (who !== "databayt")
+  const restarts = switching || (who !== "databayt" && !sameAreas(space, stored))
   const save = () =>
     act(async () => {
       // A damaged file with nothing written over it: an empty space, off.
-      const stored = await saveSpace(space ?? { ...draft("person", isAr), on: false })
-      if (switching) return restartKun()
-      setSpace(stored)
+      const kept = await saveSpace(space ?? { ...draft("person", isAr), on: false })
+      if (restarts) return restartKun()
+      setSpace(kept)
       setNote({ ok: true, text: t(copy.saved) })
     })
   const open = (f: File | undefined) =>
@@ -116,7 +123,7 @@ export default function SpaceContent({ lang }: { lang: Locale }) {
       <div className="flex flex-wrap items-center gap-3">
         {(switching || who !== "databayt") && (
           <Button type="button" disabled={busy} className="h-12 rounded-full px-6 text-base" onClick={() => void save()}>
-            {t(switching ? copy.saveRestart : copy.save)}
+            {t(restarts ? copy.saveRestart : copy.save)}
           </Button>
         )}
         {note && (

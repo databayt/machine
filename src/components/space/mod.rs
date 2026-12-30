@@ -9,11 +9,13 @@
 //! there by a broken file.
 
 mod actions;
+mod claude;
 mod folder;
 mod store;
 mod types;
 mod validation;
 
+pub use claude::claude_flags;
 pub use folder::write;
 pub use store::{Saved, own, read_in, root, root_in, save_in};
 pub use types::{Area, Space, SpaceError, SpaceKind};

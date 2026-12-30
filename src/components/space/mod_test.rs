@@ -154,6 +154,11 @@ async fn sealed_inside() {
     assert!(crate::ending::script("scripts/issues/ensure.mjs", Vec::new()).await.is_err());
     assert_eq!(crate::notes::notes_dir().unwrap(), space.join("notes"));
     assert_eq!(crate::memory::sources::memory_root(), Some(space.join("memory")));
+    let flags = claude_flags().unwrap();
+    assert_eq!(flags[..3], ["--setting-sources", "project,local", "--settings"]);
+    let told: serde_json::Value = serde_json::from_str(&fs::read_to_string(&flags[3]).unwrap()).unwrap();
+    let home = dirs::home_dir().unwrap().display().to_string().replace('\\', "/");
+    assert_eq!(told["claudeMdExcludes"][0], format!("{home}/.claude/**"), "Claude reads the home folder's rules as a project's");
     let sources = crate::memory::sources::Sources::standard(&space.join("memory"));
     assert!(sources.org.is_none() && sources.team.is_none());
     let got = profile::current().unwrap().profile;

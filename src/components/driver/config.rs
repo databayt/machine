@@ -6,9 +6,7 @@ pub(super) const SILENCE: Duration = Duration::from_mins(30);
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 48;
 /// The only flags a caller may add, each with one value.
-pub(super) const EXTRA_FLAGS: [&str; 11] = [ALLOW_BYPASS, SETTING_SOURCES, "--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
-/// Which settings files Claude Code reads (`user`, `project`, `local`).
-pub(crate) const SETTING_SOURCES: &str = "--setting-sources";
+pub(super) const EXTRA_FLAGS: [&str; 10] = [ALLOW_BYPASS, "--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
 /// A flag with no value: the app passes it as a pair with `on`, and only the flag reaches the command line.
 pub(crate) const STRICT_MCP: &str = "--strict-mcp-config";
 /// A run that plans may go on in bypass once its plan is accepted. It does not start there.

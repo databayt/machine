@@ -22,6 +22,12 @@ export function withKind(s: Space, kind: SpaceKind, isAr: boolean): Space {
   return { ...s, kind, areas: untouched ? startAreas(kind, isAr) : s.areas }
 }
 
+/** Whether two setups have the same areas under the same names, in the same order: what the app shows outside the form. */
+export function sameAreas(a: Space | null, b: Space | null): boolean {
+  const list = (s: Space | null) => JSON.stringify(s?.areas.filter((x) => x.name.trim()).map((x) => [x.id, x.name.trim(), x.starters.filter((q) => q.trim())]) ?? [])
+  return list(a) === list(b)
+}
+
 /** The mark a shared file carries. */
 const FORMAT = "kun-setup"
 

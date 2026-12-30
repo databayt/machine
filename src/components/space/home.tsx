@@ -25,7 +25,7 @@ export function SpaceHome({ lang, active, onNavigate }: { lang: Locale; active: 
 
   /** The request goes into the box of a chat in its area; the person sends it. */
   const start = async (area: string, text: string) => {
-    await choose(area)
+    await choose(area).catch(() => false)
     onNavigate()
     router.push(`/${lang}/?prompt=${encodeURIComponent(text)}`)
   }

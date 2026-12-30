@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { buildTree, SETTINGS_CHILDREN, trailOf } from "../shell/nav.ts"
-import { draft, ownSettings, ownTree, pack, startAreas, unpack, withKind } from "./pure.ts"
+import { draft, ownSettings, ownTree, pack, sameAreas, startAreas, unpack, withKind } from "./pure.ts"
 import type { Space } from "./types.ts"
 
 const bakery: Space = { on: true, kind: "company", name: "Nour Bakery", about: "Bread", rules: "Be short", folder: "/Users/nour/Bakery", areas: [{ id: "my-4", name: "Orders", about: "Daily", starters: ["List today's orders"] }] }
@@ -49,4 +49,10 @@ test("an own space shows none of databayt's places", () => {
 
 test("the page is a child of Settings", () => {
   assert.deepEqual(trailOf("/en/space/", new URLSearchParams()), { parent: "settings", child: "space", leaf: null })
+})
+
+test("a changed list of areas asks for a restart, changed instructions do not", () => {
+  const one = bakery.areas[0]
+  assert.ok(sameAreas(bakery, { ...bakery, rules: "Longer", areas: [{ ...one, about: "Weekly" }, { id: "", name: " ", about: "", starters: [] }] }))
+  for (const areas of [[], [{ ...one, name: "Sales" }], [{ ...one, starters: [] }], [one, { id: "", name: "Shop", about: "", starters: [] }]]) assert.ok(!sameAreas(bakery, { ...bakery, areas }))
 })

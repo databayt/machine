@@ -76,7 +76,12 @@ struct Started {
 fn start(job: &Job) -> Result<Started, DriverError> {
     let bin = find_driver(job.driver, &search_dirs())
         .ok_or(DriverError::NotInstalled(job.driver.binary()))?;
-    let args = args_for(job)?;
+    let mut args = args_for(job)?;
+    if matches!(job.driver, DriverKind::Claude | DriverKind::Free) {
+        // Here, where every run starts: a chat, a rewrite, or a Claude another agent called.
+        let own = crate::space::claude_flags().map_err(|e| DriverError::Spawn(job.driver.binary(), e))?;
+        args.splice(0..0, own);
+    }
     if !Path::new(&job.cwd).is_dir() {
         return Err(DriverError::Invalid("cwd is not a folder"));
     }
