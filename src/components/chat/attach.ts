@@ -103,11 +103,15 @@ export function fromLink(raw: string): Attachment | null {
 /** The heading of the references block that `withReferences` appends. */
 export const REF_HEAD = "مراجع / References:"
 
+/** Under the rows when a video on this computer is attached: an agent cannot open one, but it can read its pictures and words. Not a row, so it is never drawn as an attachment. */
+export const VIDEO_NOTE = 'To watch a video above: node ~/kun/.claude/scripts/watch-video.mjs "<its path>" (prints picture sheets to Read, and what is said, with times).'
+
 /** The text plus a trailing references block; the text alone when nothing is attached. */
 export function withReferences(text: string, items: Attachment[]): string {
   if (!items.length) return text
   const rows = items.map((a) => `- ${a.title} — ${a.ref}`).join("\n")
-  return `${text}\n\n${REF_HEAD}\n${rows}`
+  const film = items.some((a) => a.kind === "video" && !/^https?:\/\//i.test(a.ref))
+  return `${text}\n\n${REF_HEAD}\n${rows}${film ? `\n${VIDEO_NOTE}` : ""}`
 }
 
 /**
