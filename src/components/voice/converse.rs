@@ -208,6 +208,7 @@ impl Actor {
                 }
                 Cmd::Stop => self.on_stop(),
                 Cmd::Cancel => {
+                    self.doing.halt();
                     self.drop_spec();
                     self.drop_reply();
                     self.flush_log();

@@ -41,6 +41,7 @@ impl Actor {
     /// The end: the devices close at once, the last words are still written.
     pub(super) fn on_stop(&mut self) {
         self.stopping = true;
+        self.doing.halt(); // nobody would hear how it ended
         self.sound = None;
         self.drop_spec();
         self.drop_reply();

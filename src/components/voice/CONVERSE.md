@@ -432,10 +432,10 @@ One thread listens, checks the language and decodes; while it decodes, new audio
 - **Whose words.** The brain only says that the turn is for the computer. `dive` gets what the person said, never a word of the
   brain's: the brain has read the chat, the notes and the brief. It starts from the real turn, never from an early stream, and
   once a turn. A phrase that starts or ends with "on my computer" (`NAMED`) goes straight there and asks no brain.
-- **Stop.** While a request runs, a whole phrase that means stop ends it at once, with no brain. Esc twice and the pill still do.
+- **Stop.** While a request runs, a whole phrase that means stop ends it at once, with no brain. Closing the voice screen ends it too. Esc twice and the pill still do.
 - **Yes.** Only a click on the pill is a yes. Kun says that it waits for one; a spoken "yes" is never an answer, because the
   microphone hears the whole room.
 - **How it ended** is said when nobody else is talking. The result may hold what was on the screen, so only the voice says it:
   the page, the history and so kun get a fixed line ("Done, on your computer.").
-- **"Now make it bold".** `dive/earlier.rs` gives the planner the request before this one for five minutes.
+- **"Now make it bold".** `dive/earlier.rs` gives the planner the person's request before this one for five minutes, never what the screen showed.
 - **Before a release:** any voice in the room can start a request, and an app that was allowed stays allowed until Kun restarts.

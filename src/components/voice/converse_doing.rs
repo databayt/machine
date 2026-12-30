@@ -110,7 +110,8 @@ impl Doing {
         self.doer.as_ref().is_some_and(|d| d.ready())
     }
 
-    fn halt(&mut self) {
+    /// Ends what runs. Its news still comes.
+    pub(super) fn halt(&mut self) {
         if self.running && let Some(d) = &self.doer {
             d.stop();
         }
@@ -135,6 +136,7 @@ impl Actor {
 
     /// Deals with words that are for the computer; `false` when they are a turn for the brain.
     pub(super) fn took_doing(&mut self, text: &str, piece: Option<&Piece>) -> bool {
+        let text = &super::super::namefix::fix(text);
         if !self.is_doing(text) {
             return false;
         }

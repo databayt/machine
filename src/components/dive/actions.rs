@@ -182,7 +182,7 @@ pub(super) fn request_told<R: Runtime>(app: &AppHandle<R>, text: &str, tell: Opt
         let n = Notice { request, phase: end.phase, text: end.text.clone() };
         dive.note(&n);
         let _ = app.emit(EVENT, n);
-        dive.earlier.ended(&text, end.phase, &end.text);
+        dive.earlier.ended(&text, end.phase);
         if let Some(tell) = tell {
             tell(Spoken::End(end.phase, end.text.clone()));
         }

@@ -187,3 +187,23 @@ fn a_reason_in_the_other_language_is_left_out() {
     assert_eq!(News::Failed("the Mac is locked".into()).words(true).1, "ما نفع على جهازك.");
     assert!(News::Failed("ما لقيت الملف".into()).words(true).1.ends_with("ما لقيت الملف"));
 }
+
+#[test]
+fn closing_the_conversation_stops_the_computer() {
+    for cancel in [false, true] {
+        let d = Arc::new(FakeDoer::default());
+        let r = with(FakeBrain::says("I heard you."), &d);
+        hears(&r, "Open Notes on my computer");
+        r.wait("on it", |e| done(e, 2));
+        if cancel {
+            r.h.cancel();
+        } else {
+            r.close();
+        }
+        let end = Instant::now() + Duration::from_secs(5);
+        while *d.stops.lock().unwrap() == 0 {
+            assert!(Instant::now() < end, "still running (cancel: {cancel})");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
