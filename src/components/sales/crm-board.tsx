@@ -18,6 +18,7 @@ import { copy } from "./config"
 import { AddForm, stayOnEnter } from "./crm-add-form"
 import { AskDialog, type Ask } from "./crm-ask-dialog"
 import { RecordRow } from "./crm-row"
+import { LaneQueue } from "./lane-queue"
 import { Num } from "./parts"
 import { PaidConfirm, type StartFormula } from "./row-actions"
 import { errorText } from "./show"
@@ -136,7 +137,8 @@ export function CrmBoard({ repo: gearRepo, sub, lang, onFormula, fixed }: { repo
     const w = copy.stageWords[stageKey(stage) as keyof typeof copy.stageWords]
     return w ? t(w) : stage
   }
-  return (
+  const row = (r: CrmRecord) => <RecordRow rec={r} repo={repo} sub={sub} list={list} t={t} word={word} onPick={(s) => pick(r, s)} onAsk={(kind) => setAsk({ kind, rec: r })} onPaid={() => setPaying(r.id)} onChange={() => void load()} onFormula={onFormula} />
+  const whole = (
     <div className="flex flex-col gap-2">
       <div className={fixed ? "hidden" : "flex items-center gap-1"} role="tablist" aria-label="workspace">
         {workspaceChoices(gearRepo).map((w) => (
@@ -165,15 +167,30 @@ export function CrmBoard({ repo: gearRepo, sub, lang, onFormula, fixed }: { repo
           <ul className="divide-foreground/10 flex flex-col divide-y">
             {g.records.map((r) => (
               <li key={r.id} className="py-1.5">
-                <RecordRow rec={r} repo={repo} sub={sub} list={list} t={t} word={word} onPick={(s) => pick(r, s)} onAsk={(kind) => setAsk({ kind, rec: r })} onPaid={() => setPaying(r.id)} onChange={() => void load()} onFormula={onFormula} />
+                {row(r)}
               </li>
             ))}
           </ul>
         </section>
       ))}
       {list.more ? <Muted className="text-xs">{t(copy.moreRecords)}</Muted> : null}
+    </div>
+  )
+  return (
+    <>
+      {fixed ? (
+        <div className="flex flex-col gap-2">
+          <ErrorLine error={error ? `${t(copy.boardFailed)} ${error}` : rowError} />
+          {groups.length === 0 ? <Muted>{t(copy.noRecords)}</Muted> : null}
+          <LaneQueue items={groups.flatMap((g) => g.records)} keyOf={(r) => r.id} lang={lang} render={row} onClosed={() => { setQ(""); setAdding(false) }}>
+            {whole}
+          </LaneQueue>
+        </div>
+      ) : (
+        whole
+      )}
       <AskDialog ask={ask} repo={repo} sub={sub} list={list} t={t} isAr={isAr} onClose={() => setAsk(null)} onYes={(rec, stage) => void move(rec, stage, true)} onChange={() => void load()} />
       <PaidConfirm companyId={paying ?? ""} t={t} open={paying !== null} onOpenChange={(o) => !o && setPaying(null)} onChange={() => void load()} />
-    </div>
+    </>
   )
 }

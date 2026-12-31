@@ -7,6 +7,8 @@ export const slideCopy = {
   configQueue: { en: "config queue", ar: "ضبط الطابور" },
   configJobs: { en: "config jobs", ar: "ضبط المهام" },
   queue: { en: "Next sends", ar: "الإرسالات القادمة" },
+  /** A lane that is a board, not a list of sends. */
+  records: { en: "Queue", ar: "الطابور" },
   jobs: { en: "Jobs", ar: "المهام" },
   back: { en: "Back", ar: "رجوع" },
   loopNumbers: { en: "Loop numbers", ar: "أرقام الحلقة" },

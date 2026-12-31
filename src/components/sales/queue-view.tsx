@@ -40,7 +40,7 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
       {body === "sponsors" || body === "funding" ? <FundingView key={`${brand.id}-${body}`} lang={lang} only={(all) => programsOf(all, brand.id, body)} /> : null}
       {body === "tenants" ? <CrmBoard repo="mkan" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}
       {body === "businesses" ? <CrmBoard repo="kun" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}
-      {body === "brokers" ? <MkanView feed="brokers" lang={lang} /> : null}
+      {body === "brokers" ? <MkanView feed="brokers" lang={lang} queue /> : null}
       {body === "none" ? (
         <div className="flex flex-col gap-1">
           <p dir="auto">{t(lane.lead)}</p>

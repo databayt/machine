@@ -9,8 +9,9 @@ import { liveKey } from "@/lib/live-lease"
 import { useInMachine } from "../shell/content"
 import { ErrorLine, Muted } from "../support/parts"
 import { mkanFeed, mkanWatch } from "./actions"
+import { LaneQueue } from "./lane-queue"
 import { mkanCopy } from "./mkan-config"
-import { barWidth, convText, parseBrokers, parseFunnel, parseViewings, waitedText, type MkanFeed } from "./mkan-pure"
+import { barWidth, convText, parseBrokers, parseFunnel, parseViewings, waitedText, type MkanFeed, type MkanSilent } from "./mkan-pure"
 import { useKept } from "./use-kept"
 import { Num } from "./parts"
 
@@ -27,7 +28,8 @@ function useFeed(feed: MkanFeed) {
   return { raw: value, error }
 }
 
-export function MkanView({ feed, lang }: { feed: MkanFeed; lang: Locale }) {
+/** `queue`: the brokers as a lane of the Queue, one per slide with "config queue" for the list. */
+export function MkanView({ feed, lang, queue }: { feed: MkanFeed; lang: Locale; queue?: boolean }) {
   const t = tr(lang === "ar")
   const { raw, error } = useFeed(feed)
   if (error && raw === null) return <ErrorLine error={error} />
@@ -35,7 +37,7 @@ export function MkanView({ feed, lang }: { feed: MkanFeed; lang: Locale }) {
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">
       {error ? <ErrorLine error={error} /> : null}
-      {feed === "funnel" ? <Funnel raw={raw} lang={lang} /> : feed === "viewings" ? <Viewings raw={raw} lang={lang} /> : <Silent raw={raw} lang={lang} />}
+      {feed === "funnel" ? <Funnel raw={raw} lang={lang} /> : feed === "viewings" ? <Viewings raw={raw} lang={lang} /> : <Silent raw={raw} lang={lang} queue={queue} />}
     </div>
   )
 }
@@ -98,22 +100,32 @@ function Viewings({ raw, lang }: { raw: unknown; lang: Locale }) {
   )
 }
 
-function Silent({ raw, lang }: { raw: unknown; lang: Locale }) {
+const silentRow = (b: MkanSilent) => (
+  <div className="flex min-h-8 min-w-0 items-center gap-3">
+    <span className="min-w-0 flex-1 truncate text-start">{b.home}</span>
+    {b.broker ? <span className="text-muted-foreground shrink-0 truncate text-xs">{b.broker}</span> : null}
+    <Num className="w-12 shrink-0 text-end font-medium">{waitedText(b.hours)}</Num>
+  </div>
+)
+
+function Silent({ raw, lang, queue }: { raw: unknown; lang: Locale; queue?: boolean }) {
   const t = tr(lang === "ar")
-  const rows = parseBrokers(raw)
+  const rows = parseBrokers(raw).map((b, i) => ({ ...b, key: `${b.home}-${b.askedAt}-${i}` }))
   if (rows.length === 0) return <Muted>{t(mkanCopy.noSilent)}</Muted>
-  return (
+  const whole = (
     <>
       <Muted className="text-xs">{t(mkanCopy.silentHint)}</Muted>
       <ul className="flex flex-col">
-        {rows.map((b, i) => (
-          <li key={`${b.home}-${b.askedAt}-${i}`} className="flex min-h-8 min-w-0 items-center gap-3">
-            <span className="min-w-0 flex-1 truncate text-start">{b.home}</span>
-            {b.broker ? <span className="text-muted-foreground shrink-0 truncate text-xs">{b.broker}</span> : null}
-            <Num className="w-12 shrink-0 text-end font-medium">{waitedText(b.hours)}</Num>
-          </li>
+        {rows.map((b) => (
+          <li key={b.key}>{silentRow(b)}</li>
         ))}
       </ul>
     </>
+  )
+  if (!queue) return whole
+  return (
+    <LaneQueue items={rows} keyOf={(b) => b.key} lang={lang} render={silentRow}>
+      {whole}
+    </LaneQueue>
   )
 }

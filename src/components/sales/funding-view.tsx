@@ -15,6 +15,7 @@ import { ErrorLine, Muted, useAction, word, type T } from "../support/parts"
 import { openUrl, salesFunding, salesFundingWatch, setFundingStatus } from "./actions"
 import { copy } from "./config"
 import { FUNDING_STATUSES, dayText, deadlineInfo, fundingSections, isUrgent, openLink } from "./funding"
+import { LaneQueue } from "./lane-queue"
 import { errorText } from "./show"
 import type { FundingProgram, FundingState } from "./types"
 import { useKept } from "./use-kept"
@@ -159,10 +160,21 @@ export function FundingView({ lang, only }: { lang: Locale; only?: (programs: Fu
   const t = tr(lang === "ar")
   const { state, error, reload } = useFunding()
   if (!state) return error ? <ErrorLine error={`${t(copy.fundingFailed)} ${error}`} /> : <Muted>{t(copy.loading)}</Muted>
+  const onChange = () => void reload()
+  const board = <FundingBoard state={state} lang={lang} only={only} onChange={onChange} />
+  // One lane of the Queue: its programmes as slides, in the board's own order, and the board behind "config queue".
+  const s = fundingSections(only ? only(state.programs) : [])
+  const queued = [...s.wave, ...s.eligible, ...s.review]
   return (
     <>
       {error ? <ErrorLine error={`${t(copy.fundingFailed)} ${error}`} /> : null}
-      <FundingBoard state={state} lang={lang} only={only} onChange={() => void reload()} />
+      {only && queued.length > 0 ? (
+        <LaneQueue items={queued} keyOf={(p) => p.id} lang={lang} render={(p) => <Row p={p} t={t} now={new Date()} onChange={onChange} />}>
+          {board}
+        </LaneQueue>
+      ) : (
+        board
+      )}
     </>
   )
 }
