@@ -16,7 +16,9 @@ export type Block =
   | { kind: "image" | "video" | "pdf"; label: L | null; file: string }
 export type Try = { step: string; n: number; at: string; ok: boolean; faults: Fault[]; model: string | null; effort: string | null; broke: string | null }
 export type Row = { id: string; line: string; state: string; made: string; issue: string | null; band: string | null; hero: string | null; ask: string | null; step: L }
-export type Person = { ask: L; reasons: Item[]; pages: number }
+/** One part of the draft a person may change in place. The clone names the parts; none here means this draft has no words to edit. */
+export type Field = { id: string; label: L; lang: "ar" | "en"; text: string }
+export type Person = { ask: L; reasons: Item[]; pages: number; fields: Field[] }
 export type Run = Row & { at: Step | null; steps: Step[]; blocks: Block[]; faults: Fault[]; misses: number; most: number; tries: Try[]; notes: { title: L; note: L }[]; person: Person | null; level: string | null; given: Given }
 /** What the model was given beside the formula: the request in words, the series, the notes with what to do with each, and lessons. */
 export type Given = { asked: string | null; series: L | null; notes: { title: L; use: L }[]; lessons: number }
@@ -52,6 +54,16 @@ const step = (o: Obj): Step | null => {
 const fault = (o: Obj): Fault | null => {
   const words = pair(o)
   return words && { ...words, quote: str(o.quote) }
+}
+
+const field = (o: Obj): Field | null => {
+  const [id, label, text] = [str(o.id), pair(o.label), str(o.text)]
+  return id && text ? { id, label: label ?? { en: id, ar: id }, lang: o.lang === "en" ? "en" : "ar", text } : null
+}
+/** Only what the person really changed is sent; an emptied part is not a change, so it can not be sent at all. */
+export function changesOf(fields: readonly Field[], now: Readonly<Record<string, string>>): { changed: Record<string, string>; empty: boolean } {
+  const moved = fields.flatMap((f) => (now[f.id] !== undefined && now[f.id].trim() !== f.text.trim() ? [[f.id, now[f.id].trim()] as const] : []))
+  return { changed: Object.fromEntries(moved), empty: moved.some(([, text]) => !text) }
 }
 
 export function parseMenu(raw: unknown): Menu {
@@ -133,7 +145,7 @@ export function parseRun(raw: unknown): Run | null {
         return title && use && { title, use }
       }),
     },
-    person: base.state === "person" && ask ? { ask, reasons: each(p.reasons, item), pages: num(p.pages) } : null,
+    person: base.state === "person" && ask ? { ask, reasons: each(p.reasons, item), pages: num(p.pages), fields: each(p.fields, field) } : null,
   }
 }
 

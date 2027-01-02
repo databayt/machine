@@ -12,7 +12,7 @@ import { tr } from "../chat/config"
 import { MenuSelect } from "../chat/department-select"
 import { Fold } from "../gear/fold"
 import { Muted, Pill, type T } from "../support/parts"
-import { again, decide, goOn, inApp, loadMenu, loadNow, loadRun, loadRuns, start, stop } from "./actions"
+import { again, decide, goOn, inApp, loadMenu, loadNow, loadRun, loadRuns, mend, start, stop } from "./actions"
 import { copy } from "./config"
 import { LoopDrawing } from "./loop"
 import { litOf } from "./loop-pure"
@@ -189,7 +189,7 @@ export function LoopPanel({ lang }: { lang: Locale }): React.JSX.Element {
       {now?.waiting ? <Muted className="text-xs">{t(copy.queued)} {new Intl.NumberFormat(isAr ? "ar-EG" : "en").format(now.waiting)}</Muted> : null}
       {why ? <TroubleLine error={why} isAr={isAr} t={t} /> : null}
       <LoopDrawing parts={menu.parts} lit={lit} moving={mine !== null} isAr={isAr} t={t} />
-      {run ? <RunView run={run} now={mine} isAr={isAr} t={t} busy={busy || working} onAnswer={(yes, reasons, pages) => act(() => decide(run.id, yes, reasons, pages))} onAgain={() => act(() => again(run.id))} onError={setError} /> : null}
+      {run ? <RunView run={run} now={mine} isAr={isAr} t={t} busy={busy || working} onAnswer={(yes, reasons, pages) => act(() => decide(run.id, yes, reasons, pages))} onMend={(fields) => act(() => mend(run.id, fields))} onAgain={() => act(() => again(run.id))} onError={setError} /> : null}
       <Earlier rows={rows.filter((r) => r.id !== run?.id)} menu={menu} isAr={isAr} t={t} onOpen={(r) => void read({ line: r.line, issue: r.issue ?? choice.issue, band: r.band ?? choice.band, hero: r.hero ?? choice.hero, ask: r.ask, level: choice.level }, r.id)} />
     </div>
   )

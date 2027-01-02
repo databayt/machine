@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import { arrows, boxes, litOf, LOOP } from "./loop-pure.ts"
-import { choiceIn, clock, modelName, parseMenu, parseRows, parseRun, parseTools, runFor, stillOf, troubleOf, wantOf, whenOf } from "./pure.ts"
+import { changesOf, choiceIn, clock, modelName, parseMenu, parseRows, parseRun, parseTools, runFor, stillOf, troubleOf, wantOf, whenOf } from "./pure.ts"
 
 const L = (en: string) => ({ en, ar: `${en}-ar` })
 const MENU = parseMenu({
@@ -96,4 +96,14 @@ test("the drawing fits its frame, closes, and is mirrored for Arabic", () => {
   assert.equal(overlap, false)
   assert.equal(litOf("ai"), "ai")
   assert.equal(litOf("nothing"), null)
+})
+
+test("a person edits only the parts the clone names, and only what changed is sent", () => {
+  const fields = [{ id: "top", label: L("Top"), lang: "ar", text: "نص" }, { id: "low.0", label: L("Low"), lang: "en", text: "Word" }, { id: "gone" }]
+  const p = parseRun({ ...RUN, person: { ...RUN.person, fields } })!.person!
+  assert.deepEqual(p.fields.map((f) => f.id), ["top", "low.0"])
+  assert.deepEqual(changesOf(p.fields, { top: " نص ", "low.0": "Words " }), { changed: { "low.0": "Words" }, empty: false })
+  assert.equal(changesOf(p.fields, { top: "  " }).empty, true)
+  // A clone from before this names none, and the screen offers no edit.
+  assert.deepEqual(parseRun(RUN)!.person!.fields, [])
 })

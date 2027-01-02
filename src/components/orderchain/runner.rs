@@ -59,6 +59,11 @@ pub(super) fn root() -> Option<PathBuf> {
 
 /// Runs the script. It ends with this future, and so does everything it started.
 pub(super) async fn run(args: Vec<String>, limit: Duration) -> Result<Value, LoopError> {
+    run_with(args, "", limit).await
+}
+
+/// The same with `input` on its standard input: free words go there and never on the command line.
+pub(super) async fn run_with(args: Vec<String>, input: &str, limit: Duration) -> Result<Value, LoopError> {
     let clone = tokio::task::spawn_blocking(clone_dir).await.map_err(|e| LoopError::Said(e.to_string()))??;
     let _busy = crate::health::brief();
     let home = dirs::home_dir().ok_or(LoopError::NoClone)?;
@@ -73,7 +78,7 @@ pub(super) async fn run(args: Vec<String>, limit: Duration) -> Result<Value, Loo
     if let Some(root) = root() {
         cmd.env(ROOT_VAR, root);
     }
-    let out = bus::run_script(cmd, "", limit).await.map_err(|_| LoopError::Said(format!("the loop's script took longer than {} s", limit.as_secs())))?;
+    let out = bus::run_script(cmd, input, limit).await.map_err(|_| LoopError::Said(format!("the loop's script took longer than {} s", limit.as_secs())))?;
     read(&out.stdout)
 }
 

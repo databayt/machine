@@ -5,14 +5,17 @@ import { useState } from "react"
 
 import { cn } from "@/lib/utils"
 
+import { Textarea } from "@/components/ui/textarea"
+
 import { Fold } from "../gear/fold"
 import { Dot, Muted, Pill, type T } from "../support/parts"
 import { Blocks } from "./blocks"
 import { copy } from "./config"
-import { clock, type Fault, modelName, type Run } from "./pure"
+import { changesOf, clock, type Fault, type Field, modelName, type Run } from "./pure"
 import type { Now } from "./types"
 
 export type Answer = (yes: boolean, reasons?: string[], pages?: number[]) => void
+export type Mend = (fields: Record<string, string>) => void
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -42,13 +45,40 @@ function Faults({ faults, t }: { faults: Fault[]; t: T }) {
   )
 }
 
+/** The draft's own words, open to change. What the person wrote stays on screen when a check refuses it. */
+function Editor({ fields, t, busy, onMend, onClose }: { fields: Field[]; t: T; busy: boolean; onMend: Mend; onClose: () => void }) {
+  const [now, setNow] = useState<Record<string, string>>({})
+  const { changed, empty } = changesOf(fields, now)
+  return (
+    <div className="border-foreground/10 flex flex-col gap-3 border-t pt-3">
+      {fields.map((f) => (
+        <label key={f.id} className="flex flex-col gap-1">
+          <span className="text-muted-foreground text-xs">{t(f.label)}</span>
+          <Textarea dir={f.lang === "ar" ? "rtl" : "ltr"} lang={f.lang} value={now[f.id] ?? f.text} disabled={busy} maxLength={4000} onChange={(e) => setNow({ ...now, [f.id]: e.target.value })} className="field-sizing-content min-h-10 resize-none text-sm leading-relaxed" />
+        </label>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill variant="default" disabled={busy || empty || !Object.keys(changed).length} onClick={() => onMend(changed)}>
+          {t(copy.sendEdit)}
+        </Pill>
+        <Pill variant="ghost" disabled={busy} onClick={onClose}>
+          {t(copy.cancel)}
+        </Pill>
+        <Muted className="text-xs">{t(copy.editNote)}</Muted>
+      </div>
+    </div>
+  )
+}
+
 /** The question for a person: yes, or back with a reason (and, for a pack of pictures, the pages it is about). */
-function Decide({ run, isAr, t, busy, onAnswer }: { run: Run; isAr: boolean; t: T; busy: boolean; onAnswer: Answer }) {
+function Decide({ run, isAr, t, busy, onAnswer, onMend }: { run: Run; isAr: boolean; t: T; busy: boolean; onAnswer: Answer; onMend: Mend }) {
+  const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState(false)
   const [reasons, setReasons] = useState<string[]>([])
   const [pages, setPages] = useState<number[]>([])
   const p = run.person
   if (!p) return null
+  if (editing) return <Editor fields={p.fields} t={t} busy={busy} onMend={onMend} onClose={() => setEditing(false)} />
   const num = new Intl.NumberFormat(isAr ? "ar-EG" : "en")
   return (
     <div className="border-foreground/10 flex flex-col gap-3 border-t pt-3">
@@ -88,6 +118,11 @@ function Decide({ run, isAr, t, busy, onAnswer }: { run: Run; isAr: boolean; t: 
         <Pill variant={asking ? "ghost" : "outline"} disabled={busy} onClick={() => setAsking(!asking)}>
           {t(asking ? copy.cancel : copy.back)}
         </Pill>
+        {p.fields.length && !asking ? (
+          <Pill variant="outline" disabled={busy} onClick={() => setEditing(true)}>
+            {t(copy.edit)}
+          </Pill>
+        ) : null}
         <Muted className="text-xs">{t(copy.draftOnly)}</Muted>
       </div>
     </div>
@@ -119,7 +154,7 @@ function Status({ run, now, isAr, t }: { run: Run; now: Now | null; isAr: boolea
   )
 }
 
-export function RunView({ run, now, isAr, t, busy, onAnswer, onAgain, onError }: { run: Run; now: Now | null; isAr: boolean; t: T; busy: boolean; onAnswer: Answer; onAgain: () => void; onError: (e: string) => void }) {
+export function RunView({ run, now, isAr, t, busy, onAnswer, onMend, onAgain, onError }: { run: Run; now: Now | null; isAr: boolean; t: T; busy: boolean; onAnswer: Answer; onMend: Mend; onAgain: () => void; onError: (e: string) => void }) {
   const given = run.given
   return (
     <div className="flex flex-col gap-4">
@@ -134,7 +169,7 @@ export function RunView({ run, now, isAr, t, busy, onAnswer, onAgain, onError }:
       ) : null}
       <Blocks blocks={run.blocks} t={t} onError={onError} />
       {/* A new round of the same run asks afresh. */}
-      <Decide key={`${run.id}:${run.tries.length}:${run.at?.id}`} run={run} isAr={isAr} t={t} busy={busy} onAnswer={onAnswer} />
+      <Decide key={`${run.id}:${run.tries.length}:${run.at?.id}`} run={run} isAr={isAr} t={t} busy={busy} onAnswer={onAnswer} onMend={onMend} />
       <div className="flex flex-col">
         {given.asked || given.series || given.notes.length || given.lessons ? (
           <Fold label={t(copy.given)}>

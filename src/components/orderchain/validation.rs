@@ -1,5 +1,9 @@
 //! What may be put on the script's command line: short plain words, a run's id, a few page numbers.
 
+use std::collections::BTreeMap;
+
+use serde_json::json;
+
 use super::types::{LoopError, Want};
 
 const WORD_MAX: usize = 16;
@@ -44,4 +48,19 @@ pub(super) fn decide_args(run: &str, yes: bool, reasons: &[String], pages: &[u32
         a.extend(["--pages".to_owned(), pages.iter().map(u32::to_string).collect::<Vec<_>>().join(",")]);
     }
     Ok(a)
+}
+
+const FIELDS_MAX: usize = 60;
+const TEXT_MAX: usize = 4000;
+
+/// A part of a draft as the clone names it: a word, or a word and a place in its list (`part.3`).
+fn part(s: &str) -> bool {
+    let (name, at) = s.split_once('.').map_or((s, None), |(n, i)| (n, Some(i)));
+    word(name) && at.is_none_or(|i| (1..=2).contains(&i.len()) && i.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Words a person changed, as the script reads them on its standard input. Whether each part is one of this draft's is the clone's to say.
+pub(super) fn mend_input(fields: &BTreeMap<String, String>) -> Result<String, LoopError> {
+    let ok = (1..=FIELDS_MAX).contains(&fields.len()) && fields.iter().all(|(id, text)| part(id) && !text.trim().is_empty() && text.chars().count() <= TEXT_MAX);
+    if ok { Ok(json!({ "fields": fields }).to_string()) } else { Err(LoopError::Bad) }
 }

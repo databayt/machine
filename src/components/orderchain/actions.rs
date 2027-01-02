@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use serde_json::{Value, json};
 use tauri::{Runtime, ipc::Invoke};
@@ -7,7 +10,7 @@ use super::{
     drive, queue,
     runner::{self, QUICK},
     types::{LoopError, Now, Want},
-    validation::{decide_args, run_id, want_args},
+    validation::{decide_args, mend_input, run_id, want_args},
 };
 use crate::door::bus;
 
@@ -63,21 +66,27 @@ async fn orderchain_now() -> Now {
 /// `orderchain_decide` — the person's yes, or back with reasons; the work goes on by itself when more is to be done.
 #[tauri::command]
 async fn orderchain_decide(run: String, yes: bool, reasons: Vec<String>, pages: Vec<u32>) -> Result<Value, LoopError> {
-    answer(decide_args(&run, yes, &reasons, &pages)?).await
+    answer(decide_args(&run, yes, &reasons, &pages)?, "").await
 }
 
 /// `orderchain_again` — two more tries for a run that stopped after two.
 #[tauri::command]
 async fn orderchain_again(run: String) -> Result<Value, LoopError> {
-    answer(vec!["decide".to_owned(), run_id(&run)?.to_owned(), "--again".to_owned()]).await
+    answer(vec!["decide".to_owned(), run_id(&run)?.to_owned(), "--again".to_owned()], "").await
 }
 
-async fn answer(args: Vec<String>) -> Result<Value, LoopError> {
+/// `orderchain_mend` — the person's own words in the draft, part by part; the judges read them next, as they would a model's.
+#[tauri::command]
+async fn orderchain_mend(run: String, fields: BTreeMap<String, String>) -> Result<Value, LoopError> {
+    answer(vec!["mend".to_owned(), run_id(&run)?.to_owned()], &mend_input(&fields)?).await
+}
+
+async fn answer(args: Vec<String>, input: &str) -> Result<Value, LoopError> {
     // Checked first: an answer must not be saved and then find nobody to go on with it.
     if drive::now().doing.is_some() {
         return Err(LoopError::Busy);
     }
-    let run = runner::run(args, QUICK).await?;
+    let run = runner::run_with(args, input, QUICK).await?;
     if let (Some("open"), Some(id)) = (run["state"].as_str(), run["id"].as_str()) {
         drive::go(run_id(id)?)?;
     }
@@ -135,6 +144,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         orderchain_now,
         orderchain_decide,
         orderchain_again,
+        orderchain_mend,
         orderchain_tools,
         orderchain_picture,
         orderchain_open

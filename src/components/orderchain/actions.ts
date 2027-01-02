@@ -17,6 +17,8 @@ export const stop = (): Promise<void> => call("stop")
 export const loadNow = (): Promise<Now> => call("now")
 export const decide = async (run: string, yes: boolean, reasons: string[] = [], pages: number[] = []): Promise<Run | null> => parseRun(await call("decide", { run, yes, reasons, pages }))
 export const again = async (run: string): Promise<Run | null> => parseRun(await call("again", { run }))
+/** The parts a person changed, by the clone's names for them. */
+export const mend = async (run: string, fields: Record<string, string>): Promise<Run | null> => parseRun(await call("mend", { run, fields }))
 export const loadTools = async (): Promise<Tools> => parseTools(await call("tools"))
 export const openFile = (path: string): Promise<void> => call("open", { path })
 
